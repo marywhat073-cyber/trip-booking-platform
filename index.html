@@ -22,7 +22,10 @@
  </div>
 
  <header class="topbar">
-  <div class="brand" onclick="handleLogoClick()" style="cursor:pointer">
+  <div id="brandTrigger" class="brand" role="button" tabindex="0" aria-label="Trip Booking"
+       data-i18n-aria-label="brand_name" onclick="handleLogoClick()"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();handleLogoClick();}"
+       style="cursor:pointer">
    <div class="logo">
     <svg class="outline-icon" viewBox="0 0 24 24">
      <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
@@ -835,12 +838,13 @@
   <div class="modal-card">
    <div class="modal-header">
     <h3 id="authTitle" data-i18n="btn_login">အကောင့်ဝင်ရန်</h3>
-    <button type="button" class="close-x" onclick="closeModal('authModal')">✕</button>
+    <button type="button" class="close-x" onclick="closeAuthModal()">✕</button>
    </div>
+   <p id="staffAuthHint" class="staff-auth-hint hidden" data-i18n="staff_login_hint"></p>
 
-   <div style="display:flex;gap:8px;margin-bottom:14px">
+   <div id="authModeTabs" style="display:flex;gap:8px;margin-bottom:14px">
     <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
-    <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
+    <button type="button" id="authRegisterTab" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </div>
 
    <form id="loginForm" novalidate onsubmit="event.preventDefault();loginUser();">

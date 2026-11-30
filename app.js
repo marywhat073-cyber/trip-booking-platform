@@ -1509,6 +1509,9 @@ let registerPhoneConfirmation = null;
 let registerPhoneRecaptcha = null;
 let pendingPhoneRegistration = null;
 let isAdminLoggedIn = false;
+let staffLoginRequested = false;
+let logoClickCount = 0;
+let logoClickResetTimer = null;
 let showAllHotelsFlag = false;
 let heroSlideIndex = 0;
 let activeFxTimeframe = "1D";
@@ -2781,8 +2784,47 @@ function handleCsToastClick() {
 }
 
 function openAuth(mode = "login") {
+ staffLoginRequested = false;
+ const authModal = document.getElementById("authModal");
+ authModal?.classList.remove("staff-auth-mode");
+ document.getElementById("staffAuthHint")?.classList.add("hidden");
+ document.getElementById("authModeTabs")?.classList.remove("hidden");
  switchAuthMode(mode);
  openModal("authModal");
+}
+
+function openStaffAuth() {
+ if (isAdminLoggedIn) {
+  showPage("adminPage");
+  syncAdminVisibility();
+  renderAdminAll();
+  return;
+ }
+ staffLoginRequested = true;
+ switchAuthMode("login");
+ document.getElementById("authModal")?.classList.add("staff-auth-mode");
+ document.getElementById("staffAuthHint")?.classList.remove("hidden");
+ document.getElementById("authModeTabs")?.classList.add("hidden");
+ const title = document.getElementById("authTitle");
+ if (title) {
+  title.setAttribute("data-i18n", "staff_login_title");
+  title.textContent = t("staff_login_title");
+ }
+ openModal("authModal");
+ const countryCode = document.getElementById("loginCountryCode");
+ if (countryCode && Array.from(countryCode.options).some((option) => option.value === "MM")) {
+  countryCode.value = "MM";
+  handlePhoneCountryChange("login");
+ }
+ document.getElementById("loginPhone")?.focus();
+}
+
+function closeAuthModal() {
+ staffLoginRequested = false;
+ document.getElementById("authModal")?.classList.remove("staff-auth-mode");
+ document.getElementById("staffAuthHint")?.classList.add("hidden");
+ document.getElementById("authModeTabs")?.classList.remove("hidden");
+ closeModal("authModal");
 }
 
 function switchAuthMode(mode) {
@@ -2798,11 +2840,18 @@ function switchAuthMode(mode) {
  if (mode === "register") {
   loginForm?.classList.add("hidden");
   regForm?.classList.remove("hidden");
-  if (titleEl) titleEl.textContent = t("btn_register");
+  if (titleEl) {
+   titleEl.setAttribute("data-i18n", "btn_register");
+   titleEl.textContent = t("btn_register");
+  }
  } else {
   regForm?.classList.add("hidden");
   loginForm?.classList.remove("hidden");
-  if (titleEl) titleEl.textContent = t("btn_login");
+  if (titleEl) {
+   const titleKey = staffLoginRequested ? "staff_login_title" : "btn_login";
+   titleEl.setAttribute("data-i18n", titleKey);
+   titleEl.textContent = t(titleKey);
+  }
  }
 }
 
@@ -3253,7 +3302,7 @@ async function registerUser() {
   }
 
   clearRegistrationPhoneChallenge();
-  closeModal("authModal");
+  closeAuthModal();
   showRegSuccessToast(referralBonusCredited
    ? t("reg_invite_success")
    : hasBonus ? t("reg_referral_pending") : t("reg_success_sub"));
@@ -3466,7 +3515,7 @@ function getRegisterPhoneRecaptcha() {
 
 async function completeFirebaseLogin(firebaseUser, phoneAuthenticated = false, expectedPhone = "") {
  await setFirebaseUserSession(firebaseUser, true, phoneAuthenticated, expectedPhone);
- closeModal("authModal");
+ closeAuthModal();
  if (isAdminLoggedIn) {
   showPage("adminPage");
   syncAdminVisibility();
@@ -3479,7 +3528,8 @@ async function loginUser() {
  const region = document.getElementById("loginCountryCode")?.value || "";
  const phoneInput = document.getElementById("loginPhone")?.value || "";
  const phone = normalizePhoneForCountry(region, phoneInput);
- const passInput = document.getElementById("loginPassword")?.value || "";
+ const rawPassword = document.getElementById("loginPassword")?.value || "";
+ const passInput = staffLoginRequested ? normalizePhoneNumerals(rawPassword) : rawPassword;
  const errEl = document.getElementById("loginErr");
  if (errEl) errEl.textContent = "";
  const invalidFields = [];
@@ -3505,9 +3555,18 @@ async function loginUser() {
  try {
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   credential = await auth.signInWithEmailAndPassword(getPhoneLoginEmail(phone), passInput);
+  if (staffLoginRequested) {
+   const token = await credential.user.getIdTokenResult(true);
+   if (token.claims.staff !== true) {
+    const error = new Error("This account does not have staff access.");
+    error.code = "auth/staff-claim-required";
+    throw error;
+   }
+  }
   await completeFirebaseLogin(credential.user, true, phone);
  } catch (error) {
-  if (error?.code === "auth/phone-profile-mismatch") {
+  if (credential?.user &&
+      (staffLoginRequested || error?.code === "auth/phone-profile-mismatch")) {
    isAdminLoggedIn = false;
    currentSessionUserId = null;
    localStorage.removeItem(STORAGE_KEYS.session);
@@ -3549,6 +3608,16 @@ async function logoutUser() {
 
 function handleLogoClick() {
  showPage("homePage");
+ logoClickCount += 1;
+ clearTimeout(logoClickResetTimer);
+ if (logoClickCount >= 11) {
+  logoClickCount = 0;
+  openStaffAuth();
+  return;
+ }
+ logoClickResetTimer = setTimeout(() => {
+  logoClickCount = 0;
+ }, 3000);
 }
 
 function getTierProfitForBalance(bal, orderNum = 1, alreadyEarned = 0) {
