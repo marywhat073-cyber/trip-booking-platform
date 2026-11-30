@@ -1,0 +1,5049 @@
+const PROMO_CYCLE_ANCHOR_MS = Date.UTC(2026, 10, 26, 0, 0, 0);
+const PROMO_CYCLE_DAYS = 3;
+const PROMO_SLIDE_INTERVAL_MS = 8000;
+const TARGET_HOTEL_TOTAL = 489;
+
+const UNIQUE_HOTEL_PHOTOS = [
+ "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1455587734955-081b22074882?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1561501900-3701fa6a0864?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1560624052-449f5ddf0c31?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1529260830199-42c24126f198?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1534430480872-3498386e7856?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1525625293386-3f8f99389edd?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1508062878650-88b52897f298?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=900&q=80",
+ "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=900&q=80"
+];
+
+function getUniqueHotelPhotoUrl(index) {
+ const base = UNIQUE_HOTEL_PHOTOS[index % UNIQUE_HOTEL_PHOTOS.length];
+ const sep = base.includes("?") ? "&" : "?";
+ return `${base}${sep}stay=${index + 1}`;
+}
+
+function getHotelPhotoFallbackUrl(hotel) {
+ const hotelIndex = Math.max(0, Number(String(hotel?.id || "").replace(/\D/g, "")) - 1);
+ return UNIQUE_HOTEL_PHOTOS[hotelIndex % UNIQUE_HOTEL_PHOTOS.length];
+}
+
+function configureHotelImageSource(image, source, fallbacks) {
+ if (!image) return;
+ const primary = String(source || "");
+ const primaryUrl = primary ? new URL(primary, document.baseURI).href : "";
+ const candidates = [...(fallbacks || []), UNIQUE_HOTEL_PHOTOS[0]]
+  .filter((url, index, list) => url && list.indexOf(url) === index)
+  .filter((url) => new URL(url, document.baseURI).href !== primaryUrl);
+ let fallbackIndex = 0;
+ image.onerror = () => {
+  const next = candidates[fallbackIndex++];
+  if (next) {
+   image.src = next;
+   return;
+  }
+  image.onerror = null;
+  image.classList.add("image-unavailable");
+ };
+ image.src = primary || candidates[fallbackIndex++] || "";
+}
+
+function setHotelImageWithFallback(image, source, fallback) {
+ configureHotelImageSource(image, source, [fallback]);
+}
+
+function bindHotelImageFallbacks(root = document) {
+ root.querySelectorAll("img[data-image-fallback]").forEach((image) => {
+  configureHotelImageSource(image, image.getAttribute("src"), [image.dataset.imageFallback]);
+ });
+}
+
+window.TB_SET_HOTEL_IMAGE = setHotelImageWithFallback;
+
+const MYANMAR_FEATURED_HOTELS = [
+ { name: "Pan Pacific Yangon", city: "Yangon", country: "Myanmar", stars: 5, price: 185 },
+ { name: "Aureum Palace Hotel Bagan", city: "Bagan", country: "Myanmar", stars: 5, price: 168 },
+ { name: "Hilton Mandalay", city: "Mandalay", country: "Myanmar", stars: 4, price: 132 },
+ { name: "Novotel Inle Lake Myat Min", city: "Nyaung Shwe", country: "Myanmar", stars: 4, price: 146 },
+ { name: "Ngapali Bay Villas & Spa", city: "Thandwe", country: "Myanmar", stars: 4, price: 154 },
+ { name: "Mercure Nay Pyi Taw", city: "Nay Pyi Taw", country: "Myanmar", stars: 4, price: 112 }
+];
+const CURATED_ASIA_EUROPE_HOTELS = [
+ { name: "Capella Bangkok", city: "Bangkok", country: "Thailand", stars: 5, price: 320 },
+ { name: "Amanpuri Phuket", city: "Phuket", country: "Thailand", stars: 5, price: 410 },
+ { name: "Four Seasons Resort Chiang Mai", city: "Chiang Mai", country: "Thailand", stars: 5, price: 295 },
+ { name: "Marina Bay Sands Sky Suites", city: "Singapore", country: "Singapore", stars: 5, price: 365 },
+ { name: "The Ritz-Carlton Millenia", city: "Singapore", country: "Singapore", stars: 5, price: 340 },
+ { name: "Hoshinoya Kyoto", city: "Kyoto", country: "Japan", stars: 5, price: 380 },
+ { name: "Park Hyatt Tokyo", city: "Tokyo", country: "Japan", stars: 5, price: 350 },
+ { name: "Signiel Seoul", city: "Seoul", country: "South Korea", stars: 5, price: 285 },
+ { name: "The RuMa Hotel and Residences", city: "Kuala Lumpur", country: "Malaysia", stars: 4, price: 165 },
+ { name: "Four Seasons Resort Bali at Sayan", city: "Bali", country: "Indonesia", stars: 5, price: 310 },
+ { name: "InterContinental Danang Sun Peninsula", city: "Da Nang", country: "Vietnam", stars: 5, price: 275 },
+ { name: "Sofitel Legend Metropole Hanoi", city: "Hanoi", country: "Vietnam", stars: 5, price: 245 },
+ { name: "The Peninsula Hong Kong", city: "Hong Kong", country: "Hong Kong", stars: 5, price: 390 },
+ { name: "Mandarin Oriental Taipei", city: "Taipei", country: "Taiwan", stars: 5, price: 260 },
+ { name: "The Taj Mahal Palace", city: "Mumbai", country: "India", stars: 5, price: 230 },
+ { name: "Six Senses Laamu", city: "Laamu Atoll", country: "Maldives", stars: 5, price: 450 },
+ { name: "Hotel de Crillon Rosewood", city: "Paris", country: "France", stars: 5, price: 520 },
+ { name: "Claridge's Mayfair", city: "London", country: "United Kingdom", stars: 5, price: 490 },
+ { name: "Hotel Hassler Roma", city: "Rome", country: "Italy", stars: 5, price: 415 },
+ { name: "Baur au Lac Zurich", city: "Zurich", country: "Switzerland", stars: 5, price: 470 },
+ { name: "Mandarin Oriental Ritz Madrid", city: "Madrid", country: "Spain", stars: 5, price: 385 },
+ { name: "Hotel Adlon Kempinski Berlin", city: "Berlin", country: "Germany", stars: 5, price: 315 },
+ { name: "Hotel Sacher Wien", city: "Vienna", country: "Austria", stars: 5, price: 335 },
+ { name: "Pulitzer Amsterdam", city: "Amsterdam", country: "Netherlands", stars: 4, price: 255 },
+ { name: "Grand Hotel Brittannique", city: "Naples", country: "Italy", stars: 4, price: 210 },
+ { name: "NH Collection Porto Batalha", city: "Porto", country: "Portugal", stars: 4, price: 175 },
+ { name: "Hotel King's Court Prague", city: "Prague", country: "Czech Republic", stars: 4, price: 185 },
+ { name: "Katikies Santorini", city: "Oia", country: "Greece", stars: 5, price: 430 },
+ { name: "Grand Hotel Stockholm", city: "Stockholm", country: "Sweden", stars: 5, price: 325 },
+ { name: "Hotel Bristol Oslo", city: "Oslo", country: "Norway", stars: 4, price: 240 }
+];
+
+const REGION_DESTINATIONS = [
+ { city: "Bangkok", country: "Thailand", region: "Asia" },
+ { city: "Phuket", country: "Thailand", region: "Asia" },
+ { city: "Chiang Mai", country: "Thailand", region: "Asia" },
+ { city: "Pattaya", country: "Thailand", region: "Asia" },
+ { city: "Krabi", country: "Thailand", region: "Asia" },
+ { city: "Singapore", country: "Singapore", region: "Asia" },
+ { city: "Tokyo", country: "Japan", region: "Asia" },
+ { city: "Kyoto", country: "Japan", region: "Asia" },
+ { city: "Osaka", country: "Japan", region: "Asia" },
+ { city: "Sapporo", country: "Japan", region: "Asia" },
+ { city: "Seoul", country: "South Korea", region: "Asia" },
+ { city: "Busan", country: "South Korea", region: "Asia" },
+ { city: "Jeju", country: "South Korea", region: "Asia" },
+ { city: "Kuala Lumpur", country: "Malaysia", region: "Asia" },
+ { city: "Penang", country: "Malaysia", region: "Asia" },
+ { city: "Langkawi", country: "Malaysia", region: "Asia" },
+ { city: "Bali", country: "Indonesia", region: "Asia" },
+ { city: "Jakarta", country: "Indonesia", region: "Asia" },
+ { city: "Ubud", country: "Indonesia", region: "Asia" },
+ { city: "Da Nang", country: "Vietnam", region: "Asia" },
+ { city: "Hanoi", country: "Vietnam", region: "Asia" },
+ { city: "Ho Chi Minh City", country: "Vietnam", region: "Asia" },
+ { city: "Nha Trang", country: "Vietnam", region: "Asia" },
+ { city: "Hong Kong", country: "Hong Kong", region: "Asia" },
+ { city: "Taipei", country: "Taiwan", region: "Asia" },
+ { city: "Manila", country: "Philippines", region: "Asia" },
+ { city: "Cebu", country: "Philippines", region: "Asia" },
+ { city: "Paris", country: "France", region: "Europe" },
+ { city: "Nice", country: "France", region: "Europe" },
+ { city: "Lyon", country: "France", region: "Europe" },
+ { city: "London", country: "United Kingdom", region: "Europe" },
+ { city: "Edinburgh", country: "United Kingdom", region: "Europe" },
+ { city: "Rome", country: "Italy", region: "Europe" },
+ { city: "Florence", country: "Italy", region: "Europe" },
+ { city: "Venice", country: "Italy", region: "Europe" },
+ { city: "Milan", country: "Italy", region: "Europe" },
+ { city: "Madrid", country: "Spain", region: "Europe" },
+ { city: "Barcelona", country: "Spain", region: "Europe" },
+ { city: "Seville", country: "Spain", region: "Europe" },
+ { city: "Berlin", country: "Germany", region: "Europe" },
+ { city: "Munich", country: "Germany", region: "Europe" },
+ { city: "Frankfurt", country: "Germany", region: "Europe" },
+ { city: "Vienna", country: "Austria", region: "Europe" },
+ { city: "Salzburg", country: "Austria", region: "Europe" },
+ { city: "Zurich", country: "Switzerland", region: "Europe" },
+ { city: "Geneva", country: "Switzerland", region: "Europe" },
+ { city: "Amsterdam", country: "Netherlands", region: "Europe" },
+ { city: "Lisbon", country: "Portugal", region: "Europe" },
+ { city: "Porto", country: "Portugal", region: "Europe" },
+ { city: "Prague", country: "Czech Republic", region: "Europe" },
+ { city: "Budapest", country: "Hungary", region: "Europe" },
+ { city: "Athens", country: "Greece", region: "Europe" },
+ { city: "Santorini", country: "Greece", region: "Europe" },
+ { city: "Stockholm", country: "Sweden", region: "Europe" },
+ { city: "Copenhagen", country: "Denmark", region: "Europe" },
+ { city: "Dublin", country: "Ireland", region: "Europe" },
+ { city: "Brussels", country: "Belgium", region: "Europe" }
+];
+
+const PROPERTY_PREFIXES = [
+ "Grand", "Royal", "Imperial", "Emerald", "Amber", "Sapphire", "Velvet", "Heritage",
+ "Citadel", "Harborview", "Parkside", "Skyline", "Solstice", "Veranda", "Crown", "Mirage"
+];
+
+const PROPERTY_SUFFIXES = [
+ "Palace Hotel", "Boutique Suites", "Grand Hotel", "Residences & Spa", "Courtyard Hotel",
+ "Riverside Hotel", "Plaza Suites", "Sanctuary Hotel", "Pavilion Hotel", "Terrace Inn"
+];
+
+function buildHotelsCatalog489() {
+ const catalog = [];
+ const usedNameKeys = new Set();
+
+ function addHotelEntry(raw) {
+  if (catalog.length >= TARGET_HOTEL_TOTAL) return;
+  const cleanName = String(raw.name || "").replace(/\s*#\d+\s*$/g, "").trim();
+  const key = `${cleanName.toLowerCase()}|${raw.city.toLowerCase()}|${raw.country.toLowerCase()}`;
+  if (!cleanName || usedNameKeys.has(key)) return;
+  usedNameKeys.add(key);
+
+  const idx = catalog.length;
+  const stars = Math.min(5, Math.max(1, Number(raw.stars) || 4));
+  const price = Math.max(45, Number(raw.price) || 120);
+  const photoUrl = getUniqueHotelPhotoUrl(idx);
+
+  catalog.push({
+   id: `HTL-${String(idx + 1).padStart(3, "0")}`,
+   name: cleanName,
+   city: raw.city,
+   country: raw.country,
+   stars,
+   price,
+   img: photoUrl,
+   desc: `${cleanName} in ${raw.city}, ${raw.country} offers ${stars}-star hospitality, curated rooms, and direct booking confirmation.`
+  });
+ }
+
+ MYANMAR_FEATURED_HOTELS.forEach((h) => addHotelEntry(h));
+ CURATED_ASIA_EUROPE_HOTELS.forEach((h) => addHotelEntry(h));
+
+ let cursor = 0;
+ while (catalog.length < TARGET_HOTEL_TOTAL) {
+  const dest = REGION_DESTINATIONS[cursor % REGION_DESTINATIONS.length];
+  const prefix = PROPERTY_PREFIXES[(cursor * 3 + Math.floor(cursor / REGION_DESTINATIONS.length)) % PROPERTY_PREFIXES.length];
+  const suffix = PROPERTY_SUFFIXES[(cursor * 5 + Math.floor(cursor / PROPERTY_PREFIXES.length)) % PROPERTY_SUFFIXES.length];
+
+  const starCycle = [5, 4, 4, 3, 3, 2, 4, 5, 3, 2, 1];
+  const stars = starCycle[cursor % starCycle.length];
+  const baseRate = stars === 5 ? 260 : stars === 4 ? 165 : stars === 3 ? 105 : stars === 2 ? 72 : 54;
+  const price = baseRate + ((cursor * 13) % 95);
+
+  const candidateName = `${prefix} ${dest.city} ${suffix}`;
+  addHotelEntry({
+   name: candidateName,
+   city: dest.city,
+   country: dest.country,
+   stars,
+   price
+  });
+
+  cursor += 1;
+  if (cursor > 5000) break;
+ }
+
+ return catalog.slice(0, TARGET_HOTEL_TOTAL);
+}
+
+const HOTELS_CATALOG = buildHotelsCatalog489();
+
+const PROMO_BASE_SLOTS = [
+ { slot: 1, hotelIndex: 0, discountPct: 28, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
+ { slot: 2, hotelIndex: 1, discountPct: 35, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" },
+ { slot: 3, hotelIndex: 6, discountPct: 22, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
+ { slot: 4, hotelIndex: 9, discountPct: 30, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
+ { slot: 5, hotelIndex: 2, discountPct: 25, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" },
+ { slot: 6, hotelIndex: 22, discountPct: 32, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
+ { slot: 7, hotelIndex: 23, discountPct: 20, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
+ { slot: 8, hotelIndex: 25, discountPct: 27, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" }
+];
+
+const PROMO_REPLACEMENT_POOL = [
+ { hotelIndex: 3, discountPct: 34, daysLeft: 3, windowLabel: "Nov 29 – Dec 02" },
+ { hotelIndex: 4, discountPct: 26, daysLeft: 2, windowLabel: "Nov 29 – Dec 01" },
+ { hotelIndex: 5, discountPct: 31, daysLeft: 3, windowLabel: "Nov 29 – Dec 02" },
+ { hotelIndex: 7, discountPct: 29, daysLeft: 3, windowLabel: "Dec 02 – Dec 05" },
+ { hotelIndex: 8, discountPct: 24, daysLeft: 2, windowLabel: "Dec 02 – Dec 04" },
+ { hotelIndex: 10, discountPct: 36, daysLeft: 3, windowLabel: "Dec 02 – Dec 05" },
+ { hotelIndex: 11, discountPct: 23, daysLeft: 3, windowLabel: "Dec 05 – Dec 08" },
+ { hotelIndex: 12, discountPct: 33, daysLeft: 2, windowLabel: "Dec 05 – Dec 07" },
+ { hotelIndex: 13, discountPct: 21, daysLeft: 3, windowLabel: "Dec 05 – Dec 08" },
+ { hotelIndex: 14, discountPct: 29, daysLeft: 3, windowLabel: "Dec 08 – Dec 11" }
+];
+
+const PROMO_PERIOD_SWAP_SLOTS = [
+ [],
+ [2, 5],
+ [3, 7],
+ [2, 6, 8],
+ [4, 5],
+ [2, 7]
+];
+
+function getPromoCycleIndex(nowMs = Date.now()) {
+ const msPerCycle = PROMO_CYCLE_DAYS * 24 * 60 * 60 * 1000;
+ const diff = nowMs - PROMO_CYCLE_ANCHOR_MS;
+ return diff > 0 ? Math.floor(diff / msPerCycle) : 0;
+}
+
+function buildActivePromoDeals(nowMs = Date.now()) {
+ const cycleIdx = getPromoCycleIndex(nowMs);
+ const activeSlots = PROMO_BASE_SLOTS.map((s) => ({ ...s }));
+
+ for (let p = 1; p <= cycleIdx; p++) {
+  const targets = PROMO_PERIOD_SWAP_SLOTS[p % PROMO_PERIOD_SWAP_SLOTS.length] || [2, 5];
+  targets.forEach((slotNum, tIdx) => {
+   const slotObj = activeSlots.find((item) => item.slot === slotNum);
+   if (!slotObj) return;
+   const rep = PROMO_REPLACEMENT_POOL[(p * 3 + tIdx) % PROMO_REPLACEMENT_POOL.length];
+   slotObj.hotelIndex = rep.hotelIndex;
+   slotObj.discountPct = rep.discountPct;
+   slotObj.daysLeft = rep.daysLeft;
+   slotObj.windowLabel = rep.windowLabel;
+  });
+ }
+
+ const usedIndices = new Set();
+ return activeSlots.map((slotObj) => {
+  let hIdx = slotObj.hotelIndex;
+  while (usedIndices.has(hIdx)) {
+   hIdx = (hIdx + 1) % HOTELS_CATALOG.length;
+  }
+  usedIndices.add(hIdx);
+  const hotel = HOTELS_CATALOG[hIdx] || HOTELS_CATALOG[0];
+  const oldPrice = Number(hotel.price) || 120;
+  const newPrice = Math.max(25, Math.round(oldPrice * (1 - slotObj.discountPct / 100)));
+
+  return {
+   slot: slotObj.slot,
+   hotel,
+   discountPct: slotObj.discountPct,
+   daysLeft: slotObj.daysLeft,
+   windowLabel: slotObj.windowLabel,
+   oldPrice,
+   newPrice,
+   cycleIdx
+  };
+ });
+}
+
+let promoDealsData = buildActivePromoDeals();
+let promoCurrentIndex = 0;
+let promoAutoTimer = null;
+let promoIsDragging = false;
+let promoDragStartX = 0;
+let promoDragDeltaX = 0;
+
+function getPromoTrackOffsetPx() {
+ const track = document.getElementById("promoTrack");
+ const viewport = document.getElementById("promoViewport");
+ if (!track || !viewport) return 0;
+ const cards = Array.from(track.querySelectorAll(".promo-slide-card"));
+ if (!cards.length) return 0;
+
+ const safeIdx = ((promoCurrentIndex % cards.length) + cards.length) % cards.length;
+ const targetCard = cards[safeIdx];
+ const maxOffset = Math.max(0, track.scrollWidth - viewport.clientWidth);
+ return Math.min(targetCard.offsetLeft, maxOffset);
+}
+
+function applyPromoTransform(animate = true, extraDeltaPx = 0) {
+ const track = document.getElementById("promoTrack");
+ if (!track) return;
+ if (!animate) {
+  track.classList.add("no-anim");
+ } else {
+  track.classList.remove("no-anim");
+ }
+ const baseOffset = getPromoTrackOffsetPx();
+ const shifted = Math.max(0, baseOffset - extraDeltaPx);
+ track.style.transform = `translate3d(-${shifted}px, 0, 0)`;
+
+ const dots = Array.from(document.querySelectorAll("#promoDots .promo-dot"));
+ dots.forEach((d, idx) => {
+  d.classList.toggle("active", idx === promoCurrentIndex);
+ });
+}
+
+function startPromoAutoSlide() {
+ stopPromoAutoSlide();
+ promoAutoTimer = setInterval(() => {
+  if (promoIsDragging) return;
+  promoCurrentIndex = (promoCurrentIndex + 1) % Math.max(1, promoDealsData.length);
+  applyPromoTransform(true, 0);
+ }, PROMO_SLIDE_INTERVAL_MS);
+}
+
+function stopPromoAutoSlide() {
+ if (promoAutoTimer) {
+  clearInterval(promoAutoTimer);
+  promoAutoTimer = null;
+ }
+}
+
+function stepPromoCarousel(delta) {
+ if (!promoDealsData.length) return;
+ promoCurrentIndex = (promoCurrentIndex + delta + promoDealsData.length) % promoDealsData.length;
+ applyPromoTransform(true, 0);
+ startPromoAutoSlide();
+}
+
+function bindPromoDragEvents() {
+ const viewport = document.getElementById("promoViewport");
+ const track = document.getElementById("promoTrack");
+ if (!viewport || !track || viewport.dataset.dragBound === "1") return;
+ viewport.dataset.dragBound = "1";
+
+ const onStart = (clientX) => {
+  promoIsDragging = true;
+  promoDragStartX = clientX;
+  promoDragDeltaX = 0;
+  viewport.classList.add("is-dragging");
+  track.classList.add("no-anim");
+  stopPromoAutoSlide();
+ };
+
+ const onMove = (clientX) => {
+  if (!promoIsDragging) return;
+  promoDragDeltaX = clientX - promoDragStartX;
+  applyPromoTransform(false, promoDragDeltaX);
+ };
+
+ const onEnd = () => {
+  if (!promoIsDragging) return;
+  promoIsDragging = false;
+  viewport.classList.remove("is-dragging");
+  if (Math.abs(promoDragDeltaX) > 45) {
+   if (promoDragDeltaX < 0) {
+    promoCurrentIndex = (promoCurrentIndex + 1) % promoDealsData.length;
+   } else {
+    promoCurrentIndex = (promoCurrentIndex - 1 + promoDealsData.length) % promoDealsData.length;
+   }
+  }
+  promoDragDeltaX = 0;
+  applyPromoTransform(true, 0);
+  startPromoAutoSlide();
+ };
+
+ viewport.addEventListener("pointerdown", (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+  onStart(e.clientX);
+ });
+ window.addEventListener("pointermove", (e) => onMove(e.clientX));
+ window.addEventListener("pointerup", onEnd);
+ window.addEventListener("pointercancel", onEnd);
+
+ window.addEventListener("resize", () => applyPromoTransform(false, 0));
+}
+
+function renderPromoCarousel() {
+ const track = document.getElementById("promoTrack");
+ const dotsWrap = document.getElementById("promoDots");
+ const badge = document.getElementById("promoCycleBadge");
+ if (!track) return;
+
+ promoDealsData = buildActivePromoDeals(Date.now());
+ if (promoCurrentIndex >= promoDealsData.length) promoCurrentIndex = 0;
+
+ if (badge) {
+  const cycleNum = getPromoCycleIndex(Date.now()) + 1;
+  badge.textContent = `${PROMO_CYCLE_DAYS}-Day Cycle #${cycleNum}`;
+ }
+
+ track.innerHTML = promoDealsData.map((item) => `
+  <article class="promo-slide-card" onclick="openHotelDetail('${item.hotel.id}')">
+   <div class="promo-img-box">
+    <img src="${escapeHtml(item.hotel.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(item.hotel))}" alt="${escapeHtml(item.hotel.name)}" loading="lazy" />
+    <span class="promo-disc-tag">-${item.discountPct}% OFF</span>
+    <span class="promo-days-tag">${item.daysLeft}d left</span>
+   </div>
+   <div class="promo-card-body">
+    <div>
+     <div class="promo-hotel-name">${escapeHtml(item.hotel.name)}</div>
+     <div class="promo-loc-line">${escapeHtml(item.hotel.city)}, ${escapeHtml(item.hotel.country)} · ${"★".repeat(item.hotel.stars)}</div>
+     <div class="promo-date-window">${escapeHtml(item.windowLabel)}</div>
+    </div>
+    <div class="promo-price-row">
+     <span class="promo-old-price">$${item.oldPrice}/night</span>
+     <span class="promo-new-price">$${item.newPrice}/night</span>
+    </div>
+   </div>
+  </article>
+ `).join("");
+ bindHotelImageFallbacks(track);
+
+ if (dotsWrap) {
+  dotsWrap.innerHTML = promoDealsData.map((_, idx) => `
+   <button type="button" class="promo-dot ${idx === promoCurrentIndex ? "active" : ""}" onclick="goToPromoSlide(${idx})" aria-label="Slide ${idx + 1}"></button>
+  `).join("");
+ }
+
+ bindPromoDragEvents();
+ applyPromoTransform(false, 0);
+ startPromoAutoSlide();
+}
+
+function goToPromoSlide(idx) {
+ promoCurrentIndex = ((idx % promoDealsData.length) + promoDealsData.length) % promoDealsData.length;
+ applyPromoTransform(true, 0);
+ startPromoAutoSlide();
+}
+
+setInterval(() => {
+ const latestDeals = buildActivePromoDeals(Date.now());
+ const changed = latestDeals.some((d, i) => !promoDealsData[i] || d.hotel.id !== promoDealsData[i].hotel.id || d.discountPct !== promoDealsData[i].discountPct);
+ if (changed) {
+  renderPromoCarousel();
+ }
+}, 60000);
+;
+const STORAGE_KEYS = {
+ state: "tb_platform_state_v3",
+ session: "tb_platform_session_v3",
+ adminAuth: "tb_platform_admin_auth_v3"
+};
+
+const DEFAULT_FX_RATE = 4500.0;
+const FX_MIN_BAND = 4490.91;
+const FX_MAX_BAND = 4799.0;
+const FX_BASE_RATE = 4500.0;
+const FX_PERSIST_INTERVAL_MS = 15000;
+let lastFxPersistAt = Date.now();
+window.FX_MIN_BAND = FX_MIN_BAND;
+window.FX_MAX_BAND = FX_MAX_BAND;
+
+const DEFAULT_ADMIN_CREDS = {
+ phone: "09775191427",
+ pass: "12344321",
+ pin: "2006"
+};
+
+const BANK_PROVIDERS = [
+ { id: "kbzpay", name: "KBZ Pay", defaultCategory: "Pay" },
+ { id: "wavepay", name: "Wave Pay", defaultCategory: "Pay" },
+ { id: "ayapay", name: "AYA Pay", defaultCategory: "Pay" },
+ { id: "cbpay", name: "CB Pay", defaultCategory: "Pay" },
+ { id: "uabpay", name: "UAB Pay", defaultCategory: "Pay" },
+ { id: "kbzbank", name: "KBZ Bank", defaultCategory: "Banking" },
+ { id: "ayabank", name: "AYA Bank", defaultCategory: "Banking" },
+ { id: "cbbank", name: "CB Bank", defaultCategory: "Banking" },
+ { id: "yomabank", name: "Yoma Bank", defaultCategory: "Banking" }
+];
+
+const I18N = {
+ my: {
+  app_title: "Trip Booking — Real-Time Platform",
+  brand_name: "Trip Booking",
+  btn_login: "အကောင့်ဝင်ရန်",
+  btn_register: "အကောင့်ဖွင့်ရန်",
+  live_badge: "LIVE",
+  new_msg_badge: "NEW MESSAGE",
+  reg_success_title: "အကောင့်ဖွင့်ခြင်း အောင်မြင်ပါသည်",
+  reg_success_sub: "Trip Booking သို့ ကြိုဆိုပါသည်။",
+  hero_title: "Premium Stay & Travel Booking",
+  hero_sub: "Discover featured stays and plan your next trip.",
+  hero_loading: "Featured stay loading...",
+  fx_hero_label: "24H Live Rate",
+  fx_hero_sub: "ပလက်ဖောင်းသတ်မှတ်ထားသော ဈေးနှုန်းပြောင်းလဲမှု · virtual points သာ",
+  fx_24h_pill: "24H LIVE",
+  fx_chart_title: "Bitcoin (BTC) Trend",
+  fx_chart_sub: "ပုံဖော်ထားသော ဈေးနှုန်း · ရက်စွဲနှင့် အတက်အကျကို ကြည့်ရန် ဆွဲပါ သို့မဟုတ် ထောက်ပါ",
+  fx_inspect_hint: "ရက်စွဲနှင့် အတက်အကျကို ကြည့်ရန် ဆွဲပါ သို့မဟုတ် ထောက်ပါ",
+  finance_chart_btc: "Bitcoin (BTC) Trend",
+  finance_chart_gold: "Gold Trend",
+  finance_chart_usd: "USD / MMK Trend",
+  promo_heading: "🔥 ဟိုတယ် ရှော့စျေးနှင့် ပရိုးမိုးရှင်း ကမ်းလှမ်းချက်များ",
+  promo_sub: "Trip Booking မှာ အချိန်မီ လျှော့စျေးနဲ့ အထူးပရိုမိုးရှင်းတွေကို အခုပဲ ရယူလိုက်ပါ",
+  hotels_heading: "Featured Hotels (Europe & Asia)",
+  star_all: "All Stars (1–5★)",
+  star_5: "5 Stars",
+  star_4: "4 Stars",
+  star_3: "3 Stars",
+  star_2: "2 Stars",
+  star_1: "1 Star",
+  sort_default: "Default Order",
+  sort_price_asc: "Price: Low to High",
+  sort_price_desc: "Price: High to Low",
+  sort_stars_desc: "Stars: High to Low",
+  search_hotel_ph: "Search hotel, country, city...",
+  show_all: "Show All",
+  show_less: "Show Less",
+  view_btn: "View",
+  cs_live_title: "Customer Service Live",
+  cs_online_sub: "Online · 24 hour service",
+  btn_bank_card: "ဘဏ်ကဒ်",
+  btn_photo: "ဓာတ်ပုံ",
+  support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
+  btn_send: "ပို့မည်",
+  stat_wallet: "Wallet Balance",
+  stat_profit: "Cycle Profit",
+  stat_pending_box: "Profit Box (Pending)",
+  stat_orders: "Completed Orders",
+  booking_center_title: "Booking Order Center",
+  booking_center_sub: "Complete 30 orders per cycle to reach your tier profit target & release profit box.",
+  btn_start_order: "Start Booking Order",
+  btn_deposit: "Deposit",
+  btn_withdraw: "Withdraw",
+  history_title: "Activity & Order History",
+  acc_suspended: "Account Suspended",
+  btn_contact_cs: "Contact Support",
+  btn_upload_photo: "Upload Photo",
+  lbl_account_id: "Account ID",
+  lbl_contact: "Contact",
+  lbl_balance_status: "Balance & Status",
+  status_active: "Active",
+  lbl_invite_code: "Invite Code",
+  btn_copy_code: "Copy Code",
+  lbl_platform_link: "Platform Link (မျှဝေရန်)",
+  btn_copy_link: "Copy Link",
+  btn_bind_bank: "Bind Bank",
+  btn_logout: "Logout",
+  admin_login_title: "Admin Console Login",
+  lbl_admin_phone: "Admin Phone",
+  lbl_admin_pass: "Admin Password",
+  btn_continue: "ဆက်သွားမယ်",
+  admin_step2_hint: "အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။",
+  lbl_4digit_pin: "4-Digit Security Code",
+  btn_back: "Back",
+  btn_login_admin: "Login to Admin",
+  adm_total_users: "Total Users",
+  adm_online_users: "Online Users",
+  adm_placing_order: "Placing Order",
+  adm_live_usd: "Live USD Rate",
+  adm_rate_sync_title: "Admin Live Dollar Rate Sync",
+  btn_update_rate: "ငွေကြေးပြောင်းမည်",
+  btn_1m_drop: "၁ မိနစ် ထိုးကျထားမည်",
+  adm_tab_users: "အသုံးပြုသူများ",
+  adm_tab_cs: "ဝန်ဆောင်မှု",
+  adm_tab_banks: "ဘဏ်အကောင့်များ",
+  adm_tab_tiers: "အကျိုးအမြတ် အဆင့်များ ($100–$10,000)",
+  adm_tab_hotels: "ဟိုတယ်များ (489)",
+  btn_acc_info: "အကောင့် အချက်အလက်",
+  btn_save_all: "အားလုံးသိမ်းမည်",
+  adm_search_user_ph: "အမည်၊ ဖုန်း၊ အီးမေးလ် ရှာရန်...",
+  flt_all_users: "အသုံးပြုသူအားလုံး",
+  flt_online: "အွန်လိုင်း",
+  flt_live_order: "အော်ဒါတင်နေသူ",
+  flt_negative: "အနှုတ် / ပိတ်ထားသူ",
+  flt_has_rules: "အော်ဒါဖမ်းထားသူ",
+  flt_banned: "ပိတ်ပင်ထားသူ",
+  th_user: "အသုံးပြုသူ",
+  th_balance: "လက်ကျန်ငွေ ($)",
+  th_negative: "အနှုတ် ($)",
+  th_profit_box: "အမြတ်သေတ္တာ ($)",
+  th_rules: "ဖမ်းထားသော အော်ဒါများ",
+  th_order: "အော်ဒါ",
+  th_status: "အခြေအနေ",
+  th_actions: "လုပ်ဆောင်ချက်များ",
+  cs_users_heading: "အသုံးပြုသူများ",
+  search_short_ph: "ရှာရန်...",
+  cs_select_user: "စကားပြောမည့် အသုံးပြုသူကို ရွေးပါ",
+  admin_reply_ph: "Reply as Trip Booking Support... (Enter to send, Shift+Enter for new line)",
+  adm_banks_sub: "မြန်မာပြည်သုံး Pay / Bank အမျိုးအစားကို ရွေးပြီး အကောင့်အသစ်ထည့်ခြင်း၊ ပုံသေသတ်မှတ်ခြင်း၊ ဖျက်ခြင်း ပြုလုပ်နိုင်သည်။",
+  adm_tiers_sub: "Admin-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
+  lbl_principal: "Principal ($)",
+  lbl_profit30: "30-Order Profit ($)",
+  btn_confirm: "Confirm",
+  btn_cancel: "Cancel",
+  th_action: "Action",
+  adm_hotels_title: "Hotels Catalog (Europe & Asia · 489 Entries)",
+  th_name: "Name",
+  th_location: "Location",
+  th_stars: "Stars",
+  th_price: "Price",
+  th_view: "View",
+  auth_migration_note: "ရှိပြီးသားအကောင့်ကို ပြန်လည်ချိတ်ဆက်ရန် အရင်သုံးခဲ့သော Email နှင့် ဖုန်းနံပါတ်ဖြင့် အကောင့်ဖွင့်ပြီး စကားဝှက်အသစ် သတ်မှတ်ပါ။",
+  lbl_phone_email: "Email (admin phone for Admin sign-in)",
+  lbl_fullname: "Full Name",
+  lbl_phone_opt: "Phone (optional if Email provided)",
+  lbl_email_opt: "Email (required)",
+  lbl_invite_opt: "Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)",
+  lbl_pass_create: "Password (min 6 chars)",
+  btn_book_now: "Book Now",
+  order_modal_title: "Booking Order",
+  btn_confirm_booking: "Confirm Booking",
+  neg_notice_title: "Negative Balance Notice",
+  btn_understood: "နားလည်ပါတယ်",
+  deposit_title: "Deposit Funds",
+  lbl_pay_method: "Payment Method",
+  lbl_amount_usd: "Amount ($)",
+  btn_confirm_deposit: "Confirm Deposit",
+  withdraw_title: "Withdraw Funds",
+  btn_submit_withdraw: "Submit Withdrawal",
+  bind_bank_title: "Bind Bank Account",
+  lbl_bank_wallet: "Bank / Wallet Name",
+  lbl_acc_holder: "Account Holder Name",
+  lbl_acc_num: "Account Number / Phone",
+  btn_save_bank: "Save Bank",
+  acc_info_modal_title: "အသုံးပြုသူ အကောင့် အချက်အလက်များ",
+  th_invite: "Invite",
+  th_device: "Device",
+  th_coords: "Coordinates",
+  th_updated: "Updated",
+  th_map: "Map",
+  nav_home: "Home",
+  nav_service: "Service",
+  nav_task: "Task",
+  nav_history: "History",
+  nav_account: "Account",
+  nav_finance: "ငွေကြေးအတက်အကျ",
+  home_search_label: "ဟိုတယ် သို့မဟုတ် မိမိ Account ID ကို ရှာရန်",
+  home_search_placeholder: "ဟိုတယ်၊ မြို့၊ နိုင်ငံ သို့မဟုတ် မိမိ ID ရှာရန်...",
+  home_search_hint: "ဟိုတယ်များကို ရှာပါ သို့မဟုတ် မိမိ Account ID ကို ထည့်ပါ။",
+  home_account_lookup_private: "ကိုယ်ရေးအချက်အလက်ကာကွယ်ရန် မိမိအကောင့်ကိုသာ ပြသနိုင်ပါသည်။",
+  home_signin_for_account: "မိမိ Account ID ကိုစစ်ဆေးရန် အကောင့်ဝင်ပါ။",
+  home_no_results: "ကိုက်ညီသော ဟိုတယ် မတွေ့ပါ။",
+  home_account_open: "မိမိ Profile ကိုဖွင့်ရန်",
+  finance_simulation_notice: "ပုံဖော်ထားသော ဈေးနှုန်းနှင့် virtual points သာဖြစ်သည်။ တကယ့်ငွေလဲနှုန်း၊ USD လောင်းကြေး သို့မဟုတ် ငွေလက်ကျန် မဟုတ်ပါ။",
+  finance_market_title: "BTC / Gold / USD-MMK အတက်အကျ",
+  finance_market_notice: "Platform မှသတ်မှတ်ထားသော simulation · virtual points သာ · တကယ့်ဈေးကွက်မဟုတ်ပါ",
+  finance_btc: "Bitcoin (BTC)",
+  finance_gold: "Gold",
+  finance_usd: "USD / MMK",
+  finance_up: "အတက်",
+  finance_down: "အကျ",
+  finance_asset_label: "ပိုင်ဆိုင်မှု",
+  finance_prediction_label: "ခန့်မှန်းချက်",
+  finance_stake_label: "လောင်းကြေး (virtual points)",
+  finance_place_bet: "Virtual လောင်းကြေးထည့်ရန်",
+  finance_points_label: "သင်၏ virtual points:",
+  finance_waiting: "Platform သတ်မှတ်ထားသော simulation ကို စောင့်ပါ။",
+  finance_round_closes: "{asset} simulation သည် {seconds} စက္ကန့်အတွင်း ပြီးဆုံးမည်။",
+  finance_direction_up: "▲ Simulated up",
+  finance_direction_down: "▼ Simulated down",
+  finance_direction_flat: "● Flat / waiting",
+  finance_no_bets: "Virtual လောင်းကြေး မရှိသေးပါ။",
+  finance_signin: "Virtual points အသုံးပြုရန် အကောင့်ဝင်ပါ။",
+  verification_status_unverified: "အကောင့်ကို အတည်မပြုရသေးပါ",
+  verification_privacy_note: "လုံခြုံရေးအတွက် မှတ်ပုံတင်စာရွက်စာတမ်းများကို ဤ chat တွင် မတင်ပါနှင့်။",
+  verification_contact_button: "အကောင့်အတည်ပြုခြင်းအတွက် Customer Service ကို ဆက်သွယ်ရန်"
+ },
+ en: {
+  app_title: "Trip Booking — Real-Time Platform",
+  brand_name: "Trip Booking",
+  btn_login: "Login",
+  btn_register: "Register",
+  live_badge: "LIVE",
+  new_msg_badge: "NEW MESSAGE",
+  reg_success_title: "Registration Successful",
+  reg_success_sub: "Welcome to Trip Booking.",
+  hero_title: "Premium Stay & Travel Booking",
+  hero_sub: "Discover featured stays and plan your next trip.",
+  hero_loading: "Featured stay loading...",
+  fx_hero_label: "24H Live Rate",
+  fx_hero_sub: "Platform-configured price trend · virtual points only",
+  fx_24h_pill: "24H LIVE",
+  fx_chart_title: "Bitcoin (BTC) Trend",
+  fx_chart_sub: "Simulated prices · drag or hover to inspect the trend.",
+  fx_inspect_hint: "Drag or hover to inspect date and trend.",
+  finance_chart_btc: "Bitcoin (BTC) Trend",
+  finance_chart_gold: "Gold Trend",
+  finance_chart_usd: "USD / MMK Trend",
+  promo_heading: "🔥 Hotel Flash Deals & Promotions",
+  hotels_heading: "Featured Hotels (Europe & Asia)",
+  star_all: "All Stars (1–5★)",
+  star_5: "5 Stars",
+  star_4: "4 Stars",
+  star_3: "3 Stars",
+  star_2: "2 Stars",
+  star_1: "1 Star",
+  sort_default: "Default Order",
+  sort_price_asc: "Price: Low to High",
+  sort_price_desc: "Price: High to Low",
+  sort_stars_desc: "Stars: High to Low",
+  search_hotel_ph: "Search hotel, country, city...",
+  show_all: "Show All",
+  show_less: "Show Less",
+  view_btn: "View",
+  cs_live_title: "Customer Service Live",
+  cs_online_sub: "Online · Direct synchronization with Admin & Support",
+  btn_bank_card: "Bank Card",
+  btn_photo: "Photo",
+  support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
+  btn_send: "Send",
+  stat_wallet: "Wallet Balance",
+  stat_profit: "Cycle Profit",
+  stat_pending_box: "Profit Box (Pending)",
+  stat_orders: "Completed Orders",
+  booking_center_title: "Booking Order Center",
+  booking_center_sub: "Complete 30 orders per cycle to reach your tier profit target & release profit box.",
+  btn_start_order: "Start Booking Order",
+  btn_deposit: "Deposit",
+  btn_withdraw: "Withdraw",
+  history_title: "Activity & Order History",
+  acc_suspended: "Account Suspended",
+  btn_contact_cs: "Contact Support",
+  btn_upload_photo: "Upload Photo",
+  lbl_account_id: "Account ID",
+  lbl_contact: "Contact",
+  lbl_balance_status: "Balance & Status",
+  status_active: "Active",
+  lbl_invite_code: "Invite Code",
+  btn_copy_code: "Copy Code",
+  lbl_platform_link: "Platform Link",
+  btn_copy_link: "Copy Link",
+  btn_bind_bank: "Bind Bank",
+  btn_logout: "Logout",
+  admin_login_title: "Admin Console Login",
+  lbl_admin_phone: "Admin Phone",
+  lbl_admin_pass: "Admin Password",
+  btn_continue: "Continue",
+  admin_step2_hint: "Step 2: Enter your 4-digit security PIN to continue.",
+  lbl_4digit_pin: "4-Digit Security Code",
+  btn_back: "Back",
+  btn_login_admin: "Login to Admin",
+  adm_total_users: "Total Users",
+  adm_online_users: "Online Users",
+  adm_placing_order: "Placing Order",
+  adm_live_usd: "Live USD Rate",
+  adm_rate_sync_title: "Admin Live Dollar Rate Sync",
+  btn_update_rate: "Update Rate",
+  btn_1m_drop: "1m Drop Hold",
+  adm_tab_users: "Users",
+  adm_tab_cs: "Customer Service",
+  adm_tab_banks: "Bank Accounts",
+  adm_tab_tiers: "Profit Tiers ($100–$10,000)",
+  adm_tab_hotels: "Hotels (489)",
+  btn_acc_info: "Account Info",
+  btn_save_all: "Save All",
+  adm_search_user_ph: "Search name, phone, email...",
+  flt_all_users: "All Users",
+  flt_online: "Online",
+  flt_live_order: "Placing Order",
+  flt_negative: "Negative / Suspended",
+  flt_has_rules: "Has Catch Rules",
+  flt_banned: "Banned",
+  th_user: "User",
+  th_balance: "Balance ($)",
+  th_negative: "Negative ($)",
+  th_profit_box: "Profit Box ($)",
+  th_rules: "Catch Rules",
+  th_order: "Order",
+  th_status: "Status",
+  th_actions: "Actions",
+  cs_users_heading: "Users",
+  search_short_ph: "Search...",
+  cs_select_user: "Select a user to chat",
+  admin_reply_ph: "Reply as Trip Booking Support... (Enter to send, Shift+Enter for new line)",
+  adm_banks_sub: "Select a Pay / Bank provider to add, manage, or delete accounts.",
+  adm_tiers_sub: "Admin-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
+  lbl_principal: "Principal ($)",
+  lbl_profit30: "30-Order Profit ($)",
+  btn_confirm: "Confirm",
+  btn_cancel: "Cancel",
+  th_action: "Action",
+  adm_hotels_title: "Hotels Catalog (Europe & Asia · 489 Entries)",
+  th_name: "Name",
+  th_location: "Location",
+  th_stars: "Stars",
+  th_price: "Price",
+  th_view: "View",
+  auth_migration_note: "Existing users: register with the same email and phone to restore your profile and set a new password.",
+  lbl_phone_email: "Email (or Admin phone)",
+  lbl_fullname: "Full Name",
+  lbl_phone_opt: "Phone (optional if Email provided)",
+  lbl_email_opt: "Email (required)",
+  lbl_invite_opt: "Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)",
+  lbl_pass_create: "Password (min 6 chars)",
+  btn_book_now: "Book Now",
+  order_modal_title: "Booking Order",
+  btn_confirm_booking: "Confirm Booking",
+  neg_notice_title: "Negative Balance Notice",
+  btn_understood: "Understood",
+  deposit_title: "Deposit Funds",
+  lbl_pay_method: "Payment Method",
+  lbl_amount_usd: "Amount ($)",
+  btn_confirm_deposit: "Confirm Deposit",
+  withdraw_title: "Withdraw Funds",
+  btn_submit_withdraw: "Submit Withdrawal",
+  bind_bank_title: "Bind Bank Account",
+  lbl_bank_wallet: "Bank / Wallet Name",
+  lbl_acc_holder: "Account Holder Name",
+  lbl_acc_num: "Account Number / Phone",
+  btn_save_bank: "Save Bank",
+  acc_info_modal_title: "User Account Information",
+  th_invite: "Invite",
+  th_device: "Device",
+  th_coords: "Coordinates",
+  th_updated: "Updated",
+  th_map: "Map",
+  nav_home: "Home",
+  nav_service: "Service",
+  nav_task: "Task",
+  nav_history: "History",
+  nav_account: "Account",
+  nav_finance: "Finance Trend",
+  home_search_label: "Search hotels or your Account ID",
+  home_search_placeholder: "Search hotel, city, country, or your ID...",
+  home_search_hint: "Search hotels or enter your own Account ID.",
+  home_account_lookup_private: "For privacy, only your own account can be shown here.",
+  home_signin_for_account: "Sign in to check your own Account ID.",
+  home_no_results: "No matching hotels found.",
+  home_account_open: "Open my profile",
+  finance_simulation_notice: "Simulated prices and virtual points only. This is not a real exchange feed, USD wager, or cash balance.",
+  finance_market_title: "BTC / Gold / USD-MMK Trend",
+  finance_market_notice: "Platform-configured simulation · virtual points only · not real market prices",
+  finance_btc: "Bitcoin (BTC)",
+  finance_gold: "Gold",
+  finance_usd: "USD / MMK",
+  finance_up: "Up",
+  finance_down: "Down",
+  finance_asset_label: "Asset",
+  finance_prediction_label: "Prediction",
+  finance_stake_label: "Stake (virtual points)",
+  finance_place_bet: "Place virtual bet",
+  finance_points_label: "Your virtual points:",
+  finance_waiting: "Wait for a platform-configured simulated move.",
+  finance_round_closes: "{asset} simulation closes in {seconds} seconds.",
+  finance_direction_up: "▲ Simulated up",
+  finance_direction_down: "▼ Simulated down",
+  finance_direction_flat: "● Flat / waiting",
+  finance_no_bets: "No virtual bets yet.",
+  finance_signin: "Sign in to use virtual points.",
+  verification_status_unverified: "Account not verified",
+  verification_privacy_note: "For your safety, do not upload identity documents in this chat.",
+  verification_contact_button: "Contact Customer Service about verification"
+ },
+ th: {
+  app_title: "Trip Booking — Real-Time Platform",
+  brand_name: "Trip Booking",
+  btn_login: "เข้าสู่ระบบ",
+  btn_register: "สมัครสมาชิก",
+  live_badge: "LIVE",
+  new_msg_badge: "ข้อความใหม่",
+  reg_success_title: "สมัครสมาชิกสำเร็จ",
+  reg_success_sub: "ยินดีตินรับสู่ Trip Booking",
+  hero_title: "Premium Stay & Travel Booking",
+  hero_sub: "ค้นหาที่พักแนะนำและวางแผนการเดินทางครั้งต่อไป",
+  hero_loading: "กำลังโหลดที่พักแนะนำ...",
+  promo_heading: "🔥 ดีลแฟลชและโปรโมชันโรงแรม",
+  hotels_heading: "โรงแรมแนะนำ (ยุโรปและเอเชีย)",
+  show_all: "แสดงทั้งหมด",
+  show_less: "ย่อรายการ",
+  view_btn: "ดูรายละเอียด",
+  nav_home: "หน้าแรก",
+  nav_service: "บริการ",
+  nav_task: "งานจอง",
+  nav_history: "ประวัติ",
+  nav_account: "บัญชี",
+  nav_finance: "แนวโน้มการเงิน",
+  adm_tab_hotels: "โรงแรม (489)",
+  adm_hotels_title: "รายชื่อโรงแรม (ยุโรปและเอเชีย · 489 แห่ง)"
+ },
+ zh: {
+  app_title: "Trip Booking — Real-Time Platform",
+  brand_name: "Trip Booking",
+  btn_login: "登录",
+  btn_register: "注册",
+  live_badge: "LIVE",
+  new_msg_badge: "新消息",
+  reg_success_title: "注册成功",
+  reg_success_sub: "欢迎来到 Trip Booking。",
+  hero_title: "Premium Stay & Travel Booking",
+  hero_sub: "探索精选住宿，规划下一次旅行。",
+  hero_loading: "正在加载精选酒店...",
+  promo_heading: "🔥 酒店限时特惠与促销",
+  promo_sub: "每8秒自动滑动 · 支持左右拖动 · 每3天非顺序替换",
+  hotels_heading: "精选酒店（欧洲与亚洲）",
+  show_all: "显示全部",
+  show_less: "收起列表",
+  view_btn: "查看",
+  nav_home: "首页",
+  nav_service: "客服",
+  nav_task: "任务",
+  nav_history: "历史",
+  nav_account: "我的",
+  nav_finance: "金融趋势",
+  adm_tab_hotels: "酒店 (489)",
+  adm_hotels_title: "酒店目录（欧洲与亚洲 · 共489家）"
+ }
+};
+
+Object.entries(window.TB_I18N_OVERRIDES || {}).forEach(([lang, overrides]) => {
+ I18N[lang] = Object.assign(I18N[lang] || {}, overrides);
+});
+
+const I18N_TEXT_ORIGINALS = new WeakMap();
+let translationObserver = null;
+let translatingText = false;
+
+function escapeHtml(str) {
+ return String(str || "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
+}
+
+function formatMoney(val) {
+ const n = Number(val) || 0;
+ return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatMmk(val) {
+ const n = Number(val) || 0;
+ return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MMK";
+}
+
+function formatDateTimeLabel(ts, tf = "1D") {
+ const d = new Date(ts || Date.now());
+ if (tf === "1D") {
+  return d.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+ }
+ return d.toLocaleDateString([], { year: "numeric", month: "short", day: "2-digit" });
+}
+
+function getCurrentLang() {
+ const sel = document.getElementById("language");
+ return (sel && isLanguageSupported(sel.value)) ? sel.value : "my";
+}
+
+function isLanguageSupported(lang) {
+ return Boolean(I18N[lang] || window.TB_LANGUAGES?.some((language) => language.code === lang));
+}
+
+function setLanguageDirection(lang) {
+ const rtlLanguages = new Set(["ar", "dv", "he", "ku", "ps", "prs", "fa", "ur"]);
+ document.documentElement.lang = lang;
+ document.documentElement.dir = rtlLanguages.has(lang) ? "rtl" : "ltr";
+}
+
+function t(key) {
+ const lang = getCurrentLang();
+ return (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
+}
+
+function getTranslatedText(source, lang = getCurrentLang()) {
+ const translations = window.TB_I18N_TEXT || {};
+ const direct = translations[lang]?.[source] ?? translations.en?.[source];
+ if (direct !== undefined) return direct;
+ const patterns = window.TB_I18N_PATTERNS?.[lang] || [];
+ for (const [pattern, replacement] of patterns) {
+  const match = source.match(pattern);
+  if (match) return source.replace(pattern, replacement);
+ }
+ return source;
+}
+
+function isChatHistoryText(node) {
+ return Boolean(node.parentElement?.closest("#supportMessages, #adminCsMessages, #csToastPreview"));
+}
+
+function translateTextNode(node, oldValue) {
+ if (!node || translatingText || isChatHistoryText(node)) return;
+ const parent = node.parentElement;
+ if (parent?.closest("[data-i18n], [data-i18n-exempt]")) return;
+ if (oldValue !== undefined && node.__tbTranslationValue === oldValue && node.nodeValue !== oldValue) {
+  I18N_TEXT_ORIGINALS.set(node, node.nodeValue);
+ }
+ if (!I18N_TEXT_ORIGINALS.has(node)) I18N_TEXT_ORIGINALS.set(node, node.nodeValue);
+ const original = I18N_TEXT_ORIGINALS.get(node);
+ const leading = original.match(/^\s*/)?.[0] || "";
+ const trailing = original.match(/\s*$/)?.[0] || "";
+ const source = original.trim();
+ if (!source) return;
+ const translated = getTranslatedText(source);
+ const nextValue = `${leading}${translated}${trailing}`;
+ if (node.nodeValue !== nextValue) {
+  translatingText = true;
+  node.nodeValue = nextValue;
+  translatingText = false;
+ }
+ node.__tbTranslationValue = nextValue;
+}
+
+function translateUnkeyedAttributes() {
+ const attributes = ["aria-label", "placeholder", "title", "alt"];
+ document.querySelectorAll("*").forEach((el) => {
+  attributes.forEach((attribute) => {
+   if (!el.hasAttribute(attribute) || el.hasAttribute(`data-i18n-${attribute}`)) return;
+   el.__tbI18nAttributeSources = el.__tbI18nAttributeSources || {};
+   const original = el.__tbI18nAttributeSources[attribute] ?? el.getAttribute(attribute);
+   el.__tbI18nAttributeSources[attribute] = original;
+   const translated = getTranslatedText(original);
+   if (el.getAttribute(attribute) !== translated) el.setAttribute(attribute, translated);
+  });
+ });
+}
+
+function translateUnkeyedText(root = document) {
+ const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+ while (walker.nextNode()) translateTextNode(walker.currentNode);
+}
+
+function startTranslationObserver() {
+ if (translationObserver || !document.body) return;
+ translationObserver = new MutationObserver((records) => {
+  records.forEach((record) => {
+   if (record.type === "characterData") {
+    translateTextNode(record.target, record.oldValue);
+    return;
+   }
+   record.addedNodes.forEach((node) => {
+    if (node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+    else if (node.nodeType === Node.ELEMENT_NODE) translateUnkeyedText(node);
+   });
+  });
+ });
+ translationObserver.observe(document.body, {
+  childList: true,
+  characterData: true,
+  characterDataOldValue: true,
+  subtree: true
+ });
+}
+
+function applyTranslations() {
+ document.querySelectorAll("[data-i18n]").forEach((el) => {
+  const k = el.getAttribute("data-i18n");
+  if (k) el.textContent = t(k);
+ });
+ document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+  const k = el.getAttribute("data-i18n-placeholder");
+  if (k) el.placeholder = t(k);
+ });
+ ["title", "aria-label", "placeholder"].forEach((attribute) => {
+  document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((el) => {
+   const key = el.getAttribute(`data-i18n-${attribute}`);
+   if (key) el.setAttribute(attribute, t(key));
+  });
+ });
+ document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
+  const key = el.getAttribute("data-i18n-alt");
+  if (key) el.setAttribute("alt", t(key));
+ });
+ translateUnkeyedAttributes();
+ translateUnkeyedText();
+}
+window.TB_T = t;
+window.TB_TRANSLATE_TEXT = getTranslatedText;
+startTranslationObserver();
+
+function changeLanguage(lang) {
+ const safeLang = isLanguageSupported(lang) ? lang : "my";
+ const sel = document.getElementById("language");
+ if (sel) sel.value = safeLang;
+ localStorage.setItem("tb_preferred_lang", safeLang);
+ setLanguageDirection(safeLang);
+ syncAllUI();
+ applyTranslations();
+}
+
+function toggleTheme() {
+ document.body.classList.toggle("dark");
+ localStorage.setItem("tb_theme_mode", document.body.classList.contains("dark") ? "dark" : "light");
+ drawFxChart();
+}
+
+function buildHistoricalSeriesForTimeframe(tf, anchorRate = DEFAULT_FX_RATE) {
+ const now = Date.now();
+ const dayMs = 24 * 60 * 60 * 1000;
+ const configs = {
+  "1D": { count: 48, stepMs: 30 * 60 * 1000, amp: 24 },
+  "1W": { count: 28, stepMs: 6 * 60 * 60 * 1000, amp: 48 },
+  "1M": { count: 30, stepMs: dayMs, amp: 72 },
+  "6M": { count: 45, stepMs: 4 * dayMs, amp: 105 },
+  "1Y": { count: 60, stepMs: 6 * dayMs, amp: 130 }
+ };
+ const cfg = configs[tf] || configs["1D"];
+ const points = [];
+ let cur = Number(anchorRate) || FX_BASE_RATE;
+ const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+
+ for (let i = cfg.count - 1; i >= 0; i--) {
+  const ts = now - i * cfg.stepMs;
+  const wave = Math.sin(i * 0.63 + tf.length) * (cfg.amp * 0.45) + Math.cos(i * 1.47) * (cfg.amp * 0.35);
+  const randStep = (Math.random() - 0.49) * (cfg.amp * 0.32);
+  let next = cur + wave * 0.14 + randStep;
+  if (i === 0) {
+   next = Number(anchorRate) || cur;
+  }
+  next = Math.max(low, Math.min(high, Number(next.toFixed(2))));
+  const prevRate = points.length ? points[points.length - 1].rate : cur;
+  const dir = next > prevRate ? "up" : next < prevRate ? "down" : "flat";
+  points.push({ ts, rate: next, dir });
+  cur = next;
+ }
+ return points;
+}
+function createDefaultState() {
+ const now = Date.now();
+ const ticks = [];
+ let cur = DEFAULT_FX_RATE;
+ const minB = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const maxB = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+ for (let i = 45; i >= 0; i--) {
+  const jitter = Math.sin(i * 0.85) * 28 + Math.cos(i * 1.9) * 19 + (Math.random() - 0.5) * 12;
+  cur = Math.max(minB, Math.min(maxB, Number((DEFAULT_FX_RATE + jitter).toFixed(2))));
+  ticks.push({ ts: now - i * 2000, rate: cur, dir: i % 2 === 0 ? "up" : "down" });
+ }
+ return {
+  users: [],
+  publicCodeMigrationVersion: 0,
+  messages: {},
+  adminBankAccounts: [],
+profitTiers: [],
+investmentTable: [
+  { principal: 100, profit30: 25, total: 125, roiPercent: "25.00%" },
+  { principal: 150, profit30: 28, total: 178, roiPercent: "18.67%" },
+  { principal: 200, profit30: 30, total: 230, roiPercent: "15.00%" },
+  { principal: 250, profit30: 33, total: 283, roiPercent: "13.20%" },
+  { principal: 300, profit30: 35, total: 335, roiPercent: "11.67%" },
+  { principal: 350, profit30: 38, total: 388, roiPercent: "10.86%" },
+  { principal: 400, profit30: 40, total: 440, roiPercent: "10.00%" },
+  { principal: 450, profit30: 43, total: 493, roiPercent: "9.56%" },
+  { principal: 500, profit30: 45, total: 545, roiPercent: "9.00%" },
+  { principal: 550, profit30: 48, total: 598, roiPercent: "8.73%" },
+  { principal: 600, profit30: 50, total: 650, roiPercent: "8.33%" },
+  { principal: 650, profit30: 53, total: 703, roiPercent: "8.15%" },
+  { principal: 700, profit30: 55, total: 755, roiPercent: "7.86%" },
+  { principal: 750, profit30: 58, total: 808, roiPercent: "7.73%" },
+  { principal: 800, profit30: 60, total: 860, roiPercent: "7.50%" },
+  { principal: 850, profit30: 63, total: 913, roiPercent: "7.41%" },
+  { principal: 900, profit30: 65, total: 965, roiPercent: "7.22%" },
+  { principal: 950, profit30: 68, total: 1018, roiPercent: "7.16%" },
+  { principal: 1000, profit30: 70, total: 1070, roiPercent: "7.00%" },
+  { principal: 1050, profit30: 73, total: 1123, roiPercent: "6.95%" },
+  { principal: 1100, profit30: 75, total: 1175, roiPercent: "6.82%" },
+  { principal: 1150, profit30: 78, total: 1228, roiPercent: "6.78%" },
+  { principal: 1200, profit30: 80, total: 1280, roiPercent: "6.67%" },
+  { principal: 1250, profit30: 83, total: 1333, roiPercent: "6.64%" },
+  { principal: 1300, profit30: 85, total: 1385, roiPercent: "6.54%" },
+  { principal: 1350, profit30: 88, total: 1438, roiPercent: "6.52%" },
+  { principal: 1400, profit30: 90, total: 1490, roiPercent: "6.43%" },
+  { principal: 1450, profit30: 93, total: 1543, roiPercent: "6.41%" },
+  { principal: 1500, profit30: 95, total: 1595, roiPercent: "6.33%" },
+  { principal: 1550, profit30: 98, total: 1648, roiPercent: "6.32%" },
+  { principal: 1600, profit30: 100, total: 1700, roiPercent: "6.25%" },
+  { principal: 1650, profit30: 103, total: 1753, roiPercent: "6.24%" },
+  { principal: 1700, profit30: 105, total: 1805, roiPercent: "6.18%" },
+  { principal: 1750, profit30: 108, total: 1858, roiPercent: "6.17%" },
+  { principal: 1800, profit30: 110, total: 1910, roiPercent: "6.11%" },
+  { principal: 1850, profit30: 113, total: 1963, roiPercent: "6.11%" },
+  { principal: 1900, profit30: 115, total: 2015, roiPercent: "6.05%" },
+  { principal: 1950, profit30: 118, total: 2068, roiPercent: "6.05%" },
+  { principal: 2000, profit30: 120, total: 2120, roiPercent: "6.00%" },
+  { principal: 2050, profit30: 123, total: 2173, roiPercent: "6.00%" },
+  { principal: 2100, profit30: 125, total: 2225, roiPercent: "5.95%" },
+  { principal: 2150, profit30: 128, total: 2278, roiPercent: "5.95%" },
+  { principal: 2200, profit30: 130, total: 2330, roiPercent: "5.91%" },
+  { principal: 2250, profit30: 133, total: 2383, roiPercent: "5.91%" },
+  { principal: 2300, profit30: 135, total: 2435, roiPercent: "5.87%" },
+  { principal: 2350, profit30: 138, total: 2488, roiPercent: "5.87%" },
+  { principal: 2400, profit30: 140, total: 2540, roiPercent: "5.83%" },
+  { principal: 2450, profit30: 143, total: 2593, roiPercent: "5.84%" },
+  { principal: 2500, profit30: 145, total: 2645, roiPercent: "5.80%" },
+  { principal: 2550, profit30: 148, total: 2698, roiPercent: "5.80%" },
+  { principal: 2600, profit30: 150, total: 2750, roiPercent: "5.77%" },
+  { principal: 2650, profit30: 153, total: 2803, roiPercent: "5.77%" },
+  { principal: 2700, profit30: 155, total: 2855, roiPercent: "5.74%" },
+  { principal: 2750, profit30: 158, total: 2908, roiPercent: "5.75%" },
+  { principal: 2800, profit30: 160, total: 2960, roiPercent: "5.71%" },
+  { principal: 2850, profit30: 163, total: 3013, roiPercent: "5.72%" },
+  { principal: 2900, profit30: 165, total: 3065, roiPercent: "5.69%" },
+  { principal: 2950, profit30: 168, total: 3118, roiPercent: "5.69%" },
+  { principal: 3000, profit30: 170, total: 3170, roiPercent: "5.67%" },
+  { principal: 3050, profit30: 173, total: 3223, roiPercent: "5.67%" },
+  { principal: 3100, profit30: 175, total: 3275, roiPercent: "5.65%" },
+  { principal: 3150, profit30: 178, total: 3328, roiPercent: "5.65%" },
+  { principal: 3200, profit30: 180, total: 3380, roiPercent: "5.63%" },
+  { principal: 3250, profit30: 183, total: 3433, roiPercent: "5.63%" },
+  { principal: 3300, profit30: 185, total: 3485, roiPercent: "5.61%" },
+  { principal: 3350, profit30: 188, total: 3538, roiPercent: "5.61%" },
+  { principal: 3400, profit30: 190, total: 3590, roiPercent: "5.59%" },
+  { principal: 3450, profit30: 193, total: 3643, roiPercent: "5.59%" },
+  { principal: 3500, profit30: 195, total: 3695, roiPercent: "5.57%" },
+  { principal: 3550, profit30: 198, total: 3748, roiPercent: "5.58%" },
+  { principal: 3600, profit30: 200, total: 3800, roiPercent: "5.56%" },
+  { principal: 3650, profit30: 203, total: 3853, roiPercent: "5.56%" },
+  { principal: 3700, profit30: 205, total: 3905, roiPercent: "5.54%" },
+  { principal: 3750, profit30: 208, total: 3958, roiPercent: "5.55%" },
+  { principal: 3800, profit30: 210, total: 4010, roiPercent: "5.53%" },
+  { principal: 3850, profit30: 213, total: 4063, roiPercent: "5.53%" },
+  { principal: 3900, profit30: 215, total: 4115, roiPercent: "5.51%" },
+  { principal: 3950, profit30: 218, total: 4168, roiPercent: "5.52%" },
+  { principal: 4000, profit30: 220, total: 4220, roiPercent: "5.50%" },
+  { principal: 4050, profit30: 223, total: 4273, roiPercent: "5.50%" },
+  { principal: 4100, profit30: 225, total: 4325, roiPercent: "5.49%" },
+  { principal: 4150, profit30: 228, total: 4378, roiPercent: "5.49%" },
+  { principal: 4200, profit30: 230, total: 4430, roiPercent: "5.48%" },
+  { principal: 4250, profit30: 233, total: 4483, roiPercent: "5.48%" },
+  { principal: 4300, profit30: 235, total: 4535, roiPercent: "5.47%" },
+  { principal: 4350, profit30: 238, total: 4588, roiPercent: "5.47%" },
+  { principal: 4400, profit30: 240, total: 4640, roiPercent: "5.45%" },
+  { principal: 4450, profit30: 243, total: 4693, roiPercent: "5.46%" },
+  { principal: 4500, profit30: 245, total: 4745, roiPercent: "5.44%" },
+  { principal: 4550, profit30: 248, total: 4798, roiPercent: "5.45%" },
+  { principal: 4600, profit30: 250, total: 4850, roiPercent: "5.43%" },
+  { principal: 4650, profit30: 253, total: 4903, roiPercent: "5.44%" },
+  { principal: 4700, profit30: 255, total: 4955, roiPercent: "5.43%" },
+  { principal: 4750, profit30: 258, total: 5008, roiPercent: "5.43%" },
+  { principal: 4800, profit30: 260, total: 5060, roiPercent: "5.42%" },
+  { principal: 4850, profit30: 263, total: 5113, roiPercent: "5.42%" },
+  { principal: 4900, profit30: 265, total: 5165, roiPercent: "5.41%" },
+  { principal: 4950, profit30: 268, total: 5218, roiPercent: "5.41%" },
+  { principal: 5000, profit30: 270, total: 5270, roiPercent: "5.40%" },
+  { principal: 5050, profit30: 273, total: 5323, roiPercent: "5.41%" },
+  { principal: 5100, profit30: 275, total: 5375, roiPercent: "5.39%" },
+  { principal: 5150, profit30: 278, total: 5428, roiPercent: "5.40%" },
+  { principal: 5200, profit30: 280, total: 5480, roiPercent: "5.38%" },
+  { principal: 5250, profit30: 283, total: 5533, roiPercent: "5.39%" },
+  { principal: 5300, profit30: 285, total: 5585, roiPercent: "5.38%" },
+  { principal: 5350, profit30: 288, total: 5638, roiPercent: "5.38%" },
+  { principal: 5400, profit30: 290, total: 5690, roiPercent: "5.37%" },
+  { principal: 5450, profit30: 293, total: 5743, roiPercent: "5.37%" },
+  { principal: 5500, profit30: 295, total: 5795, roiPercent: "5.36%" },
+  { principal: 5550, profit30: 298, total: 5848, roiPercent: "5.37%" },
+  { principal: 5600, profit30: 300, total: 5900, roiPercent: "5.36%" },
+  { principal: 5650, profit30: 303, total: 5953, roiPercent: "5.36%" },
+  { principal: 5700, profit30: 305, total: 6005, roiPercent: "5.35%" },
+  { principal: 5750, profit30: 308, total: 6058, roiPercent: "5.36%" },
+  { principal: 5800, profit30: 310, total: 6110, roiPercent: "5.34%" },
+  { principal: 5850, profit30: 313, total: 6163, roiPercent: "5.35%" },
+  { principal: 5900, profit30: 315, total: 6215, roiPercent: "5.34%" },
+  { principal: 5950, profit30: 318, total: 6268, roiPercent: "5.34%" },
+  { principal: 6000, profit30: 320, total: 6320, roiPercent: "5.33%" },
+  { principal: 6050, profit30: 323, total: 6373, roiPercent: "5.34%" },
+  { principal: 6100, profit30: 325, total: 6425, roiPercent: "5.33%" },
+  { principal: 6150, profit30: 328, total: 6478, roiPercent: "5.33%" },
+  { principal: 6200, profit30: 330, total: 6530, roiPercent: "5.32%" },
+  { principal: 6250, profit30: 333, total: 6583, roiPercent: "5.33%" },
+  { principal: 6300, profit30: 335, total: 6635, roiPercent: "5.32%" },
+  { principal: 6350, profit30: 338, total: 6688, roiPercent: "5.32%" },
+  { principal: 6400, profit30: 340, total: 6740, roiPercent: "5.31%" },
+  { principal: 6450, profit30: 343, total: 6793, roiPercent: "5.32%" },
+  { principal: 6500, profit30: 345, total: 6845, roiPercent: "5.31%" },
+  { principal: 6550, profit30: 348, total: 6898, roiPercent: "5.31%" },
+  { principal: 6600, profit30: 350, total: 6950, roiPercent: "5.30%" },
+  { principal: 6650, profit30: 353, total: 7003, roiPercent: "5.31%" },
+  { principal: 6700, profit30: 355, total: 7055, roiPercent: "5.30%" },
+  { principal: 6750, profit30: 358, total: 7108, roiPercent: "5.30%" },
+  { principal: 6800, profit30: 360, total: 7160, roiPercent: "5.29%" },
+  { principal: 6850, profit30: 363, total: 7213, roiPercent: "5.30%" },
+  { principal: 6900, profit30: 365, total: 7265, roiPercent: "5.29%" },
+  { principal: 6950, profit30: 368, total: 7318, roiPercent: "5.30%" },
+  { principal: 7000, profit30: 370, total: 7370, roiPercent: "5.29%" },
+  { principal: 7050, profit30: 373, total: 7423, roiPercent: "5.29%" },
+  { principal: 7100, profit30: 375, total: 7475, roiPercent: "5.28%" },
+  { principal: 7150, profit30: 378, total: 7528, roiPercent: "5.28%" },
+  { principal: 7200, profit30: 380, total: 7580, roiPercent: "5.28%" },
+  { principal: 7250, profit30: 383, total: 7633, roiPercent: "5.28%" },
+  { principal: 7300, profit30: 385, total: 7685, roiPercent: "5.27%" },
+  { principal: 7350, profit30: 388, total: 7738, roiPercent: "5.28%" },
+  { principal: 7400, profit30: 390, total: 7790, roiPercent: "5.27%" },
+  { principal: 7450, profit30: 393, total: 7843, roiPercent: "5.28%" },
+  { principal: 7500, profit30: 395, total: 7895, roiPercent: "5.27%" },
+  { principal: 7550, profit30: 398, total: 7948, roiPercent: "5.27%" },
+  { principal: 7600, profit30: 400, total: 8000, roiPercent: "5.26%" },
+  { principal: 7650, profit30: 403, total: 8053, roiPercent: "5.27%" },
+  { principal: 7700, profit30: 405, total: 8105, roiPercent: "5.26%" },
+  { principal: 7750, profit30: 408, total: 8158, roiPercent: "5.26%" },
+  { principal: 7800, profit30: 410, total: 8210, roiPercent: "5.26%" },
+  { principal: 7850, profit30: 413, total: 8263, roiPercent: "5.26%" },
+  { principal: 7900, profit30: 415, total: 8315, roiPercent: "5.25%" },
+  { principal: 7950, profit30: 418, total: 8368, roiPercent: "5.26%" },
+  { principal: 8000, profit30: 420, total: 8420, roiPercent: "5.25%" },
+  { principal: 8050, profit30: 423, total: 8473, roiPercent: "5.25%" },
+  { principal: 8100, profit30: 425, total: 8525, roiPercent: "5.25%" },
+  { principal: 8150, profit30: 428, total: 8578, roiPercent: "5.25%" },
+  { principal: 8200, profit30: 430, total: 8630, roiPercent: "5.24%" },
+  { principal: 8250, profit30: 433, total: 8683, roiPercent: "5.25%" },
+  { principal: 8300, profit30: 435, total: 8735, roiPercent: "5.24%" },
+  { principal: 8350, profit30: 438, total: 8788, roiPercent: "5.24%" },
+  { principal: 8400, profit30: 440, total: 8840, roiPercent: "5.24%" },
+  { principal: 8450, profit30: 443, total: 8893, roiPercent: "5.24%" },
+  { principal: 8500, profit30: 445, total: 8945, roiPercent: "5.24%" },
+  { principal: 8550, profit30: 448, total: 8998, roiPercent: "5.24%" },
+  { principal: 8600, profit30: 450, total: 9050, roiPercent: "5.23%" },
+  { principal: 8650, profit30: 453, total: 9103, roiPercent: "5.23%" },
+  { principal: 8700, profit30: 455, total: 9155, roiPercent: "5.23%" },
+  { principal: 8750, profit30: 458, total: 9208, roiPercent: "5.23%" },
+  { principal: 8800, profit30: 460, total: 9260, roiPercent: "5.23%" },
+  { principal: 8850, profit30: 463, total: 9313, roiPercent: "5.23%" },
+  { principal: 8900, profit30: 465, total: 9365, roiPercent: "5.22%" },
+  { principal: 8950, profit30: 468, total: 9418, roiPercent: "5.23%" },
+  { principal: 9000, profit30: 470, total: 9470, roiPercent: "5.22%" },
+  { principal: 9050, profit30: 473, total: 9523, roiPercent: "5.22%" },
+  { principal: 9100, profit30: 475, total: 9575, roiPercent: "5.22%" },
+  { principal: 9150, profit30: 478, total: 9628, roiPercent: "5.22%" },
+  { principal: 9200, profit30: 480, total: 9680, roiPercent: "5.22%" },
+  { principal: 9250, profit30: 483, total: 9733, roiPercent: "5.22%" },
+  { principal: 9300, profit30: 485, total: 9785, roiPercent: "5.22%" },
+  { principal: 9350, profit30: 488, total: 9838, roiPercent: "5.22%" },
+  { principal: 9400, profit30: 490, total: 9890, roiPercent: "5.21%" },
+  { principal: 9450, profit30: 493, total: 9943, roiPercent: "5.22%" },
+  { principal: 9500, profit30: 495, total: 9995, roiPercent: "5.21%" },
+  { principal: 9550, profit30: 498, total: 10048, roiPercent: "5.21%" },
+  { principal: 9600, profit30: 500, total: 10100, roiPercent: "5.21%" },
+  { principal: 9650, profit30: 503, total: 10153, roiPercent: "5.22%" },
+  { principal: 9700, profit30: 505, total: 10205, roiPercent: "5.21%" },
+  { principal: 9750, profit30: 508, total: 10258, roiPercent: "5.21%" },
+  { principal: 9800, profit30: 510, total: 10310, roiPercent: "5.20%" },
+  { principal: 9850, profit30: 513, total: 10363, roiPercent: "5.21%" },
+  { principal: 9900, profit30: 515, total: 10415, roiPercent: "5.20%" },
+  { principal: 9950, profit30: 518, total: 10468, roiPercent: "5.21%" },
+  { principal: 10000, profit30: 520, total: 10520, roiPercent: "5.20%" }
+ ],
+  liveRate: DEFAULT_FX_RATE,
+  fxTicks: ticks,
+  fxDropHoldUntil: 0,
+  fxDropHoldRate: null,
+  demoMarket: {
+   BTC: { name: "Bitcoin", symbol: "BTC", startPrice: 68000, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
+   GOLD: { name: "Gold", symbol: "GOLD", startPrice: 2650, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
+   USD: { name: "USD / MMK", symbol: "USD", startPrice: 4500, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" }
+  },
+  typing: {}
+ };
+}
+
+function removePlaintextPasswordsFromUsers(users) {
+ if (!Array.isArray(users)) return users;
+ users.forEach((user) => {
+  if (user && typeof user === "object") delete user.password;
+ });
+ return users;
+}
+window.removePlaintextPasswordsFromUsers = removePlaintextPasswordsFromUsers;
+
+let appState = (function loadInitialState() {
+ try {
+  const raw = localStorage.getItem(STORAGE_KEYS.state);
+  if (raw) {
+   const parsed = JSON.parse(raw);
+   const base = createDefaultState();
+   removePlaintextPasswordsFromUsers(parsed.users);
+   return {
+    ...base,
+    ...parsed,
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    messages: parsed.messages && typeof parsed.messages === "object" ? parsed.messages : {},
+    adminBankAccounts: Array.isArray(parsed.adminBankAccounts) ? parsed.adminBankAccounts : [],
+    profitTiers: Array.isArray(parsed.profitTiers) && parsed.profitTiers.length ? parsed.profitTiers : base.profitTiers,
+    fxTicks: Array.isArray(parsed.fxTicks) && parsed.fxTicks.length ? parsed.fxTicks : base.fxTicks,
+    fxDropHoldUntil: Number(parsed.fxDropHoldUntil) || 0,
+    fxDropHoldRate: parsed.fxDropHoldRate !== undefined ? parsed.fxDropHoldRate : null,
+    typing: parsed.typing && typeof parsed.typing === "object" ? parsed.typing : {}
+   };
+  }
+ } catch (_) {}
+ return createDefaultState();
+})();
+
+let currentSessionUserId = null;
+let firebaseRegistrationInProgress = false;
+let isAdminLoggedIn = localStorage.getItem(STORAGE_KEYS.adminAuth) === "1";
+let showAllHotelsFlag = false;
+let heroSlideIndex = 0;
+let activeFxTimeframe = "1D";
+let fxSeriesCache = {};
+let fxScrubIndex = null;
+let fxIsScrubbing = false;
+
+function refreshFxSeriesCache() {
+ const baseRate = Number(appState.liveRate) || FX_BASE_RATE;
+ ["1W", "1M", "6M", "1Y"].forEach((tf) => {
+  fxSeriesCache[tf] = buildHistoricalSeriesForTimeframe(tf, baseRate);
+ });
+}
+
+function getActiveFxPoints() {
+ if (activeFxTimeframe === "1D") {
+  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks : [];
+  if (ticks.length >= 2) return ticks;
+ }
+ if (!fxSeriesCache[activeFxTimeframe] || !fxSeriesCache[activeFxTimeframe].length) {
+  fxSeriesCache[activeFxTimeframe] = buildHistoricalSeriesForTimeframe(activeFxTimeframe, appState.liveRate);
+ }
+ const points = fxSeriesCache[activeFxTimeframe];
+ const lastPoint = points[points.length - 1];
+ if (lastPoint) {
+  lastPoint.rate = Number(appState.liveRate) || FX_BASE_RATE;
+  lastPoint.ts = Date.now();
+ }
+ return points;
+}
+
+function getFinanceChartAsset() {
+ const value = document.getElementById("demoMarketAsset")?.value;
+ return ["BTC", "GOLD", "USD"].includes(value) ? value : "BTC";
+}
+
+function getFinanceTrendPoints() {
+ const asset = getFinanceChartAsset();
+ if (asset === "USD") return getActiveFxPoints();
+
+ const now = Date.now();
+ const dayMs = 24 * 60 * 60 * 1000;
+ const configs = {
+  "1D": { count: 48, stepMs: 30 * 60 * 1000 },
+  "1W": { count: 28, stepMs: 6 * 60 * 60 * 1000 },
+  "1M": { count: 30, stepMs: dayMs },
+  "6M": { count: 45, stepMs: 4 * dayMs },
+  "1Y": { count: 60, stepMs: 6 * dayMs }
+ };
+ const config = configs[activeFxTimeframe] || configs["1D"];
+ const round = ensureDemoMarketState()[asset];
+ const startPrice = Number(round.startPrice) || 1;
+ const currentPrice = getDemoMarketPrice(round, now);
+ const amplitude = asset === "BTC" ? 2.4 : 0.9;
+ const seed = asset === "BTC" ? 1.3 : 2.7;
+
+ return Array.from({ length: config.count }, (_, index) => {
+  const age = config.count - index - 1;
+  const wave = Math.sin(age * 0.63 + seed + activeFxTimeframe.length) * 0.55
+   + Math.cos(age * 1.47 + seed) * 0.35;
+  const rate = index === config.count - 1
+   ? currentPrice
+   : Number((startPrice * (1 + wave * amplitude / 100)).toFixed(2));
+  return { ts: now - age * config.stepMs, rate };
+ });
+}
+
+function formatFinanceQuote(rate, asset = getFinanceChartAsset()) {
+ const amount = Number(rate) || 0;
+ if (asset === "USD") return `${formatMmk(amount)} / USD`;
+ return `$${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function setFxTimeframe(tf) {
+ if (!["1D", "1W", "1M", "6M", "1Y"].includes(tf)) return;
+ activeFxTimeframe = tf;
+ fxScrubIndex = null;
+ ["1D", "1W", "1M", "6M", "1Y"].forEach((k) => {
+  document.getElementById(`fxTf_${k}`)?.classList.toggle("active", k === tf);
+ });
+ const readout = document.getElementById("fxScrubReadout");
+ if (readout) readout.textContent = t("fx_inspect_hint");
+ updateFxDisplay();
+ drawFxChart();
+}
+
+function saveState() {
+  try {
+    if (typeof appState !== "undefined" && appState) {
+      removePlaintextPasswordsFromUsers(appState.users);
+      localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(appState));
+    }
+  } catch (err) {
+    console.warn("saveState error:", err);
+  }
+}
+
+function getActiveUser() {
+ if (!currentSessionUserId) return null;
+ return appState.users.find((u) => u.id === currentSessionUserId) || null;
+}
+
+function requireAuthenticatedUser() {
+ const user = getActiveUser();
+ if (user && !user.banned) return true;
+ openAuth("login");
+ return false;
+}
+
+const CHECKIN_REWARDS = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5];
+const VIP_LEVELS = [
+ { name: "VIP 1", threshold: 0, bonusPerBlock: 1 },
+ { name: "VIP 2", threshold: 500, bonusPerBlock: 2 },
+ { name: "VIP 3", threshold: 1500, bonusPerBlock: 3 },
+ { name: "VIP 4", threshold: 3000, bonusPerBlock: 4 },
+ { name: "VIP 5", threshold: 5000, bonusPerBlock: 5 },
+ { name: "VIP 6", threshold: 10000, bonusPerBlock: 7.5 },
+ { name: "6Pro", threshold: 25000, bonusPerBlock: 10 },
+ { name: "6 Pro Level", threshold: 50000, bonusPerBlock: 15 },
+ { name: "6VIP Pro Level Ultra", threshold: 100000, bonusPerBlock: 20 }
+];
+const CHECKIN_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const CHECKIN_RESET_MS = 48 * 60 * 60 * 1000;
+const DEMO_ROUND_DURATION_MS = 60 * 1000;
+let platformAudioContext = null;
+let platformSoundEnabled = localStorage.getItem("tb_platform_sound") !== "0";
+let platformToastTimer = null;
+
+function getPlatformAudioContext() {
+ if (platformAudioContext) return platformAudioContext;
+ const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+ if (!AudioContextClass) return null;
+ platformAudioContext = new AudioContextClass();
+ return platformAudioContext;
+}
+
+function unlockPlatformAudio() {
+ try {
+  const context = getPlatformAudioContext();
+  if (context && context.state === "suspended") context.resume().catch(() => {});
+ } catch (_) {}
+}
+
+document.addEventListener("pointerdown", unlockPlatformAudio, { once: true, passive: true });
+document.addEventListener("keydown", unlockPlatformAudio, { once: true });
+
+function playPlatformSound(kind = "message") {
+ if (!platformSoundEnabled) return;
+ const patterns = {
+  register: [523, 659, 784],
+  login: [587, 784],
+  approved: [659, 784, 988],
+  lucky: [784, 988, 1175],
+  message: [659, 784],
+  reward: [587, 740, 880]
+ };
+ try {
+  const context = getPlatformAudioContext();
+  if (!context) return;
+  if (context.state === "suspended") context.resume().catch(() => {});
+  const notes = patterns[kind] || patterns.message;
+  notes.forEach((frequency, index) => {
+   const startAt = context.currentTime + index * 0.11;
+   const oscillator = context.createOscillator();
+   const gain = context.createGain();
+   oscillator.type = "sine";
+   oscillator.frequency.setValueAtTime(frequency, startAt);
+   gain.gain.setValueAtTime(0.0001, startAt);
+   gain.gain.exponentialRampToValueAtTime(0.12, startAt + 0.02);
+   gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.15);
+   oscillator.connect(gain);
+   gain.connect(context.destination);
+   oscillator.start(startAt);
+   oscillator.stop(startAt + 0.16);
+  });
+ } catch (error) {
+  console.warn("Platform sound could not be played:", error);
+ }
+}
+window.playPlatformSound = playPlatformSound;
+
+function togglePlatformSound() {
+ platformSoundEnabled = !platformSoundEnabled;
+ localStorage.setItem("tb_platform_sound", platformSoundEnabled ? "1" : "0");
+ updateProfileRewardUI(getActiveUser());
+ if (platformSoundEnabled) {
+  unlockPlatformAudio();
+  playPlatformSound("message");
+ }
+}
+window.togglePlatformSound = togglePlatformSound;
+
+async function enableBrowserNotifications() {
+ if (!("Notification" in window)) {
+  showCenterRoundedAlert("Browser notifications are unavailable in this browser.");
+  return;
+ }
+ try {
+  const permission = Notification.permission === "default" && typeof Notification.requestPermission === "function"
+   ? await Notification.requestPermission()
+   : Notification.permission;
+  showCenterRoundedAlert(permission === "granted"
+   ? "Browser notifications enabled."
+   : "Browser notifications were not enabled. In-app alerts remain available.");
+ } catch (error) {
+  console.warn("Browser notification permission request failed:", error);
+  showCenterRoundedAlert("Browser notifications could not be enabled. In-app alerts remain available.");
+ }
+}
+window.enableBrowserNotifications = enableBrowserNotifications;
+
+function showPlatformToast(title, message, onClick) {
+ let toast = document.getElementById("appEventToast");
+ if (!toast) {
+  toast = document.createElement("button");
+  toast.type = "button";
+  toast.id = "appEventToast";
+  toast.className = "app-event-toast hidden";
+  toast.innerHTML = "<strong></strong><span></span>";
+  document.body.appendChild(toast);
+ }
+ toast.querySelector("strong").textContent = title;
+ toast.querySelector("span").textContent = message;
+ toast.onclick = () => {
+  toast.classList.add("hidden");
+  if (typeof onClick === "function") onClick();
+ };
+ toast.classList.remove("hidden");
+ if (platformToastTimer) clearTimeout(platformToastTimer);
+ platformToastTimer = setTimeout(() => toast.classList.add("hidden"), 6000);
+}
+
+function notifyPlatformEvent({ id = "", title, message, sound = "message", onClick } = {}) {
+ if (id) {
+  const storageKey = "tb_seen_notifications_v1";
+  let seen = [];
+  try {
+   seen = JSON.parse(localStorage.getItem(storageKey) || "[]");
+  } catch (_) {}
+  if (seen.includes(id)) return;
+  seen.push(id);
+  localStorage.setItem(storageKey, JSON.stringify(seen.slice(-200)));
+ }
+ showPlatformToast(title || "Trip Booking", message || "", onClick);
+ playPlatformSound(sound);
+ if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
+  try {
+   new Notification(title || "Trip Booking", { body: message || "" });
+  } catch (error) {
+   console.warn("Browser notification could not be shown:", error);
+  }
+ }
+}
+window.notifyPlatformEvent = notifyPlatformEvent;
+
+function makePlatformEventId(prefix = "EVENT") {
+ return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+window.makePlatformEventId = makePlatformEventId;
+
+function ensureDemoMarketState() {
+ if (!appState.demoMarket || typeof appState.demoMarket !== "object") appState.demoMarket = {};
+ const defaults = {
+  BTC: { name: "Bitcoin", symbol: "BTC", startPrice: 68000 },
+  GOLD: { name: "Gold", symbol: "GOLD", startPrice: 2650 },
+  USD: { name: "USD / MMK", symbol: "USD", startPrice: 4500 }
+ };
+ Object.keys(defaults).forEach((asset) => {
+  const existing = appState.demoMarket[asset];
+  const merged = {
+   ...defaults[asset],
+   direction: "flat",
+   changePercent: 0,
+   startedAt: 0,
+   endsAt: 0,
+   roundId: "",
+   ...(existing && typeof existing === "object" ? existing : {})
+  };
+  appState.demoMarket[asset] = {
+   name: defaults[asset].name,
+   symbol: defaults[asset].symbol,
+   startPrice: Math.max(0.01, Number(merged.startPrice) || defaults[asset].startPrice),
+   direction: ["up", "down", "flat"].includes(merged.direction) ? merged.direction : "flat",
+   changePercent: Math.max(0, Math.min(3, Number(merged.changePercent) || 0)),
+   startedAt: Math.max(0, Number(merged.startedAt) || 0),
+   endsAt: Math.max(0, Number(merged.endsAt) || 0),
+   roundId: String(merged.roundId || "").slice(0, 100)
+  };
+ });
+ return appState.demoMarket;
+}
+
+function getDemoMarketPrice(round, timestamp = Date.now()) {
+ const startPrice = Number(round?.startPrice) || 0;
+ const duration = Math.max(1, Number(round?.endsAt) - Number(round?.startedAt));
+ const progress = round?.startedAt
+  ? Math.max(0, Math.min(1, (timestamp - Number(round.startedAt)) / duration))
+  : 0;
+ const direction = round?.direction === "up" ? 1 : round?.direction === "down" ? -1 : 0;
+ const changePercent = Math.max(0, Number(round?.changePercent) || 0);
+ return Number((startPrice * (1 + direction * changePercent * progress / 100)).toFixed(2));
+}
+
+function getApprovedDepositTotal(userId) {
+ return (Array.isArray(appState.txRequests) ? appState.txRequests : [])
+  .filter((request) => request.userId === userId && request.type === "deposit" && request.status === "approved")
+  .reduce((total, request) => total + Math.max(0, Number(request.approvedAmount ?? request.amount) || 0), 0);
+}
+window.getApprovedDepositTotal = getApprovedDepositTotal;
+
+function getVipTierInfo(depositTotal) {
+ const total = Math.max(0, Number(depositTotal) || 0);
+ let index = 0;
+ for (let i = 1; i < VIP_LEVELS.length; i++) {
+  if (total >= VIP_LEVELS[i].threshold) index = i;
+  else break;
+ }
+ const current = VIP_LEVELS[index];
+ const next = VIP_LEVELS[index + 1] || null;
+ return {
+  ...current,
+  index,
+  next,
+  progress: next
+   ? Math.max(0, Math.min(100, ((total - current.threshold) / (next.threshold - current.threshold)) * 100))
+   : 100
+ };
+}
+
+function creditVipDemoBonuses(user, previousTotal, currentTotal) {
+ const previousMilestone = Math.floor(Math.max(0, Number(previousTotal) || 0) / 500);
+ const targetMilestone = Math.floor(Math.max(0, Number(currentTotal) || 0) / 500);
+ if (!Number.isFinite(Number(user.vipBonusCreditedMilestones))) {
+  user.vipBonusCreditedMilestones = previousMilestone;
+ }
+ let credited = 0;
+ for (let milestone = Math.max(previousMilestone, Number(user.vipBonusCreditedMilestones)) + 1; milestone <= targetMilestone; milestone++) {
+  const tierAtMilestone = getVipTierInfo(milestone * 500);
+  credited += tierAtMilestone.bonusPerBlock;
+  user.vipBonusCreditedMilestones = milestone;
+ }
+ if (credited > 0) {
+  user.demoRewardCredits = Number(((Number(user.demoRewardCredits) || 0) + credited).toFixed(2));
+  user.demoRewardHistory = Array.isArray(user.demoRewardHistory) ? user.demoRewardHistory : [];
+  user.demoRewardHistory.unshift({ id: `VIP-${Date.now()}-${user.id}`, type: "vip", amount: credited, createdAt: Date.now() });
+  user.demoRewardHistory = user.demoRewardHistory.slice(0, 50);
+ }
+ return credited;
+}
+window.creditVipDemoBonuses = creditVipDemoBonuses;
+
+function renderMemberRewards(user) {
+ if (!user) return;
+ updateProfileRewardUI(user);
+}
+
+function updateProfileRewardUI(user) {
+ const soundButton = document.getElementById("soundPreferenceBtn");
+ if (soundButton) soundButton.textContent = t(platformSoundEnabled ? "sound_on" : "sound_off");
+ if (!user) return;
+
+ const checkin = user.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
+ const lastClaimAt = Number(checkin.lastClaimAt) || 0;
+ const now = Date.now();
+ const withinResetWindow = lastClaimAt && now - lastClaimAt <= CHECKIN_RESET_MS;
+ const nextDay = withinResetWindow ? ((Number(checkin.streakDay) || 0) % 7) + 1 : 1;
+ const cooldownRemaining = lastClaimAt ? Math.max(0, CHECKIN_COOLDOWN_MS - (now - lastClaimAt)) : 0;
+ const canClaim = cooldownRemaining <= 0;
+ const dayLabel = document.getElementById("checkinDayLabel");
+ const nextLabel = document.getElementById("checkinNextLabel");
+ const claimButton = document.getElementById("claimCheckinBtn");
+ const daysBox = document.getElementById("checkinDays");
+ const creditLabel = document.getElementById("demoRewardCredits");
+ const vipBadge = document.getElementById("vipLevelBadge");
+ const vipProgressLabel = document.getElementById("vipProgressLabel");
+ const vipProgressBar = document.getElementById("vipProgressBar");
+ const credits = Math.max(0, Number(user.demoRewardCredits) || 0);
+ const tier = getVipTierInfo(getApprovedDepositTotal(user.id));
+
+ if (dayLabel) dayLabel.textContent = t("checkin_day").replace("{day}", String(nextDay));
+ if (nextLabel) {
+  if (canClaim) nextLabel.textContent = t("checkin_claim_amount").replace("{amount}", CHECKIN_REWARDS[nextDay - 1].toFixed(2));
+  else {
+   const hours = Math.floor(cooldownRemaining / 3600000);
+   const minutes = Math.ceil((cooldownRemaining % 3600000) / 60000);
+   nextLabel.textContent = t("checkin_cooldown").replace("{hours}", String(hours)).replace("{minutes}", String(minutes));
+  }
+ }
+ if (claimButton) claimButton.disabled = !canClaim;
+ if (daysBox) {
+  daysBox.innerHTML = CHECKIN_REWARDS.map((_, index) => {
+   const day = index + 1;
+   const claimed = withinResetWindow && day <= (Number(checkin.streakDay) || 0);
+   const current = day === nextDay;
+   return `<span class="checkin-day${claimed ? " is-claimed" : ""}${current ? " is-current" : ""}">${escapeHtml(t("checkin_day_short").replace("{day}", String(day)))}</span>`;
+  }).join("");
+ }
+ if (creditLabel) creditLabel.textContent = `$${credits.toFixed(2)}`;
+ if (vipBadge) vipBadge.textContent = tier.name;
+ if (vipProgressLabel) {
+  vipProgressLabel.textContent = tier.next
+   ? t("vip_progress_approved")
+    .replace("{amount}", getApprovedDepositTotal(user.id).toFixed(2))
+    .replace("{next}", tier.next.threshold.toLocaleString())
+   : t("vip_progress_top");
+ }
+ if (vipProgressBar) vipProgressBar.style.width = `${tier.progress}%`;
+}
+
+function claimCheckinReward() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ const checkin = user.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
+ const now = Date.now();
+ const lastClaimAt = Number(checkin.lastClaimAt) || 0;
+ if (lastClaimAt && now - lastClaimAt < CHECKIN_COOLDOWN_MS) {
+  updateProfileRewardUI(user);
+  return;
+ }
+ const streakDay = !lastClaimAt || now - lastClaimAt > CHECKIN_RESET_MS
+  ? 1
+  : ((Number(checkin.streakDay) || 0) % 7) + 1;
+ const amount = CHECKIN_REWARDS[streakDay - 1];
+ user.demoCheckin = { lastClaimAt: now, streakDay };
+ user.demoRewardCredits = Number(((Number(user.demoRewardCredits) || 0) + amount).toFixed(2));
+ user.demoRewardHistory = Array.isArray(user.demoRewardHistory) ? user.demoRewardHistory : [];
+ user.demoRewardHistory.unshift({ id: `CHECKIN-${now}`, type: "checkin", amount, createdAt: now });
+ user.demoRewardHistory = user.demoRewardHistory.slice(0, 50);
+ saveState();
+ syncAllUI();
+ notifyPlatformEvent({ title: "Check-in reward", message: `$${amount.toFixed(2)} virtual credit added.`, sound: "reward" });
+}
+window.claimCheckinReward = claimCheckinReward;
+
+function renderDemoMarket() {
+ const assetsBox = document.getElementById("demoMarketAssets");
+ const market = ensureDemoMarketState();
+ const now = Date.now();
+ const assetNames = { BTC: t("finance_btc"), GOLD: t("finance_gold"), USD: t("finance_usd") };
+ if (assetsBox) {
+  assetsBox.innerHTML = ["BTC", "GOLD", "USD"].map((asset) => {
+   const round = market[asset];
+   const price = getDemoMarketPrice(round, now);
+   const isActive = Number(round.endsAt) > now;
+   const direction = isActive ? round.direction : "flat";
+   const directionLabel = direction === "up" ? t("finance_direction_up") : direction === "down" ? t("finance_direction_down") : t("finance_direction_flat");
+   const remaining = isActive ? ` · ${Math.ceil((round.endsAt - now) / 1000)}s` : "";
+   const priceText = asset === "USD"
+    ? `${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MMK / USD`
+    : `$${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+   return `<article class="demo-market-asset-card">
+    <strong>${assetNames[asset]}</strong>
+    <div class="demo-market-price">${priceText}</div>
+    <div class="demo-market-direction is-${direction}">${directionLabel}${remaining}</div>
+   </article>`;
+  }).join("");
+ }
+ const user = getActiveUser();
+ const pointsLabel = document.getElementById("demoMarketPoints");
+ const hint = document.getElementById("demoMarketHint");
+ const betButton = document.querySelector("#demoMarketPanel .demo-market-controls button");
+ const assetInput = document.getElementById("demoMarketAsset");
+ const chosenAsset = ["BTC", "GOLD", "USD"].includes(assetInput?.value) ? assetInput.value : "BTC";
+ const chosenRound = market[chosenAsset];
+ const active = Number(chosenRound.endsAt) > now;
+ const activeRound = active && chosenRound.direction !== "flat";
+ if (pointsLabel) pointsLabel.textContent = user ? Math.floor(Number(user.demoMarketPoints ?? 1000)).toLocaleString() : "-";
+ if (hint) {
+  hint.textContent = activeRound
+   ? t("finance_round_closes").replace("{asset}", chosenAsset).replace("{seconds}", String(Math.ceil((chosenRound.endsAt - now) / 1000)))
+   : t("finance_waiting");
+ }
+ if (betButton) betButton.disabled = !user || !activeRound;
+ const status = document.getElementById("demoMarketRoundStatus");
+ if (status) {
+  status.textContent = activeRound
+   ? `${assetNames[chosenAsset]} · ${chosenRound.direction.toUpperCase()} · ${Math.ceil((chosenRound.endsAt - now) / 1000)}s left`
+   : "No active round for selected asset";
+ }
+ const historyBox = document.getElementById("demoMarketBetHistory");
+ if (historyBox && user) {
+  const bets = Array.isArray(user.demoMarketBets) ? user.demoMarketBets.slice(0, 5) : [];
+  historyBox.innerHTML = bets.length
+   ? bets.map((bet) => `<div>${escapeHtml(bet.asset)} ${escapeHtml(bet.prediction)} · ${Number(bet.stake) || 0} pts · ${escapeHtml(bet.status)}${bet.status === "won" ? ` · +${Number(bet.payout) || 0} pts` : ""}</div>`).join("")
+   : `<div class="muted">${escapeHtml(t("finance_no_bets"))}</div>`;
+ } else if (historyBox) {
+  historyBox.innerHTML = `<div class="muted">${escapeHtml(t("finance_signin"))}</div>`;
+ }
+ updateAdminDemoMarketStatus(now);
+ updateFxDisplay();
+ drawFxChart();
+}
+window.renderDemoMarket = renderDemoMarket;
+
+function updateAdminDemoMarketStatus(now = Date.now()) {
+ const status = document.getElementById("adminDemoMarketStatus");
+ if (!status) return;
+ const selectedAsset = document.getElementById("adminDemoAsset")?.value;
+ const asset = ["BTC", "GOLD", "USD"].includes(selectedAsset) ? selectedAsset : "BTC";
+ const round = ensureDemoMarketState()[asset];
+ if (Number(round.endsAt) > now) {
+  status.textContent = `${asset} ${String(round.direction).toUpperCase()} · ${Math.ceil((round.endsAt - now) / 1000)}s left`;
+ } else {
+  status.textContent = `${asset}: no active round`;
+ }
+}
+
+function startDemoMarketRound() {
+ if (!isAdminLoggedIn) {
+  showCenterRoundedAlert("Admin login required.", "", true);
+  return;
+ }
+ const selectedAsset = document.getElementById("adminDemoAsset")?.value;
+ const asset = ["BTC", "GOLD", "USD"].includes(selectedAsset) ? selectedAsset : "BTC";
+ const directionValue = document.getElementById("adminDemoDirection")?.value;
+ const direction = ["up", "down", "flat"].includes(directionValue) ? directionValue : "flat";
+ const requestedPercent = Number(document.getElementById("adminDemoMovePct")?.value);
+ if (direction !== "flat" && (!Number.isFinite(requestedPercent) || requestedPercent < 0.1 || requestedPercent > 3)) {
+  showCenterRoundedAlert("Enter a simulated move between 0.1% and 3%.", "", true);
+  return;
+ }
+ const market = ensureDemoMarketState();
+ const now = Date.now();
+ const currentPrice = getDemoMarketPrice(market[asset], now) || market[asset].startPrice;
+ market[asset] = {
+  ...market[asset],
+  startPrice: currentPrice,
+  direction,
+  changePercent: direction === "flat" ? 0 : requestedPercent,
+  startedAt: now,
+  endsAt: now + DEMO_ROUND_DURATION_MS,
+  roundId: `ROUND-${asset}-${now}`
+ };
+ saveState();
+ syncAllUI();
+ notifyPlatformEvent({
+  title: "Simulated market round started",
+  message: `${asset} ${direction.toUpperCase()} simulation · 1 minute`,
+  sound: "message"
+ });
+}
+window.startDemoMarketRound = startDemoMarketRound;
+
+function placeDemoMarketBet() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ const selectedAsset = document.getElementById("demoMarketAsset")?.value;
+ const asset = ["BTC", "GOLD", "USD"].includes(selectedAsset) ? selectedAsset : "BTC";
+ const prediction = document.getElementById("demoMarketPrediction")?.value === "down" ? "down" : "up";
+ const stake = Number(document.getElementById("demoMarketStake")?.value);
+ const now = Date.now();
+ const round = ensureDemoMarketState()[asset];
+ if (!round.roundId || Number(round.endsAt) <= now || round.direction === "flat") {
+  showCenterRoundedAlert("No active Up/Down round for this asset.", "", true);
+  return;
+ }
+ if (!Number.isInteger(stake) || stake < 10 || stake > 100) {
+  showCenterRoundedAlert("Stake must be between 10 and 100 virtual points.", "", true);
+  return;
+ }
+ const points = Math.max(0, Number(user.demoMarketPoints ?? 1000));
+ if (stake > points) {
+  showCenterRoundedAlert("Not enough virtual points.", "", true);
+  return;
+ }
+ user.demoMarketPoints = points - stake;
+ user.demoMarketBets = Array.isArray(user.demoMarketBets) ? user.demoMarketBets : [];
+ const bet = {
+  id: `BET-${user.id}-${now}`,
+  asset,
+  prediction,
+  stake,
+  status: "open",
+  placedAt: now,
+  settlesAt: Number(round.endsAt),
+  openPrice: getDemoMarketPrice(round, now),
+  round: { ...round }
+ };
+ user.demoMarketBets.unshift(bet);
+ recordMarketBetHistory(user, bet);
+ const openBets = user.demoMarketBets.filter((bet) => bet.status === "open");
+ const settledBets = user.demoMarketBets.filter((bet) => bet.status !== "open").slice(0, 50);
+ user.demoMarketBets = [...openBets, ...settledBets];
+ saveState();
+ syncAllUI();
+ showPlatformToast("Virtual bet placed", `${asset} ${prediction} · ${stake} virtual points`);
+}
+window.placeDemoMarketBet = placeDemoMarketBet;
+
+function settleExpiredDemoBets() {
+ const user = getActiveUser();
+ if (!user || !Array.isArray(user.demoMarketBets)) return;
+ const now = Date.now();
+ let changed = false;
+ for (const bet of user.demoMarketBets) {
+  if (bet.status !== "open" || Number(bet.settlesAt) > now) continue;
+  const closingPrice = getDemoMarketPrice(bet.round, Number(bet.settlesAt));
+  const actualDirection = closingPrice > Number(bet.openPrice) ? "up" : closingPrice < Number(bet.openPrice) ? "down" : "flat";
+  const won = actualDirection === bet.prediction;
+  bet.status = won ? "won" : "lost";
+  bet.closingPrice = closingPrice;
+  bet.payout = won ? Number(bet.stake) * 2 : 0;
+  bet.settledAt = now;
+  if (won) user.demoMarketPoints = Number(user.demoMarketPoints || 0) + bet.payout;
+  recordMarketBetHistory(user, bet);
+  changed = true;
+  notifyPlatformEvent({
+   id: `settled:${bet.id}`,
+   title: won ? "Virtual bet won" : "Virtual bet settled",
+   message: won ? `${bet.payout} virtual points returned.` : "This virtual bet did not win.",
+   sound: won ? "reward" : "message"
+  });
+ }
+ if (changed) {
+  saveState();
+  syncAllUI();
+ }
+}
+
+function getFilteredHotels() {
+ const q = (document.getElementById("hotelSearch")?.value || "").trim().toLowerCase();
+ const starVal = document.getElementById("hotelStarFilter")?.value || "all";
+ const sortVal = document.getElementById("hotelPriceSort")?.value || "default";
+
+ let list = HOTELS_CATALOG.slice();
+ if (starVal !== "all") {
+  const targetStars = Number(starVal);
+  list = list.filter((h) => h.stars === targetStars);
+ }
+ if (q) {
+  list = list.filter((h) =>
+   h.name.toLowerCase().includes(q) ||
+   h.city.toLowerCase().includes(q) ||
+   h.country.toLowerCase().includes(q)
+  );
+ }
+ if (sortVal === "price_asc") {
+  list.sort((a, b) => a.price - b.price);
+ } else if (sortVal === "price_desc") {
+  list.sort((a, b) => b.price - a.price);
+ } else if (sortVal === "stars_desc") {
+  list.sort((a, b) => b.stars - a.stars || a.price - b.price);
+ }
+ return list;
+}
+
+function renderHotels() {
+ const grid = document.getElementById("hotelGrid");
+ const badge = document.getElementById("hotelCountBadge");
+ const loadMoreWrap = document.getElementById("loadMoreHotelsWrap");
+ const loadMoreBtn = document.getElementById("loadMoreHotelsBtn");
+
+ if (badge) badge.textContent = String(HOTELS_CATALOG.length);
+ if (!grid) return;
+
+ const filtered = getFilteredHotels();
+ const previewLimit = 12;
+ const visibleList = showAllHotelsFlag ? filtered : filtered.slice(0, previewLimit);
+
+ grid.innerHTML = visibleList.map((h) => `
+  <article class="hotel-card">
+   <img src="${escapeHtml(h.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(h))}" alt="${escapeHtml(h.name)}" loading="lazy" />
+   <div class="hotel-body">
+    <div class="hotel-title">${escapeHtml(h.name)}</div>
+    <div class="small muted">${escapeHtml(h.city)}, ${escapeHtml(h.country)}</div>
+    <div class="stars">${"★".repeat(h.stars)}${"☆".repeat(Math.max(0, 5 - h.stars))}</div>
+    <div class="price-row">
+     <span class="price">$${h.price}<span class="small muted" style="font-weight:500"> / night</span></span>
+     <button type="button" class="btn btn-secondary btn-sm" onclick="openHotelDetail('${h.id}')">${escapeHtml(t("view_btn"))}</button>
+    </div>
+   </div>
+  </article>
+ `).join("");
+ bindHotelImageFallbacks(grid);
+
+ if (loadMoreWrap && loadMoreBtn) {
+  if (filtered.length > previewLimit) {
+   loadMoreWrap.classList.remove("hidden");
+   loadMoreBtn.textContent = showAllHotelsFlag ? t("show_less") : `${t("show_all")} (${filtered.length})`;
+  } else {
+   loadMoreWrap.classList.add("hidden");
+  }
+ }
+}
+
+function maskVerificationContact(value, type) {
+ const contact = String(value || "").trim();
+ if (!contact) return "-";
+ if (type === "email" && contact.includes("@")) {
+  const [name, domain] = contact.split("@");
+  return `${name.slice(0, 1)}***@${domain}`;
+ }
+ const digits = contact.replace(/\D/g, "");
+ return digits.length > 2 ? `${"*".repeat(Math.max(3, digits.length - 2))}${digits.slice(-2)}` : "***";
+}
+
+function requestAccountVerification() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ const input = document.getElementById("supportInput");
+ if (!user || !input) {
+  showCenterRoundedAlert("Customer Service is unavailable. Please try again later.", "", true);
+  return;
+ }
+ if (input.value.trim()) {
+  showCenterRoundedAlert("Please send or clear your current message before starting a verification request.", "", true);
+  return;
+ }
+
+ const message = getCurrentLang() === "my"
+  ? [
+   "အကောင့်အတည်ပြုခြင်းအတွက် လမ်းညွှန်ချက်တောင်းခံပါသည်။",
+   `အကောင့်အိုင်ဒီ - ${user.accountId || "-"}`,
+   `မှတ်ပုံတင်ဖုန်း - ${maskVerificationContact(user.phone, "phone")}`,
+   `မှတ်ပုံတင်အီးမေးလ် - ${maskVerificationContact(user.email, "email")}`,
+   `ဖိတ်ကြားကုဒ် - ${user.inviteCode || "-"}`,
+   "စာရွက်စာတမ်းများကို လုံခြုံသော တရားဝင်လမ်းကြောင်းမှတစ်ဆင့်သာ ပေးပို့မည်ဖြစ်ပါသည်။"
+  ].join("\n")
+  : [
+   "I would like guidance on account verification.",
+   `Account ID: ${user.accountId || "-"}`,
+   `Registered phone: ${maskVerificationContact(user.phone, "phone")}`,
+   `Registered email: ${maskVerificationContact(user.email, "email")}`,
+   `Invite code: ${user.inviteCode || "-"}`,
+   "I will only provide identity documents through a secure, approved channel."
+  ].join("\n");
+ input.value = message;
+ showPage("supportPage");
+ sendSupportMessage();
+}
+
+function renderHomeSearch(value) {
+ const input = document.getElementById("homeSearch");
+ const results = document.getElementById("homeSearchResults");
+ if (!results) return;
+
+ const query = String(value ?? input?.value ?? "").trim();
+ results.replaceChildren();
+ if (!query) {
+  results.textContent = t("home_search_hint");
+  return;
+ }
+
+ const accountQuery = /^(?:ID[-\s]?)?\d+$/i.test(query);
+ if (accountQuery) {
+  const normalizeId = (id) => String(id || "").replace(/^ID[-\s]?/i, "").replace(/\D/g, "");
+  const user = getActiveUser();
+  const ownId = normalizeId(user?.accountId);
+  if (!user) {
+   results.textContent = t("home_signin_for_account");
+   return;
+  }
+  if (ownId && ownId === normalizeId(query)) {
+   const card = document.createElement("article");
+   card.className = "home-search-result";
+   const detail = document.createElement("div");
+   const name = document.createElement("strong");
+   const id = document.createElement("div");
+   name.textContent = user.name || "Member";
+   id.className = "small muted";
+   id.textContent = user.accountId || "";
+   detail.append(name, id);
+   const button = document.createElement("button");
+   button.type = "button";
+   button.className = "btn btn-secondary btn-sm";
+   button.textContent = t("home_account_open");
+   button.addEventListener("click", () => showPage("profilePage"));
+   card.append(detail, button);
+   results.appendChild(card);
+   return;
+  }
+  results.textContent = t("home_account_lookup_private");
+  return;
+ }
+
+ const foldedQuery = query.toLocaleLowerCase();
+ const hotels = HOTELS_CATALOG.filter((hotel) =>
+  [hotel.name, hotel.city, hotel.country].some((value) => String(value).toLocaleLowerCase().includes(foldedQuery))
+ ).slice(0, 5);
+ if (!hotels.length) {
+  results.textContent = t("home_no_results");
+  return;
+ }
+
+ hotels.forEach((hotel) => {
+  const card = document.createElement("article");
+  card.className = "home-search-result";
+  const detail = document.createElement("div");
+  const name = document.createElement("strong");
+  const location = document.createElement("div");
+  name.textContent = hotel.name;
+  location.className = "small muted";
+  location.textContent = `${hotel.city}, ${hotel.country}`;
+  detail.append(name, location);
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-secondary btn-sm";
+  button.textContent = t("view_btn");
+  button.addEventListener("click", () => openHotelDetail(hotel.id));
+  card.append(detail, button);
+  results.appendChild(card);
+ });
+}
+
+function toggleShowAllHotels() {
+ showAllHotelsFlag = !showAllHotelsFlag;
+ renderHotels();
+}
+
+function openHotelDetail(hotelId) {
+ const hotel = HOTELS_CATALOG.find((h) => h.id === hotelId) || HOTELS_CATALOG[0];
+ if (!hotel) return;
+ const titleEl = document.getElementById("detailHotelTitle");
+ const imgEl = document.getElementById("detailHotelImg");
+ const metaEl = document.getElementById("detailHotelMeta");
+ const descEl = document.getElementById("detailHotelDesc");
+ const bookBtn = document.getElementById("detailBookNowBtn");
+
+ if (titleEl) titleEl.textContent = hotel.name;
+ if (imgEl) {
+  setHotelImageWithFallback(imgEl, hotel.img, getHotelPhotoFallbackUrl(hotel));
+  imgEl.alt = hotel.name;
+ }
+ if (metaEl) metaEl.textContent = `${hotel.city}, ${hotel.country} · ${"★".repeat(hotel.stars)} · $${hotel.price} / night`;
+ if (descEl) descEl.textContent = hotel.desc;
+ if (bookBtn) {
+  bookBtn.onclick = () => {
+   if (!requireAuthenticatedUser()) return;
+   closeModal("hotelDetailModal");
+   showPage("bookingPage");
+  };
+ }
+ openModal("hotelDetailModal");
+}
+
+function updateHeroBanner() {
+ const hero = document.getElementById("homeHotelHeroBanner");
+ const label = document.getElementById("heroHotelNameLabel");
+ const featuredPool = HOTELS_CATALOG.slice(0, 12);
+ if (!featuredPool.length) return;
+ const h = featuredPool[heroSlideIndex % featuredPool.length];
+ heroSlideIndex = (heroSlideIndex + 1) % featuredPool.length;
+ if (hero) {
+  hero.style.backgroundImage = `url("${h.img}"), url("${getHotelPhotoFallbackUrl(h)}")`;
+ }
+ if (label) {
+  label.textContent = `${h.name} · ${h.city}, ${h.country} ($${h.price}/night)`;
+ }
+}
+
+function pushFxTick() {
+ const now = Date.now();
+ const prev = Number(appState.liveRate) || FX_BASE_RATE;
+ const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+ let next = prev;
+ let dir = "flat";
+
+ const holdUntil = Number(appState.fxDropHoldUntil) || 0;
+ if (holdUntil > now) {
+  const baseHold = Number(appState.fxDropHoldRate) || Math.max(low, 4490.95);
+  const micro = (Math.random() - 0.5) * 0.08;
+  next = Number(Math.max(low, Math.min(4490.99, baseHold + micro)).toFixed(2));
+  dir = next < prev ? "down" : next > prev ? "up" : "down";
+ } else {
+  if (appState.fxDropHoldUntil) {
+   appState.fxDropHoldUntil = 0;
+   appState.fxDropHoldRate = null;
+  }
+  const modeRoll = Math.random();
+  let delta = 0;
+  if (modeRoll < 0.14 && prev > low + 1) {
+   const cents = (91 + Math.floor(Math.random() * 9)) / 100;
+   const targetDrop = Math.max(low, Math.min(prev - 0.5, 4490 + cents));
+   delta = targetDrop - prev;
+  } else if (modeRoll > 0.84 && prev < high - 5) {
+   const jumpSpan = Math.min(high - prev, 18 + Math.random() * 48);
+   delta = (0.35 + Math.random() * 0.65) * jumpSpan;
+  } else {
+   const irregularWave = Math.sin(now * 0.0017) * 9 + Math.cos(now * 0.0041) * 7;
+   delta = irregularWave + (Math.random() - 0.49) * 14;
+  }
+  next = Number(Math.max(low, Math.min(high, prev + delta)).toFixed(2));
+  dir = next > prev ? "up" : next < prev ? "down" : (Math.random() >= 0.5 ? "up" : "down");
+ }
+
+ appState.liveRate = next;
+ appState.fxTicks.push({ ts: now, rate: next, dir });
+ if (appState.fxTicks.length > 75) {
+  appState.fxTicks.shift();
+ }
+ if (fxSeriesCache["1W"]?.length) {
+  fxSeriesCache["1W"][fxSeriesCache["1W"].length - 1] = { ts: now, rate: next, dir };
+ }
+ if (fxSeriesCache["1M"]?.length) {
+  fxSeriesCache["1M"][fxSeriesCache["1M"].length - 1] = { ts: now, rate: next, dir };
+ }
+ if (fxSeriesCache["6M"]?.length) {
+  fxSeriesCache["6M"][fxSeriesCache["6M"].length - 1] = { ts: now, rate: next, dir };
+ }
+ if (fxSeriesCache["1Y"]?.length) {
+  fxSeriesCache["1Y"][fxSeriesCache["1Y"].length - 1] = { ts: now, rate: next, dir };
+ }
+
+ updateDropHoldBanner();
+ if (now - lastFxPersistAt >= FX_PERSIST_INTERVAL_MS) {
+  lastFxPersistAt = now;
+  saveState();
+ }
+ updateFxDisplay();
+ drawFxChart();
+}
+
+function updateFxDisplay() {
+ const asset = getFinanceChartAsset();
+ const round = asset === "USD" ? null : ensureDemoMarketState()[asset];
+ const points = getFinanceTrendPoints();
+ const cur = asset === "USD"
+  ? Number(appState.liveRate) || FX_BASE_RATE
+  : getDemoMarketPrice(round);
+ const firstRate = Number(points[0]?.rate) || cur;
+ const pct = firstRate > 0 ? ((cur - firstRate) / firstRate) * 100 : 0;
+ const isUp = pct >= 0;
+ const assetLabels = { BTC: t("finance_btc"), GOLD: t("finance_gold"), USD: t("finance_usd") };
+ const chartTitleKeys = {
+  BTC: "finance_chart_btc",
+  GOLD: "finance_chart_gold",
+  USD: "finance_chart_usd"
+ };
+
+ const heroLbl = document.getElementById("todayFxRateLabel");
+ const heroVal = document.getElementById("todayFxRateValue");
+ const curDisp = document.getElementById("fxCurrentRateDisplay");
+ const badge = document.getElementById("fxChangeBadge");
+ const chartTitle = document.getElementById("fxChartTitle");
+ const chartSub = document.getElementById("fxChartSub");
+ const admStat = document.getElementById("statLiveFxRate");
+ const admSum = document.getElementById("adminDollarSummaryText");
+ const formulaEl = document.getElementById("fxFormulaReadout");
+ const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+ const assetLabel = assetLabels[asset];
+
+ if (heroLbl) heroLbl.textContent = assetLabel;
+ if (heroVal) heroVal.textContent = formatFinanceQuote(cur, asset);
+ if (curDisp) {
+  curDisp.textContent = `${assetLabel}: ${formatFinanceQuote(cur, asset)}`;
+  curDisp.className = `fx-current-rate ${isUp ? "is-up" : "is-down"}`;
+ }
+ if (badge) {
+  badge.textContent = `${isUp ? "▲" : "▼"} ${isUp ? "+" : ""}${pct.toFixed(2)}%`;
+  badge.className = `status-pill ${isUp ? "pill-online" : "pill-warn"}`;
+ }
+ if (chartTitle) chartTitle.textContent = t(chartTitleKeys[asset]);
+ if (chartSub) chartSub.textContent = t("fx_chart_sub");
+ if (admStat) {
+  admStat.textContent = (Number(appState.liveRate) || FX_BASE_RATE).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+ }
+ if (admSum) {
+  const usdRate = Number(appState.liveRate) || FX_BASE_RATE;
+  admSum.textContent = `ဒီနေ့ဒေါ်လာ: ${formatMmk(usdRate)} · အကျဈေး: ${low} · အတက်ဈေး: ${high}`;
+ }
+ if (formulaEl) {
+  formulaEl.textContent = t("finance_market_notice");
+ }
+}
+
+function updateScrubReadout(points, idx) {
+ const readout = document.getElementById("fxScrubReadout");
+ if (!readout || !Array.isArray(points) || !points.length) return;
+ const safeIdx = Math.max(0, Math.min(points.length - 1, idx));
+ const pt = points[safeIdx];
+ const prevPt = safeIdx > 0 ? points[safeIdx - 1] : pt;
+ const diff = Number((pt.rate - prevPt.rate).toFixed(2));
+ const trendWord = diff > 0 ? `▲ ${t("finance_up")}` : diff < 0 ? `▼ ${t("finance_down")}` : "─";
+ const dateStr = formatDateTimeLabel(pt.ts, activeFxTimeframe);
+ readout.textContent = `${dateStr} · ${formatFinanceQuote(pt.rate)} · ${trendWord} (${diff >= 0 ? "+" : ""}${diff.toFixed(2)})`;
+}
+
+function drawFxChart() {
+ const financePage = document.getElementById("financeTrendPage");
+ if (financePage && !financePage.classList.contains("active")) return;
+ const canvas = document.getElementById("fxLiveCanvas");
+ if (!canvas) return;
+ const rect = canvas.getBoundingClientRect();
+ if (rect.width <= 0 || rect.height <= 0) return;
+
+ const dpr = window.devicePixelRatio || 1;
+ canvas.width = Math.floor(rect.width * dpr);
+ canvas.height = Math.floor(rect.height * dpr);
+
+ const ctx = canvas.getContext("2d");
+ if (!ctx) return;
+ ctx.save();
+ ctx.scale(dpr, dpr);
+
+ const w = rect.width;
+ const h = rect.height;
+ ctx.clearRect(0, 0, w, h);
+
+ const lowBand = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const highBand = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+ const asset = getFinanceChartAsset();
+ const points = getFinanceTrendPoints();
+
+ const rates = points.map((x) => Number(x.rate) || FX_BASE_RATE);
+ const rateMin = Math.min(...rates);
+ const rateMax = Math.max(...rates);
+ const rangePadding = (rateMax - rateMin) || Math.max(1, rateMax * 0.01);
+ const minR = asset === "USD" ? Math.min(lowBand, ...rates) : rateMin - rangePadding * 0.12;
+ const maxR = asset === "USD" ? Math.max(highBand, ...rates) : rateMax + rangePadding * 0.12;
+ const span = Math.max(1, maxR - minR);
+
+ const padX = 14;
+ const padY = 20;
+ const plotW = Math.max(10, w - padX * 2);
+ const plotH = Math.max(10, h - padY * 2);
+
+ const isDark = document.body.classList.contains("dark");
+ ctx.strokeStyle = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
+ ctx.lineWidth = 1;
+ for (let g = 0; g <= 4; g++) {
+  const gy = padY + (plotH * g) / 4;
+  ctx.beginPath();
+  ctx.moveTo(padX, gy);
+  ctx.lineTo(w - padX, gy);
+  ctx.stroke();
+ }
+
+ const coords = points.map((pt, i) => {
+  const x = padX + (points.length > 1 ? (i / (points.length - 1)) * plotW : 0);
+  const y = padY + (1 - ((Number(pt.rate) || FX_BASE_RATE) - minR) / span) * plotH;
+  return { x, y, pt };
+ });
+
+ const lastRate = Number(points[points.length - 1]?.rate) || FX_BASE_RATE;
+ const prevRate = Number(points[Math.max(0, points.length - 2)]?.rate) || lastRate;
+ const areaIsUp = lastRate >= prevRate;
+
+ if (coords.length >= 2) {
+  const grad = ctx.createLinearGradient(0, padY, 0, h - padY);
+  if (areaIsUp) {
+   grad.addColorStop(0, "rgba(47, 179, 68, 0.28)");
+   grad.addColorStop(1, "rgba(47, 179, 68, 0.01)");
+  } else {
+   grad.addColorStop(0, "rgba(248, 81, 73, 0.28)");
+   grad.addColorStop(1, "rgba(248, 81, 73, 0.01)");
+  }
+  ctx.beginPath();
+  ctx.moveTo(coords[0].x, h - padY);
+  coords.forEach((c) => ctx.lineTo(c.x, c.y));
+  ctx.lineTo(coords[coords.length - 1].x, h - padY);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+ }
+
+ for (let i = 1; i < coords.length; i++) {
+  const c1 = coords[i - 1];
+  const c2 = coords[i];
+  const r1 = Number(c1.pt.rate) || FX_BASE_RATE;
+  const r2 = Number(c2.pt.rate) || FX_BASE_RATE;
+  ctx.beginPath();
+  ctx.moveTo(c1.x, c1.y);
+  ctx.lineTo(c2.x, c2.y);
+  ctx.strokeStyle = r2 >= r1 ? "#2fb344" : "#f85149";
+  ctx.lineWidth = 2.3;
+  ctx.stroke();
+ }
+
+ if (fxScrubIndex !== null && coords[fxScrubIndex]) {
+  const sc = coords[fxScrubIndex];
+  ctx.save();
+  ctx.strokeStyle = isDark ? "rgba(231, 237, 245, 0.45)" : "rgba(28, 30, 33, 0.35)";
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(sc.x, padY);
+  ctx.lineTo(sc.x, h - padY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(sc.x, sc.y, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = "#1877f2";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  ctx.restore();
+ }
+
+ if (coords.length) {
+  ctx.fillStyle = isDark ? "#9aa7b8" : "#65676b";
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText(formatDateTimeLabel(coords[0].pt.ts, activeFxTimeframe), padX, h - 4);
+  ctx.textAlign = "right";
+  ctx.fillText(formatDateTimeLabel(coords[coords.length - 1].pt.ts, activeFxTimeframe), w - padX, h - 4);
+ }
+
+ ctx.restore();
+}
+
+function bindFxChartScrubEvents() {
+ const canvas = document.getElementById("fxLiveCanvas");
+ if (!canvas || canvas.dataset.scrubBound === "1") return;
+ canvas.dataset.scrubBound = "1";
+
+ const updateFromClientX = (clientX) => {
+  const rect = canvas.getBoundingClientRect();
+  const points = getFinanceTrendPoints();
+  if (!rect.width || !points.length) return;
+  const padX = 14;
+  const plotW = Math.max(10, rect.width - padX * 2);
+  const rel = Math.max(0, Math.min(1, (clientX - rect.left - padX) / plotW));
+  fxScrubIndex = Math.round(rel * (points.length - 1));
+  updateScrubReadout(points, fxScrubIndex);
+  drawFxChart();
+ };
+
+ canvas.addEventListener("pointerdown", (e) => {
+  fxIsScrubbing = true;
+  updateFromClientX(e.clientX);
+ });
+ canvas.addEventListener("pointermove", (e) => {
+  if (fxIsScrubbing || e.pointerType === "mouse") {
+   updateFromClientX(e.clientX);
+  }
+ });
+ window.addEventListener("pointerup", () => {
+  fxIsScrubbing = false;
+ });
+ canvas.addEventListener("pointerleave", () => {
+  if (!fxIsScrubbing) {
+   fxScrubIndex = null;
+   const readout = document.getElementById("fxScrubReadout");
+   if (readout) readout.textContent = t("fx_inspect_hint");
+   drawFxChart();
+  }
+ });
+}
+
+function openModal(id) {
+ const el = document.getElementById(id);
+ if (el) el.classList.remove("hidden");
+}
+
+function closeModal(id) {
+ const el = document.getElementById(id);
+ if (el) el.classList.add("hidden");
+}
+
+function showPage(pageId, navBtnEl) {
+ document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+ const target = document.getElementById(pageId);
+ if (target) target.classList.add("active");
+
+ document.querySelectorAll(".bottom-nav button").forEach((b) => b.classList.remove("active"));
+ if (navBtnEl) {
+  navBtnEl.classList.add("active");
+ } else {
+  const navMap = { homePage: 0, financeTrendPage: 1, supportPage: 2, bookingPage: 3, historyPage: 4, profilePage: 5 };
+  const btns = document.querySelectorAll(".bottom-nav button");
+  if (btns[navMap[pageId]]) btns[navMap[pageId]].classList.add("active");
+ }
+ if (pageId === "homePage") {
+  applyPromoTransform(false, 0);
+ }
+ if (pageId === "financeTrendPage") renderDemoMarket();
+}
+;
+let pendingOrderDraft = null;
+let pendingNegContext = null;
+let activeAdminCsUserId = null;
+let selectedAdminBankProviderId = null;
+let editingAdminBankAccountId = null;
+let editingProfitTierIndex = null;
+let toastHideTimer = null;
+let regToastHideTimer = null;
+let dropHoldCountdownTimer = null;
+
+function nowTimeStr() {
+ const d = new Date();
+ return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function recordMarketBetHistory(user, bet) {
+ if (!Array.isArray(user.history)) user.history = [];
+ const result = bet.status === "open"
+  ? "placed"
+  : bet.status === "won"
+   ? `won · +${Number(bet.payout) || 0} virtual points`
+   : "lost";
+ const entry = {
+  id: `market-bet:${bet.id}`,
+  ts: nowTimeStr(),
+  text: `Simulated market wager ${result}: ${bet.asset} ${bet.prediction} · ${Number(bet.stake) || 0} virtual points`
+ };
+ const existingIndex = user.history.findIndex((item) => item?.id === entry.id);
+ if (existingIndex !== -1) user.history.splice(existingIndex, 1);
+ user.history.unshift(entry);
+}
+
+function showCenterRoundedAlert(title, message, isWarn = false) {
+ const box = document.getElementById("centerRoundedAlert");
+ const tag = document.getElementById("centerRoundedStatusTag");
+ const titleEl = document.getElementById("centerRoundedTitle");
+ const msgEl = document.getElementById("centerRoundedMessage");
+ if (!box) return;
+ if (tag) {
+  tag.textContent = isWarn ? "NOTICE" : "SUCCESS";
+  tag.className = `center-rounded-badge ${isWarn ? "is-warn" : "is-ok"}`;
+ }
+ if (titleEl) titleEl.textContent = title || "";
+ if (msgEl) msgEl.textContent = message || "";
+ box.classList.remove("hidden");
+}
+
+function closeCenterRoundedAlert() {
+ const box = document.getElementById("centerRoundedAlert");
+ if (box) box.classList.add("hidden");
+}
+
+function showRegSuccessToast(subText) {
+ const toast = document.getElementById("regSuccessToast");
+ const subEl = document.getElementById("regSuccessBonusText");
+ if (!toast) return;
+ if (subEl && subText) subEl.textContent = subText;
+ toast.classList.remove("hidden");
+ if (regToastHideTimer) clearTimeout(regToastHideTimer);
+ regToastHideTimer = setTimeout(() => {
+  toast.classList.add("hidden");
+ }, 3500);
+}
+
+function showIncomingCsToast(sender, preview, timeStr) {
+ const toast = document.getElementById("csIncomingToast");
+ const senderEl = document.getElementById("csToastSender");
+ const previewEl = document.getElementById("csToastPreview");
+ const timeEl = document.getElementById("csToastTime");
+ if (!toast) return;
+ if (senderEl) senderEl.textContent = sender || "Support";
+ if (previewEl) previewEl.textContent = preview || "";
+ if (timeEl) timeEl.textContent = timeStr || nowTimeStr();
+ toast.classList.remove("hidden");
+ if (toastHideTimer) clearTimeout(toastHideTimer);
+ toastHideTimer = setTimeout(() => {
+  toast.classList.add("hidden");
+ }, 4500);
+ playPlatformSound("message");
+ if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
+  try {
+   new Notification(sender || "Customer Service", { body: preview || "New reply" });
+  } catch (error) {
+   console.warn("Browser notification could not be shown:", error);
+  }
+ }
+}
+
+function handleCsToastClick() {
+ const toast = document.getElementById("csIncomingToast");
+ if (toast) toast.classList.add("hidden");
+ if (isAdminLoggedIn) {
+  showPage("adminPage");
+  switchAdminTab("cs");
+ } else {
+  showPage("supportPage");
+ }
+}
+
+function openAuth(mode = "login") {
+ switchAuthMode(mode);
+ openModal("authModal");
+}
+
+function switchAuthMode(mode) {
+ const loginForm = document.getElementById("loginForm");
+ const regForm = document.getElementById("registerForm");
+ const titleEl = document.getElementById("authTitle");
+ const loginErr = document.getElementById("loginErr");
+ const regErr = document.getElementById("regErr");
+ if (loginErr) loginErr.textContent = "";
+ if (regErr) regErr.textContent = "";
+
+ if (mode === "register") {
+  loginForm?.classList.add("hidden");
+  regForm?.classList.remove("hidden");
+  if (titleEl) titleEl.textContent = t("btn_register");
+ } else {
+  regForm?.classList.add("hidden");
+  loginForm?.classList.remove("hidden");
+  if (titleEl) titleEl.textContent = t("btn_login");
+ }
+}
+
+const PUBLIC_CODE_MIGRATION_VERSION = 1;
+let publicCodeMigrationPromise = null;
+
+function generateRandomDigits(length) {
+ const bytes = new Uint8Array(length);
+ window.crypto.getRandomValues(bytes);
+ return Array.from(bytes, (value) => String(value % 10)).join("");
+}
+
+function isPublicAccountId(value) {
+ return /^ID-\d{6}$/.test(String(value || ""));
+}
+
+function isPublicInviteCode(value) {
+ return /^TP-\d{4,}$/.test(String(value || ""));
+}
+
+async function reservePublicCode(namespace, code, authUid, ownerKey) {
+ const db = window.TB_FIREBASE_DB;
+ if (!db || !authUid || !ownerKey) {
+  throw new Error("Firebase Database is unavailable for code reservation.");
+ }
+ const reservation = { uid: authUid, owner: String(ownerKey) };
+ try {
+  const result = await db.ref(`tb_public_code_reservations/${namespace}/${code}`).transaction((current) => {
+   if (current === null) return reservation;
+   return;
+  }, null, false);
+  const saved = result.snapshot && result.snapshot.val();
+  return result.committed || Boolean(saved && saved.uid === reservation.uid && saved.owner === reservation.owner);
+ } catch (error) {
+  const wrapped = new Error(`Firebase code reservation failed. Check Realtime Database rules. ${error.message || ""}`.trim());
+  wrapped.code = error.code;
+  throw wrapped;
+ }
+}
+
+async function reserveUniquePublicCode(namespace, prefix, initialDigits, maxDigits, authUid, ownerKey, usedCodes) {
+ for (let digits = initialDigits; digits <= maxDigits; digits++) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+   const code = `${prefix}${generateRandomDigits(digits)}`;
+   if (usedCodes.has(code)) continue;
+   if (await reservePublicCode(namespace, code, authUid, ownerKey)) {
+    usedCodes.add(code);
+    return code;
+   }
+  }
+ }
+ throw new Error(`Unable to reserve a unique ${prefix} code. Please try again.`);
+}
+
+function addLegacyInviteCode(user, code) {
+ const legacyCode = String(code || "").trim();
+ if (!legacyCode || legacyCode === user.inviteCode) return;
+ user.legacyInviteCodes = Array.isArray(user.legacyInviteCodes) ? user.legacyInviteCodes : [];
+ if (!user.legacyInviteCodes.some((item) => String(item).toUpperCase() === legacyCode.toUpperCase())) {
+  user.legacyInviteCodes.push(legacyCode);
+ }
+}
+
+function getUsedPublicCodes(excludeUser) {
+ const accountIds = new Set();
+ const inviteCodes = new Set();
+ for (const user of appState.users) {
+  if (user === excludeUser) continue;
+  const accountId = String(user.accountId || "").trim().toUpperCase();
+  const inviteCode = String(user.inviteCode || "").trim().toUpperCase();
+  if (isPublicAccountId(accountId)) accountIds.add(accountId);
+  if (isPublicInviteCode(inviteCode)) inviteCodes.add(inviteCode);
+ }
+ return { accountIds, inviteCodes };
+}
+
+async function ensurePublicCodesForUser(user, authUid, usedAccountIds, usedInviteCodes) {
+ if (user.publicCodesReserved) {
+  if (isPublicAccountId(user.accountId)) usedAccountIds.add(user.accountId);
+  if (isPublicInviteCode(user.inviteCode)) usedInviteCodes.add(user.inviteCode);
+  return;
+ }
+ const ownerKey = String(user.id || "");
+ if (!ownerKey) throw new Error("Cannot reserve public codes without an internal user ID.");
+
+ const previousAccountId = String(user.accountId || "").trim().toUpperCase();
+ const previousInviteCode = String(user.inviteCode || "").trim().toUpperCase();
+
+ if (isPublicAccountId(previousAccountId) && !usedAccountIds.has(previousAccountId) &&
+     await reservePublicCode("accountIds", previousAccountId, authUid, ownerKey)) {
+  user.accountId = previousAccountId;
+  usedAccountIds.add(previousAccountId);
+ } else {
+  user.accountId = await reserveUniquePublicCode("accountIds", "ID-", 6, 6, authUid, ownerKey, usedAccountIds);
+ }
+
+ if (isPublicInviteCode(previousInviteCode) && !usedInviteCodes.has(previousInviteCode) &&
+     await reservePublicCode("inviteCodes", previousInviteCode, authUid, ownerKey)) {
+  user.inviteCode = previousInviteCode;
+  usedInviteCodes.add(previousInviteCode);
+ } else {
+  addLegacyInviteCode(user, previousInviteCode);
+  user.inviteCode = await reserveUniquePublicCode("inviteCodes", "TP-", 4, 12, authUid, ownerKey, usedInviteCodes);
+ }
+ addLegacyInviteCode(user, previousInviteCode);
+ user.publicCodesReserved = true;
+}
+
+async function ensurePublicCodeMigration(authUid) {
+ if (Number(appState.publicCodeMigrationVersion) >= PUBLIC_CODE_MIGRATION_VERSION) return;
+ if (publicCodeMigrationPromise) return publicCodeMigrationPromise;
+
+ publicCodeMigrationPromise = (async () => {
+  const user = appState.users.find((item) => item.firebaseUid === authUid);
+  if (user) {
+   const { accountIds, inviteCodes } = getUsedPublicCodes(user);
+   await ensurePublicCodesForUser(user, authUid, accountIds, inviteCodes);
+  }
+  appState.publicCodeMigrationVersion = PUBLIC_CODE_MIGRATION_VERSION;
+ })();
+
+ try {
+  await publicCodeMigrationPromise;
+ } finally {
+  publicCodeMigrationPromise = null;
+ }
+}
+
+function getFirebaseAuthErrorMessage(error) {
+ const code = error && error.code;
+ const messages = {
+  "auth/email-already-in-use": "This email already has a Firebase account. Please sign in.",
+  "auth/operation-not-allowed": "Email and password sign-in is not enabled for this Firebase project.",
+  "auth/invalid-email": "Please enter a valid email address.",
+  "auth/weak-password": "Password must be at least 6 characters.",
+  "auth/user-not-found": "Invalid email or password.",
+  "auth/wrong-password": "Invalid email or password.",
+  "auth/invalid-credential": "Invalid email or password.",
+  "auth/too-many-requests": "Too many attempts. Please wait and try again.",
+  "auth/network-request-failed": "Network error. Check your connection and try again."
+ };
+ return messages[code] || (error && error.message) || "Authentication failed. Please try again.";
+}
+
+function getOrCreateFirebaseUserProfile(firebaseUser) {
+ const email = String(firebaseUser.email || "").trim().toLowerCase();
+ let user = appState.users.find((item) =>
+  item.firebaseUid === firebaseUser.uid ||
+  (email && String(item.email || "").trim().toLowerCase() === email)
+ );
+
+ if (!user) {
+  user = {
+   id: "USR-" + String(firebaseUser.uid || Date.now().toString(36)).toUpperCase(),
+   name: (firebaseUser.displayName || email.split("@")[0] || "Traveler").trim(),
+   phone: "",
+   email,
+   firebaseUid: firebaseUser.uid,
+   accountId: "",
+   inviteCode: "",
+   referredBy: "",
+   balance: 0,
+   negativeAmount: 0,
+   profitBox: 0,
+   cycleProfit: 0,
+   completedOrders: 0,
+   isPlacingOrder: false,
+   suspended: false,
+   suspendReason: "",
+   banned: false,
+   online: false,
+   avatarDataUrl: "",
+   boundBank: null,
+   catchRules: [],
+   history: [{ ts: nowTimeStr(), text: "Account connected with Firebase Authentication" }]
+  };
+  appState.users.push(user);
+ }
+
+ user.firebaseUid = firebaseUser.uid;
+ if (email) user.email = email;
+ if (!Number.isFinite(Number(user.demoRewardCredits))) user.demoRewardCredits = 0;
+ if (!Number.isFinite(Number(user.demoMarketPoints))) user.demoMarketPoints = 1000;
+ user.demoMarketBets = Array.isArray(user.demoMarketBets) ? user.demoMarketBets : [];
+ removePlaintextPasswordsFromUsers([user]);
+ return user;
+}
+
+async function setFirebaseUserSession(firebaseUser, recordLogin) {
+ const user = getOrCreateFirebaseUserProfile(firebaseUser);
+ if (user.banned) {
+  await window.TB_FIREBASE_AUTH.signOut();
+  throw new Error("This account has been banned.");
+ }
+
+ await ensurePublicCodeMigration(firebaseUser.uid);
+ const { accountIds, inviteCodes } = getUsedPublicCodes(user);
+ await ensurePublicCodesForUser(user, firebaseUser.uid, accountIds, inviteCodes);
+ user.online = true;
+ user.history = Array.isArray(user.history) ? user.history : [];
+ if (recordLogin) user.history.unshift({ ts: nowTimeStr(), text: "Logged in" });
+ currentSessionUserId = user.id;
+ localStorage.setItem(STORAGE_KEYS.session, user.id);
+ if (!appState.messages[user.id]) {
+  appState.messages[user.id] = [{
+   sender: "admin",
+   text: `Welcome ${user.name}! How can our support team assist you today?`,
+   time: nowTimeStr()
+  }];
+ }
+ saveState();
+ syncAllUI();
+ return user;
+}
+
+async function registerUser() {
+ const name = (document.getElementById("regName")?.value || "").trim();
+ const phone = (document.getElementById("regPhone")?.value || "").trim();
+ const email = (document.getElementById("regEmail")?.value || "").trim().toLowerCase();
+ const invite = (document.getElementById("regInvite")?.value || "").trim();
+ const password = document.getElementById("regPassword")?.value || "";
+ const errEl = document.getElementById("regErr");
+
+ if (!name) {
+  if (errEl) errEl.textContent = "Please enter full name.";
+  return;
+ }
+ if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (errEl) errEl.textContent = "Please enter a valid email address.";
+  return;
+ }
+ const normalizedPhone = phone.replace(/\D/g, "");
+ if (phone && (!/^[+()\d\s-]{7,20}$/.test(phone) || normalizedPhone.length < 7 || normalizedPhone.length > 15)) {
+  if (errEl) errEl.textContent = "Please enter a valid phone number.";
+  return;
+ }
+ if (password.length < 6) {
+  if (errEl) errEl.textContent = "Password must be at least 6 characters.";
+  return;
+ }
+
+ if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
+
+ const emailProfile = appState.users.find((user) =>
+  String(user.email || "").trim().toLowerCase() === email
+ );
+ const phoneProfile = phone && appState.users.find((user) =>
+  String(user.phone || "").replace(/\D/g, "") === normalizedPhone
+ );
+ if (emailProfile && phoneProfile && emailProfile !== phoneProfile) {
+  if (errEl) errEl.textContent = "This email and phone belong to different profiles. Contact support.";
+  return;
+ }
+ const existingProfile = emailProfile || phoneProfile || null;
+ if (existingProfile) {
+  const existingEmail = String(existingProfile.email || "").trim().toLowerCase();
+  const existingPhone = String(existingProfile.phone || "").replace(/\D/g, "");
+  if ((existingEmail && existingEmail !== email) || (existingPhone && existingPhone !== normalizedPhone)) {
+   if (errEl) errEl.textContent = "Enter the email and phone number already linked to this profile.";
+   return;
+  }
+ }
+ if (existingProfile && existingProfile.firebaseUid) {
+  if (errEl) errEl.textContent = "This profile is already connected to an account. Please sign in.";
+  return;
+ }
+
+ const inviter = invite && appState.users.find((user) =>
+  String(user.inviteCode || "").trim().toUpperCase() === invite.toUpperCase() ||
+  (Array.isArray(user.legacyInviteCodes) && user.legacyInviteCodes.some((code) =>
+   String(code).trim().toUpperCase() === invite.toUpperCase()
+  ))
+ );
+ if (invite && !inviter) {
+  if (errEl) errEl.textContent = "Invite code is invalid.";
+  return;
+ }
+
+ const auth = window.TB_FIREBASE_AUTH;
+ if (!auth) {
+  if (errEl) errEl.textContent = "Authentication service is unavailable. Please try again later.";
+  return;
+ }
+
+ const hasBonus = Boolean(inviter) && !existingProfile;
+ const startBal = hasBonus ? 18.0 : 0.0;
+ const submitButton = document.querySelector("#registerForm button[type='submit']");
+ if (submitButton && submitButton.disabled) return;
+ if (submitButton) submitButton.disabled = true;
+ if (errEl) errEl.textContent = "";
+ firebaseRegistrationInProgress = true;
+ let credentialCreated = false;
+ auth.createUserWithEmailAndPassword(email, password).then(async (credential) => {
+  credentialCreated = true;
+  await ensurePublicCodeMigration(credential.user.uid);
+  let user = existingProfile;
+  if (user) {
+   user.name = name || user.name;
+   user.phone = phone || user.phone || "";
+   user.email = email;
+   user.firebaseUid = credential.user.uid;
+   user.history = Array.isArray(user.history) ? user.history : [];
+   user.history.unshift({ ts: nowTimeStr(), text: "Account access restored with Firebase Authentication" });
+   if (hasBonus) user.balance = (Number(user.balance) || 0) + startBal;
+   if (hasBonus) user.referredBy = inviter.inviteCode;
+  } else {
+   user = {
+    id: "USR-" + Date.now().toString(36).toUpperCase(),
+    name,
+    phone,
+    email,
+    firebaseUid: credential.user.uid,
+    accountId: "",
+    inviteCode: "",
+    referredBy: hasBonus ? inviter.inviteCode : "",
+    balance: startBal,
+    negativeAmount: 0,
+    profitBox: 0,
+    cycleProfit: 0,
+    completedOrders: 0,
+    isPlacingOrder: false,
+    suspended: false,
+    suspendReason: "",
+    banned: false,
+    online: true,
+    avatarDataUrl: "",
+    boundBank: null,
+    catchRules: [],
+    demoRewardCredits: 0,
+    demoMarketPoints: 1000,
+    demoMarketBets: [],
+    history: [{
+     ts: nowTimeStr(),
+     text: hasBonus ? `Account registered with invite ${invite} (+$18.00 bonus)` : "Account registered"
+    }]
+   };
+   const { accountIds, inviteCodes } = getUsedPublicCodes(user);
+   await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
+   appState.users.push(user);
+  }
+  if (user && !user.publicCodesReserved) {
+   const { accountIds, inviteCodes } = getUsedPublicCodes(user);
+   await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
+  }
+  if (hasBonus) user.referredBy = inviter.inviteCode;
+  await setFirebaseUserSession(credential.user, false);
+  closeModal("authModal");
+  showRegSuccessToast(hasBonus ? "Invite bonus +$18.00 credited!" : t("reg_success_sub"));
+  playPlatformSound("register");
+ }).catch(async (error) => {
+  if (credentialCreated && auth.currentUser) {
+   try {
+    await auth.signOut();
+   } catch (signOutError) {
+    console.error("Could not sign out after code reservation failed:", signOutError);
+   }
+  }
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+ }).finally(() => {
+  firebaseRegistrationInProgress = false;
+  if (submitButton) submitButton.disabled = false;
+ });
+}
+
+let pendingAdminAuthStep = false;
+
+function handleAdminPinBoxInput(idx) {
+ const boxes = Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"));
+ if (boxes[idx] && boxes[idx].value && boxes[idx + 1]) {
+  boxes[idx + 1].focus();
+ }
+}
+
+function handleAdminPinBoxKey(e, idx) {
+ const boxes = Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"));
+ if (e.key === "Backspace" && !boxes[idx]?.value && boxes[idx - 1]) {
+  boxes[idx - 1].focus();
+ }
+}
+
+function getEnteredAdminPin4() {
+ return Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"))
+  .map((b) => b.value)
+  .join("");
+}
+
+async function loginUser() {
+ const idInput = (document.getElementById("loginPhone")?.value || "").trim();
+ const passInput = document.getElementById("loginPassword")?.value || "";
+ const errEl = document.getElementById("loginErr");
+ if (errEl) errEl.textContent = "";
+
+ if (idInput === DEFAULT_ADMIN_CREDS.phone && passInput === DEFAULT_ADMIN_CREDS.pass) {
+  const pinWrap = document.getElementById("loginPinStepBox");
+  if (!pendingAdminAuthStep) {
+   pendingAdminAuthStep = true;
+   pinWrap?.classList.remove("hidden");
+   document.querySelector("#adminPinBoxes .admin-pin-box")?.focus();
+   if (errEl) errEl.textContent = "ကွက်လက် ၄ ခုတွင် PIN (2006) ရိုက်ထည့်ပြီး အတည်ပြုပါ။";
+   return;
+  }
+  if (getEnteredAdminPin4() === DEFAULT_ADMIN_CREDS.pin) {
+   pendingAdminAuthStep = false;
+   isAdminLoggedIn = true;
+   localStorage.setItem(STORAGE_KEYS.adminAuth, "1");
+   closeModal("authModal");
+   showPage("adminPage");
+   syncAdminVisibility();
+   renderAdminAll();
+   playPlatformSound("login");
+   return;
+  } else {
+   if (errEl) errEl.textContent = "PIN မှားယွင်းနေပါသည်။";
+   return;
+  }
+ }
+
+ const email = idInput.toLowerCase();
+ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (errEl) errEl.textContent = "Please sign in with your email address.";
+  return;
+ }
+
+ const auth = window.TB_FIREBASE_AUTH;
+ if (!auth) {
+  if (errEl) errEl.textContent = "Authentication service is unavailable. Please try again later.";
+  return;
+ }
+
+ const submitButton = document.getElementById("loginSubmitBtn");
+ if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
+ if (submitButton && submitButton.disabled) return;
+ if (submitButton) submitButton.disabled = true;
+ try {
+  const credential = await auth.signInWithEmailAndPassword(email, passInput);
+  await setFirebaseUserSession(credential.user, true);
+  closeModal("authModal");
+  playPlatformSound("login");
+ } catch (error) {
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+ } finally {
+  if (submitButton) submitButton.disabled = false;
+ }
+}
+
+async function logoutUser() {
+ const u = getActiveUser();
+ const auth = window.TB_FIREBASE_AUTH;
+ if (auth && auth.currentUser) {
+  try {
+   await auth.signOut();
+  } catch (error) {
+   console.error("Firebase sign-out failed:", error);
+   showCenterRoundedAlert("Sign out failed. Please try again.");
+   return;
+  }
+ }
+ if (u) u.online = false;
+ currentSessionUserId = null;
+ localStorage.removeItem(STORAGE_KEYS.session);
+ saveState();
+ syncAllUI();
+}
+
+function handleLogoClick() {
+ showPage("homePage");
+}
+
+function getTierProfitForBalance(bal, orderNum = 1, alreadyEarned = 0) {
+ const tiers = Array.isArray(appState.profitTiers) ? appState.profitTiers.slice() : [];
+ tiers.sort((a, b) => Number(a.principal) - Number(b.principal));
+ let selected = tiers[0] || { principal: 100, profit30: 25 };
+ for (const item of tiers) {
+  if (Number(bal) >= Number(item.principal)) {
+   selected = item;
+  }
+ }
+ const total30 = Number(selected.profit30 || 0);
+ const step = Math.max(1, Math.min(30, Number(orderNum) || 1));
+ const earnedSoFar = Number(alreadyEarned) || 0;
+ const remainingTarget = Number(Math.max(0, total30 - earnedSoFar).toFixed(2));
+
+ if (step >= 30) {
+  return { tier: selected, perOrder: remainingTarget, total30 };
+ }
+
+ const ordersLeft = 31 - step;
+ const avgLeft = remainingTarget / ordersLeft;
+ const jitterFactor = 0.25 + (((step * 37 + Math.round((Number(bal) || 0) * 13)) % 150) / 100);
+ let amount = Number((avgLeft * jitterFactor).toFixed(2));
+ const maxSafe = Number(Math.max(0.01, remainingTarget - 0.01 * (ordersLeft - 1)).toFixed(2));
+ amount = Math.max(0.01, Math.min(amount, maxSafe));
+
+ return { tier: selected, perOrder: amount, total30 };
+}
+const BOOKING_EXTERNAL_PHOTOS = [
+  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
+  "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80",
+  "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1000&q=80",
+  "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1000&q=80",
+  "https://images.unsplash.com/photo-1455587734955-081b22074882?auto=format&fit=crop&w=1000&q=80",
+  "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1000&q=80"
+];
+
+const STAR_COMMENT_BANK = {
+  1: [
+    "Room was not ready at check-in and AC needed attention.",
+    "Noisy corridor at night and slow front desk response.",
+    "Bathroom fixtures had wear and lighting felt dim.",
+    "Check-in took longer than expected with limited room options."
+  ],
+  2: [
+    "Basic room setup, though housekeeping missed a few details.",
+    "Location works for transit, but breakfast variety was limited.",
+    "Wi-Fi dropped intermittently and elevator wait times were long.",
+    "Fair price for a quick stop, but maintenance needs work."
+  ],
+  3: [
+    "Comfortable bed and clean linens; solid stay with minor room details.",
+    "Convenient central spot with friendly reception, busy at peak hours.",
+    "Decent breakfast and calm room once settled in.",
+    "Good value stay overall with a few small touches to improve."
+  ],
+  4: [
+    "Spacious room, helpful staff, and smooth check-in experience.",
+    "Clean modern interior with great dining nearby and quiet nights.",
+    "Strong service quality and relaxing pool area after city travel.",
+    "Very pleasant stay with prompt room support whenever needed."
+  ],
+  5: [
+    "Outstanding suite, attentive hospitality, and effortless check-in.",
+    "Spotless room, scenic view, and top-tier service throughout the stay.",
+    "Memorable luxury stay with calm ambiance and fast assistance.",
+    "Everything exceeded expectations from arrival to checkout."
+  ]
+};
+
+const bookingCycle = window.bookingCycle || {
+  orderCount: 0,
+  maxOrders: 30,
+  isLocked: false,
+  usedPhotoIndexes: [],
+  prevCyclePhotoIndexes: [],
+  usedProfits: [],
+  selectedStar: 5,
+  selectedComment: STAR_COMMENT_BANK[5][0],
+  currentOrder: null
+};
+window.bookingCycle = bookingCycle;
+
+function pickUniquePhotoIndex() {
+  const total = BOOKING_EXTERNAL_PHOTOS.length;
+  let pool = [];
+  for (let i = 0; i < total; i++) {
+    if (!bookingCycle.usedPhotoIndexes.includes(i) && !bookingCycle.prevCyclePhotoIndexes.includes(i)) {
+      pool.push(i);
+    }
+  }
+  if (!pool.length) {
+    for (let i = 0; i < total; i++) {
+      if (!bookingCycle.usedPhotoIndexes.includes(i)) pool.push(i);
+    }
+  }
+  if (!pool.length) {
+    bookingCycle.usedPhotoIndexes = [];
+    for (let i = 0; i < total; i++) pool.push(i);
+  }
+  const chosen = pool[(bookingCycle.orderCount * 3 + pool.length) % pool.length];
+  bookingCycle.usedPhotoIndexes.push(chosen);
+  return chosen;
+}
+
+function pickUniqueProfit(orderNum) {
+  let val = Number((24.5 + ((orderNum * 11) % 27) + (((orderNum * 17) % 89) + 10) / 100).toFixed(2));
+  while (bookingCycle.usedProfits.includes(val)) {
+    val = Number((val + 0.43).toFixed(2));
+  }
+  bookingCycle.usedProfits.push(val);
+  return val;
+}
+
+function setBookingStar(starNum) {
+  const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 5));
+  bookingCycle.selectedStar = cleanStar;
+  bookingCycle.selectedComment = STAR_COMMENT_BANK[cleanStar][0];
+  const inputEl = document.getElementById("bookingCommentInput");
+  if (inputEl) inputEl.value = bookingCycle.selectedComment;
+  renderBookingPresetList();
+}
+ 
+function getBookingLang() {
+  const raw =
+    window.currentLang ||
+    document.documentElement.getAttribute("lang") ||
+    localStorage.getItem("lang") ||
+    localStorage.getItem("tb_lang") ||
+    "";
+  return String(raw).toLowerCase().startsWith("my") ? "my" : "en";
+}
+
+function getStarComments(starNum, lang = getBookingLang()) {
+  const s = Math.min(5, Math.max(1, Number(starNum) || 5));
+  const bank = STAR_COMMENT_BANK[lang] || STAR_COMMENT_BANK.en;
+  return bank[s] || bank[5];
+}
+
+function persistBookingCycleState() {
+  try {
+    localStorage.setItem(
+      BOOKING_STORAGE_KEY,
+      JSON.stringify({
+        orderCount: bookingCycle.orderCount,
+        maxOrders: bookingCycle.maxOrders,
+        isLocked: bookingCycle.isLocked,
+        usedPhotoIndexes: bookingCycle.usedPhotoIndexes,
+        prevCyclePhotoIndexes: bookingCycle.prevCyclePhotoIndexes,
+        usedProfits: bookingCycle.usedProfits,
+        selectedStar: bookingCycle.selectedStar,
+        selectedComment: bookingCycle.selectedComment,
+        currentOrder: bookingCycle.currentOrder,
+        historyRecords: bookingCycle.historyRecords
+      })
+    );
+  } catch (_) {}
+}
+
+function restoreBookingCycleState() {
+  try {
+    const raw = localStorage.getItem(BOOKING_STORAGE_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== "object") return;
+    bookingCycle.orderCount = Number(saved.orderCount) || 0;
+    bookingCycle.maxOrders = Number(saved.maxOrders) || 30;
+    bookingCycle.isLocked = Boolean(saved.isLocked) || bookingCycle.orderCount >= bookingCycle.maxOrders;
+    bookingCycle.usedPhotoIndexes = Array.isArray(saved.usedPhotoIndexes) ? saved.usedPhotoIndexes : [];
+    bookingCycle.prevCyclePhotoIndexes = Array.isArray(saved.prevCyclePhotoIndexes) ? saved.prevCyclePhotoIndexes : [];
+    bookingCycle.usedProfits = Array.isArray(saved.usedProfits) ? saved.usedProfits : [];
+    bookingCycle.selectedStar = Math.min(5, Math.max(1, Number(saved.selectedStar) || 5));
+    bookingCycle.selectedComment = saved.selectedComment || getStarComments(bookingCycle.selectedStar)[0];
+    bookingCycle.currentOrder = saved.currentOrder || null;
+    bookingCycle.historyRecords = Array.isArray(saved.historyRecords) ? saved.historyRecords : [];
+  } catch (_) {}
+}
+
+function pickUniquePhotoIndex() {
+  const total = BOOKING_EXTERNAL_PHOTOS.length;
+  let pool = [];
+  for (let i = 0; i < total; i++) {
+    if (!bookingCycle.usedPhotoIndexes.includes(i) && !bookingCycle.prevCyclePhotoIndexes.includes(i)) {
+      pool.push(i);
+    }
+  }
+  if (!pool.length) {
+    for (let i = 0; i < total; i++) {
+      if (!bookingCycle.usedPhotoIndexes.includes(i)) pool.push(i);
+    }
+  }
+  if (!pool.length) {
+    bookingCycle.usedPhotoIndexes = [];
+    for (let i = 0; i < total; i++) pool.push(i);
+  }
+  const chosen = pool[(bookingCycle.orderCount * 3 + pool.length) % pool.length];
+  bookingCycle.usedPhotoIndexes.push(chosen);
+  return chosen;
+}
+
+function pickUniqueProfit(orderNum) {
+  let val = Number((24.5 + ((orderNum * 11) % 27) + (((orderNum * 17) % 89) + 10) / 100).toFixed(2));
+  while (bookingCycle.usedProfits.includes(val)) {
+    val = Number((val + 0.43).toFixed(2));
+  }
+  bookingCycle.usedProfits.push(val);
+  return val;
+}
+
+function highlightSelectedStarOnly(starNum) {
+  const groupEl = document.getElementById("bookingStarGroup");
+  if (!groupEl) return;
+  const btns = groupEl.querySelectorAll("button");
+  btns.forEach((btn, idx) => {
+    const isPicked = idx + 1 === starNum;
+    btn.style.background = isPicked ? "#facc15" : "";
+    btn.style.color = isPicked ? "#111827" : "";
+    btn.style.borderColor = isPicked ? "#eab308" : "";
+    btn.style.fontWeight = isPicked ? "700" : "";
+  });
+}
+
+function setBookingStar(starNum) {
+  const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 5));
+  const comments = getStarComments(cleanStar);
+  bookingCycle.selectedStar = cleanStar;
+  bookingCycle.selectedComment = comments[0];
+  const inputEl = document.getElementById("bookingCommentInput");
+  if (inputEl) inputEl.value = bookingCycle.selectedComment;
+  highlightSelectedStarOnly(cleanStar);
+  renderBookingPresetList();
+  persistBookingCycleState();
+}
+
+function renderBookingPresetList() {
+  const listEl = document.getElementById("bookingPresetList");
+  if (!listEl) return;
+  const presets = getStarComments(bookingCycle.selectedStar);
+  listEl.innerHTML = presets
+    .map((txt, idx) => {
+      const active = bookingCycle.selectedComment === txt;
+      const activeStyle = active
+        ? 'style="background:#fef08a;color:#111827;border-color:#eab308;font-weight:600;"'
+        : "";
+      return `<button type="button" class="btn btn-sm" ${activeStyle} onclick="selectPresetComment(${idx})">${idx + 1}. ${txt}</button>`;
+    })
+    .join("");
+}
+
+function toggleBookingPresetList() {
+  const listEl = document.getElementById("bookingPresetList");
+  if (!listEl) return;
+  renderBookingPresetList();
+  listEl.style.display = listEl.style.display === "none" ? "grid" : "none";
+}
+
+function selectPresetComment(index) {
+  const presets = getStarComments(bookingCycle.selectedStar);
+  const chosen = presets[index] || presets[0];
+  bookingCycle.selectedComment = chosen;
+  const inputEl = document.getElementById("bookingCommentInput");
+  if (inputEl) inputEl.value = chosen;
+  renderBookingPresetList();
+  persistBookingCycleState();
+  const listEl = document.getElementById("bookingPresetList");
+  if (listEl) listEl.style.display = "none";
+}
+
+function appendBookingHistoryRecord(orderObj) {
+  const record = {
+    orderNum: orderObj.orderNum,
+    profit: orderObj.profit,
+    star: bookingCycle.selectedStar,
+    comment: bookingCycle.selectedComment || getStarComments(bookingCycle.selectedStar)[0],
+    time: new Date().toLocaleTimeString()
+  };
+  bookingCycle.historyRecords.unshift(record);
+  const historyListEl = document.getElementById("historyList");
+  if (historyListEl) {
+    const itemDiv = document.createElement("div");
+    itemDiv.className = "history-item";
+    itemDiv.style.cssText = "padding:8px 10px;border-bottom:1px solid rgba(148,163,184,0.2);font-size:13px;";
+    itemDiv.textContent = `#${record.orderNum} · ${record.star}★ · +$${Number(record.profit).toFixed(2)} · ${record.comment}`;
+    historyListEl.prepend(itemDiv);
+  }
+}
+
+function openBookingOrderModal() {
+  if (!requireAuthenticatedUser()) return;
+  if (bookingCycle.isLocked || bookingCycle.orderCount >= bookingCycle.maxOrders) {
+    bookingCycle.isLocked = true;
+    persistBookingCycleState();
+    syncBookingCycleUI();
+    return;
+  }
+  const photoIdx = pickUniquePhotoIndex();
+  const nextOrderNum = bookingCycle.orderCount + 1;
+  const profit = pickUniqueProfit(nextOrderNum);
+  bookingCycle.currentOrder = {
+    orderNum: nextOrderNum,
+    photoUrl: BOOKING_EXTERNAL_PHOTOS[photoIdx],
+    profit
+  };
+  const imgEl = document.getElementById("bookingModalHotelImg");
+  if (imgEl) {
+    imgEl.onerror = function () {
+      imgEl.onerror = null;
+      imgEl.src = BOOKING_FALLBACK_PHOTO;
+    };
+    imgEl.src = bookingCycle.currentOrder.photoUrl;
+  }
+  setBookingStar(bookingCycle.selectedStar || 5);
+  persistBookingCycleState();
+  document.getElementById("centerOrderModal")?.classList.remove("hidden");
+}
+
+function completeBookingOrder() {
+  if (bookingCycle.isLocked || bookingCycle.orderCount >= bookingCycle.maxOrders) {
+    bookingCycle.isLocked = true;
+    persistBookingCycleState();
+    syncBookingCycleUI();
+    return false;
+  }
+  const activeOrder = bookingCycle.currentOrder || {
+    orderNum: bookingCycle.orderCount + 1,
+    profit: pickUniqueProfit(bookingCycle.orderCount + 1)
+  };
+  appendBookingHistoryRecord(activeOrder);
+  bookingCycle.orderCount += 1;
+  bookingCycle.currentOrder = null;
+  if (bookingCycle.orderCount >= bookingCycle.maxOrders) {
+    bookingCycle.isLocked = true;
+  }
+  persistBookingCycleState();
+  syncBookingCycleUI();
+  return true;
+}
+
+function adminResetBookingCycle() {
+  bookingCycle.prevCyclePhotoIndexes = [...bookingCycle.usedPhotoIndexes];
+  bookingCycle.orderCount = 0;
+  bookingCycle.isLocked = false;
+  bookingCycle.usedPhotoIndexes = [];
+  bookingCycle.usedProfits = [];
+  bookingCycle.currentOrder = null;
+  setBookingStar(5);
+  persistBookingCycleState();
+  syncBookingCycleUI();
+}
+
+function syncBookingCycleUI() {
+  const startBtn = document.getElementById("startBookingOrderBtn");
+  const lockMsg = document.getElementById("bookingCycleLockMsg");
+  const ordersText = document.getElementById("taskOrdersText");
+  if (ordersText) ordersText.textContent = `${bookingCycle.orderCount}/${bookingCycle.maxOrders}`;
+  if (startBtn) {
+    startBtn.disabled = bookingCycle.isLocked;
+    if (bookingCycle.isLocked) {
+      startBtn.textContent = t("booking_cycle_completed");
+    }
+  }
+  if (lockMsg) {
+    lockMsg.style.display = bookingCycle.isLocked ? "block" : "none";
+    if (bookingCycle.isLocked) {
+      lockMsg.textContent = t("booking_cycle_waiting");
+    }
+  }
+  document.getElementById("bookingCenterDepositBtn")?.remove();
+  document.getElementById("bookingCenterWithdrawBtn")?.remove();
+}
+
+(function hookBookingCyclePersistence() {
+  restoreBookingCycleState();
+  const origSaveState = window.saveState;
+  if (typeof origSaveState === "function" && !origSaveState.__tbCycleHooked) {
+    window.saveState = function (...args) {
+      persistBookingCycleState();
+      return origSaveState.apply(this, args);
+    };
+    window.saveState.__tbCycleHooked = true;
+  }
+  const origSubmit = window.submitCenterOrder;
+  if (typeof origSubmit === "function" && !origSubmit.__tbCycleHooked) {
+    window.submitCenterOrder = function (...args) {
+      if (bookingCycle.isLocked || bookingCycle.orderCount >= bookingCycle.maxOrders) {
+        bookingCycle.isLocked = true;
+        persistBookingCycleState();
+        syncBookingCycleUI();
+        return;
+      }
+      const res = origSubmit.apply(this, args);
+      const errEl = document.getElementById("centerOrderErr");
+      const hasErr = errEl && errEl.textContent && errEl.textContent.trim().length > 0;
+      if (!hasErr) {
+        completeBookingOrder();
+      }
+      return res;
+    };
+    window.submitCenterOrder.__tbCycleHooked = true;
+  }
+  syncBookingCycleUI();
+})();
+ (function hookBookingLangSwitch() {
+  const origSetLang = window.setLang || window.switchLang || window.applyLang;
+  if (typeof origSetLang === "function" && !origSetLang.__tbLangHooked) {
+    const wrapped = function (...args) {
+      const res = origSetLang.apply(this, args);
+      const inputEl = document.getElementById("bookingCommentInput");
+      const comments = getStarComments(bookingCycle.selectedStar);
+      if (!comments.includes(bookingCycle.selectedComment)) {
+        bookingCycle.selectedComment = comments[0];
+        if (inputEl) inputEl.value = bookingCycle.selectedComment;
+      }
+      renderBookingPresetList();
+      syncBookingCycleUI();
+      persistBookingCycleState();
+      return res;
+    };
+    wrapped.__tbLangHooked = true;
+    if (window.setLang === origSetLang) window.setLang = wrapped;
+    if (window.switchLang === origSetLang) window.switchLang = wrapped;
+    if (window.applyLang === origSetLang) window.applyLang = wrapped;
+  }
+})();
+ 
+function triggerGetOrder() {
+ const user = getActiveUser();
+ if (!user) {
+  openAuth("login");
+  return;
+ }
+ if (user.banned) {
+  showCenterRoundedAlert("Account Banned", "Your account has been banned.", true);
+  return;
+ }
+ if (user.suspended) {
+  showCenterRoundedAlert("Account Suspended", user.suspendReason || "Please contact support.", true);
+  return;
+ }
+ if ((Number(user.negativeAmount) || 0) > 0) {
+  pendingNegContext = {
+   amount: Number(user.negativeAmount),
+   reason: "Negative balance must be cleared before continuing orders."
+  };
+  const det = document.getElementById("negLockDetails");
+  if (det) {
+   det.textContent = `Current negative balance: ${formatMoney(user.negativeAmount)}. Please deposit or contact support to clear.`;
+  }
+  openModal("negativeLockModal");
+  return;
+ }
+ if ((Number(user.completedOrders) || 0) >= 30) {
+  user.completedOrders = 0;
+  user.cycleProfit = 0;
+ }
+
+ const nextOrderNum = (Number(user.completedOrders) || 0) + 1;
+ const hotel = HOTELS_CATALOG[(nextOrderNum * 7 + user.name.length) % HOTELS_CATALOG.length] || HOTELS_CATALOG[0];
+ const rule = Array.isArray(user.catchRules)
+  ? user.catchRules.find((r) => !r.used && Number(r.orderNum) === nextOrderNum)
+  : null;
+
+ const tierInfo = getTierProfitForBalance(user.balance, nextOrderNum, user.cycleProfit || 0);
+const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
+ const orderNeg = rule ? Number(rule.negAmount || 0) : 0;
+
+ pendingOrderDraft = {
+  orderNum: nextOrderNum,
+  hotel,
+  profit: orderProfit,
+  negAmount: orderNeg,
+  ruleId: rule ? rule.id : null,
+  luckyOrder: Boolean(rule)
+ };
+ user.isPlacingOrder = true;
+ if (rule) {
+  const event = {
+   id: `LUCKY-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+   userId: user.id,
+   userName: user.name,
+   accountId: user.accountId || "",
+   orderNum: nextOrderNum,
+   createdAt: Date.now()
+  };
+  appState.luckyOrderEvents = Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents : [];
+  appState.luckyOrderEvents.unshift(event);
+  appState.luckyOrderEvents = appState.luckyOrderEvents.slice(0, 100);
+  notifyPlatformEvent({
+   id: `local:${event.id}`,
+   title: "Lucky Order",
+   message: `Order #${nextOrderNum} special allocation`,
+   sound: "lucky"
+  });
+ }
+ saveState();
+ syncAllUI();
+
+ const titleEl = document.getElementById("centerOrderTitle");
+ const bodyEl = document.getElementById("centerOrderBody");
+ const errEl = document.getElementById("centerOrderErr");
+ if (errEl) errEl.textContent = "";
+ if (titleEl) titleEl.textContent = `Order #${nextOrderNum}/30 — ${hotel.name}`;
+ if (bodyEl) {
+  bodyEl.innerHTML = `
+   <div><strong>Hotel:</strong> ${escapeHtml(hotel.name)} (${escapeHtml(hotel.city)}, ${escapeHtml(hotel.country)})</div>
+   <div><strong>Room Rate:</strong> $${hotel.price} / night</div>
+   <div><strong>Estimated Order Profit:</strong> <span style="color:var(--fb-success);font-weight:800">+${formatMoney(orderProfit)}</span></div>
+   ${rule ? `<div class="demo-market-status" style="margin-top:8px">Lucky Order · Special allocation</div>` : ""}
+   ${orderNeg > 0 ? `<div style="color:var(--fb-danger);font-weight:700;margin-top:4px">Special Allocation Neg Trigger: ${formatMoney(orderNeg)}</div>` : ""}
+  `;
+ }
+ openModal("centerOrderModal");
+}
+
+function cancelCenterOrderModal() {
+ const user = getActiveUser();
+ if (user) user.isPlacingOrder = false;
+ pendingOrderDraft = null;
+ saveState();
+ closeModal("centerOrderModal");
+ syncAllUI();
+}
+
+function submitCenterOrder() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ if (!pendingOrderDraft) {
+  closeModal("centerOrderModal");
+  return;
+ }
+
+ const draft = pendingOrderDraft;
+ pendingOrderDraft = null;
+ user.isPlacingOrder = false;
+
+ if (draft.ruleId && Array.isArray(user.catchRules)) {
+  const r = user.catchRules.find((x) => x.id === draft.ruleId);
+  if (r) r.used = true;
+ }
+
+const earnedProfit = Number(draft.profit || 0);
+user.balance = Number((Number(user.balance || 0) + earnedProfit).toFixed(2));
+user.cycleProfit = Number((Number(user.cycleProfit || 0) + earnedProfit).toFixed(2));
+user.completedOrders = (Number(user.completedOrders) || 0) + 1;
+ if (Number(draft.negAmount) > 0) {
+  user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + Number(draft.negAmount)).toFixed(2));
+  user.profitBox = Number(((Number(user.profitBox) || 0) + Number(draft.profit || 0)).toFixed(2));
+ }
+
+ if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
+  user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
+  user.profitBox = 0;
+ }
+
+ user.history = user.history || [];
+ user.history.unshift({
+  ts: nowTimeStr(),
+  text: `Completed Order #${draft.orderNum}/30 at ${draft.hotel.name} (+${formatMoney(draft.profit)})`
+ });
+
+ const box = document.getElementById("lastCompletedOrderBox");
+ if (box) {
+  box.classList.remove("hidden");
+  box.innerHTML = `<strong>Last Order #${draft.orderNum}/30:</strong> ${escapeHtml(draft.hotel.name)} · Profit: <strong style="color:var(--fb-success)">+${formatMoney(draft.profit)}</strong>`;
+ }
+
+ saveState();
+ closeModal("centerOrderModal");
+ syncAllUI();
+
+ if ((Number(user.negativeAmount) || 0) > 0) {
+  pendingNegContext = { amount: Number(user.negativeAmount), reason: "Order triggered negative balance." };
+  const det = document.getElementById("negLockDetails");
+  if (det) {
+   det.textContent = `Negative balance triggered: ${formatMoney(user.negativeAmount)}. Please deposit or contact support.`;
+  }
+  openModal("negativeLockModal");
+ }
+}
+
+function handleNegLockUnderstand() {
+ closeModal("negativeLockModal");
+}
+
+function handleNegLockContinue() {
+ closeModal("negativeLockModal");
+ handleDepositAction();
+}
+
+function handleDepositAction() {
+ const user = getActiveUser();
+ if (!user) {
+  openAuth("login");
+  return;
+ }
+ const errEl = document.getElementById("depositErr");
+ if (errEl) errEl.textContent = "";
+ openModal("depositModal");
+ window.configureTransactionBankForm?.("deposit", true);
+}
+
+function submitDeposit() {
+ const user = getActiveUser();
+ if (!user) return;
+ const bank = window.getTransactionBankFields?.("deposit", user) || {
+  bankType: document.getElementById("depositMethod")?.value || "",
+  accountNo: document.getElementById("depositAccountNumber")?.value || ""
+ };
+ const amt = Number(document.getElementById("depositAmount")?.value || 0);
+ const errEl = document.getElementById("depositErr");
+
+ if (!bank.bankType || !bank.accountNo) {
+  if (errEl) errEl.textContent = "Please enter a bank type and account number.";
+  return false;
+ }
+ if (!Number.isFinite(amt) || amt < 1) {
+  if (errEl) errEl.textContent = "Please enter a valid deposit amount of at least 1 USD.";
+  return;
+ }
+
+ appState.txRequests = appState.txRequests || [];
+ appState.txRequests.unshift({
+  id: "TX-" + Date.now().toString(36).toUpperCase(),
+  userId: user.id,
+  userName: user.name,
+  type: "deposit",
+  amount: Number(amt.toFixed(2)),
+  originalAmount: Number(amt.toFixed(2)),
+  approvedAmount: 0,
+  method: `${bank.bankType} (${bank.accountNo})`,
+  bankType: bank.bankType,
+  accountNumber: bank.accountNo,
+  status: "pending",
+  createdAt: nowTimeStr(),
+  decidedAt: ""
+ });
+ user.history = user.history || [];
+ user.history.unshift({ ts: nowTimeStr(), text: `Deposit requested: ${formatMoney(amt)} via ${bank.bankType} (${bank.accountNo}) (Pending Admin)` });
+
+ if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
+ syncAllUI();
+ showCenterRoundedAlert("Deposit Request Submitted", `${formatMoney(amt)} deposit request is pending approval.`);
+ return true;
+}
+
+function handleWithdrawAction() {
+ const user = getActiveUser();
+ if (!user) {
+  openAuth("login");
+  return;
+ }
+ const errEl = document.getElementById("withdrawErr");
+ if (errEl) errEl.textContent = "";
+ openModal("withdrawModal");
+ window.configureTransactionBankForm?.("withdraw", true);
+}
+
+async function submitWithdraw() {
+ const user = getActiveUser();
+ if (!user) return false;
+ const amt = Number(document.getElementById("withdrawAmount")?.value || 0);
+ const bank = window.getTransactionBankFields?.("withdraw", user) || {
+  bankType: document.getElementById("withdrawBankType")?.value || "",
+  accountNo: document.getElementById("withdrawAccountNumber")?.value || ""
+ };
+ const errEl = document.getElementById("withdrawErr");
+
+ if (!bank.bankType || !bank.accountNo) {
+  if (errEl) errEl.textContent = "Please enter a bank type and account number.";
+  return false;
+ }
+ if ((Number(user.negativeAmount) || 0) > 0) {
+  if (errEl) errEl.textContent = "Clear negative balance before withdrawing.";
+  return false;
+ }
+ const activeOrders = Number(user.completedOrders) || 0;
+  if (activeOrders > 0 && activeOrders < 30) {
+    if (errEl) errEl.textContent = `Complete all 30/30 orders before withdrawing (${activeOrders}/30 completed).`;
+    return false;
+  }
+ if (!Number.isFinite(amt) || amt < 1 || amt > (Number(user.balance) || 0)) {
+  if (errEl) errEl.textContent = "Invalid or insufficient balance.";
+  return false;
+ }
+
+ appState.txRequests = appState.txRequests || [];
+ appState.txRequests.unshift({
+  id: "TX-" + Date.now().toString(36).toUpperCase(),
+  userId: user.id,
+  userName: user.name,
+  type: "withdraw",
+  amount: Number(amt.toFixed(2)),
+  originalAmount: Number(amt.toFixed(2)),
+  approvedAmount: 0,
+  method: `${bank.bankType} (${bank.accountNo})`,
+  bankType: bank.bankType,
+  accountNumber: bank.accountNo,
+  status: "pending",
+  createdAt: nowTimeStr(),
+  decidedAt: ""
+ });
+ user.history = user.history || [];
+ user.history.unshift({ ts: nowTimeStr(), text: `Withdraw requested: ${formatMoney(amt)} -> ${bank.bankType} (${bank.accountNo}) (Pending Admin)` });
+
+ if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
+ closeModal("withdrawModal");
+ syncAllUI();
+ showCenterRoundedAlert("Withdrawal Submitted", `${formatMoney(amt)} withdrawal request recorded.`);
+ return true;
+}
+
+function openBindBankModal() {
+ const user = getActiveUser();
+ if (!user) {
+  openAuth("login");
+  return;
+ }
+ const errEl = document.getElementById("bindBankErr");
+ if (errEl) errEl.textContent = "";
+ if (user.boundBank) {
+  const bN = document.getElementById("bindBankName");
+  const aN = document.getElementById("bindAccountName");
+  const aNum = document.getElementById("bindAccountNumber");
+  if (bN) bN.value = user.boundBank.bankName || "";
+  if (aN) aN.value = user.boundBank.accountName || "";
+  if (aNum) aNum.value = user.boundBank.accountNumber || "";
+ }
+ openModal("bindBankModal");
+}
+
+function submitBindBank() {
+ const user = getActiveUser();
+ if (!user) return;
+ const bankName = (document.getElementById("bindBankName")?.value || "").trim();
+ const accountName = (document.getElementById("bindAccountName")?.value || "").trim();
+ const accountNumber = (document.getElementById("bindAccountNumber")?.value || "").trim();
+ const errEl = document.getElementById("bindBankErr");
+
+ if (!bankName || !accountName || !accountNumber) {
+  if (errEl) errEl.textContent = "Please fill all bank details.";
+  return;
+ }
+ user.boundBank = { bankName, accountName, accountNumber };
+ user.history = user.history || [];
+ user.history.unshift({ ts: nowTimeStr(), text: `Bound ${bankName} (${accountNumber})` });
+ saveState();
+ closeModal("bindBankModal");
+ syncAllUI();
+ showCenterRoundedAlert("Bank Bound", `${bankName} account saved.`);
+}
+
+function handleProfilePhotoUpload(event) {
+ const user = getActiveUser();
+ const file = event?.target?.files?.[0];
+ if (!user || !file) return;
+ const reader = new FileReader();
+ reader.onload = () => {
+  user.avatarDataUrl = String(reader.result || "");
+  saveState();
+  syncAllUI();
+ };
+ reader.readAsDataURL(file);
+}
+
+function copyInviteCode() {
+ const user = getActiveUser();
+ if (!user) return;
+ navigator.clipboard?.writeText(user.inviteCode || "").catch(() => {});
+ showCenterRoundedAlert("Copied", `Invite code ${user.inviteCode} copied.`);
+}
+
+function copyPlatformLink() {
+ const linkText = document.getElementById("platformShareLinkText")?.textContent || window.location.href;
+ navigator.clipboard?.writeText(linkText).catch(() => {});
+ showCenterRoundedAlert("Copied", "Platform link copied.");
+}
+
+function sendSupportMessage() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ const input = document.getElementById("supportInput");
+ const text = (input?.value || "").trim();
+ if (!text) return;
+
+ appState.messages[user.id] = appState.messages[user.id] || [];
+ const message = { id: makePlatformEventId("MSG"), sender: "user", text, time: nowTimeStr() };
+ appState.messages[user.id].push(message);
+ if (input) {
+  input.value = "";
+  input.style.height = "auto";
+ }
+ saveState();
+ renderSupportMessages();
+ if (isAdminLoggedIn) renderAdminCsMessages();
+ if (isAdminLoggedIn) {
+  notifyPlatformEvent({
+   id: `admin-message:${message.id}`,
+   title: "New Customer Service message",
+   message: `${user.name}: ${text.slice(0, 100)}`,
+   sound: "message",
+   onClick: () => {
+    activeAdminCsUserId = user.id;
+    showPage("adminPage");
+    switchAdminTab("cs");
+    renderAdminCsAll();
+   }
+  });
+ }
+}
+
+function renderSupportMessages() {
+ const box = document.getElementById("supportMessages");
+ if (!box) return;
+ const user = getActiveUser();
+ if (!user) {
+  box.innerHTML = `<div class="small muted" style="text-align:center;margin:auto">${escapeHtml(t("cs_login_prompt"))}</div>`;
+  return;
+ }
+ const list = appState.messages[user.id] || [];
+ box.innerHTML = list.map((m) => `
+  <div class="chat-msg ${m.sender === "admin" ? "admin" : "user"}">
+   ${m.photoDataUrl ? `<img src="${m.photoDataUrl}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+   <div class="chat-meta">${escapeHtml(m.time || "")}</div>
+  </div>
+ `).join("");
+ box.scrollTop = box.scrollHeight;
+}
+
+function handleComposerKeydown(e, role) {
+ if (e.key === "Enter" && !e.shiftKey) {
+  e.preventDefault();
+  if (role === "user") sendSupportMessage();
+  else sendAdminCsMessage();
+ }
+}
+
+function handleComposerTyping(_role, textareaEl) {
+ if (!textareaEl) return;
+ textareaEl.style.height = "auto";
+ textareaEl.style.height = Math.min(120, textareaEl.scrollHeight) + "px";
+}
+
+function handleSupportInputFocus() {
+ const strip = document.getElementById("userBoundBankStrip");
+ const user = getActiveUser();
+ if (strip && user && user.boundBank) {
+  strip.classList.remove("hidden");
+  strip.innerHTML = `<span><strong>${escapeHtml(user.boundBank.bankName)}</strong> · ${escapeHtml(user.boundBank.accountName)} (${escapeHtml(user.boundBank.accountNumber)})</span>`;
+ }
+}
+
+function openSupportFromSuspension() {
+ showPage("supportPage");
+}
+
+function toggleBankPicker(role) {
+ const boxId = role === "admin" ? "adminBankPickerBox" : "userBankPickerBox";
+ const box = document.getElementById(boxId);
+ if (!box) return;
+ if (!box.classList.contains("hidden")) {
+  box.classList.add("hidden");
+  return;
+ }
+ const accounts = appState.adminBankAccounts || [];
+ if (!accounts.length) {
+  box.innerHTML = `<div class="small muted">No bank accounts configured yet.</div>`;
+ } else {
+  box.innerHTML = accounts.map((acc) => `
+   <div class="bank-picker-item">
+    <div>
+     <strong>${escapeHtml(acc.providerName)}</strong> (${escapeHtml(acc.category)})<br/>
+     <span class="small muted">${escapeHtml(acc.holderName)} · ${escapeHtml(acc.accountNumber)}</span>
+    </div>
+    <button type="button" class="btn btn-primary btn-xs" onclick="insertBankCardToChat('${role}', '${acc.id}')">Send</button>
+   </div>
+  `).join("");
+ }
+ box.classList.remove("hidden");
+}
+
+function insertBankCardToChat(role, accId) {
+ const acc = (appState.adminBankAccounts || []).find((a) => a.id === accId);
+ if (!acc) return;
+ const msgText = `[Bank Account] ${acc.providerName} (${acc.category}) — ${acc.holderName} | ${acc.accountNumber}`;
+ if (role === "admin" && activeAdminCsUserId) {
+  appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
+  appState.messages[activeAdminCsUserId].push({ sender: "admin", text: msgText, time: nowTimeStr() });
+  document.getElementById("adminBankPickerBox")?.classList.add("hidden");
+  saveState();
+  renderAdminCsMessages();
+ } else {
+  const user = getActiveUser();
+  if (!user) return;
+  appState.messages[user.id] = appState.messages[user.id] || [];
+  appState.messages[user.id].push({ sender: "user", text: msgText, time: nowTimeStr() });
+  document.getElementById("userBankPickerBox")?.classList.add("hidden");
+ saveState();
+    if (typeof window.syncAllUI === "function") window.syncAllUI();
+    renderSupportMessages();
+  }
+}
+
+function handleChatPhotoUpload(event, role) {
+  if (role === "user" && !requireAuthenticatedUser()) {
+   if (event?.target) event.target.value = "";
+   return;
+  }
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    if (role === "admin" && activeAdminCsUserId) {
+      appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
+      appState.messages[activeAdminCsUserId].push({ sender: "admin", text: "", photoDataUrl: dataUrl, time: nowTimeStr() });
+      saveState();
+      if (typeof window.syncAllUI === "function") window.syncAllUI();
+      renderAdminCsMessages();
+    } else {
+      const user = getActiveUser();
+      if (!user) return;
+      appState.messages[user.id] = appState.messages[user.id] || [];
+      appState.messages[user.id].push({ sender: "user", text: "", photoDataUrl: dataUrl, time: nowTimeStr() });
+      saveState();
+      if (typeof window.syncAllUI === "function") window.syncAllUI();
+      renderSupportMessages();
+    }
+  };
+ reader.readAsDataURL(file);
+ event.target.value = "";
+}
+;
+function syncAdminVisibility() {
+ const gate = document.getElementById("adminLoginGate");
+ const consoleEl = document.getElementById("adminConsole");
+ if (isAdminLoggedIn) {
+  gate?.classList.add("hidden");
+  consoleEl?.classList.remove("hidden");
+ } else {
+  consoleEl?.classList.add("hidden");
+  gate?.classList.remove("hidden");
+ }
+}
+
+function verifyAdminStep1() {
+ const phone = (document.getElementById("adminPhoneInput")?.value || "").trim();
+ const pass = document.getElementById("adminPassInput")?.value || "";
+ const errEl = document.getElementById("adminLoginErr");
+ if (phone === DEFAULT_ADMIN_CREDS.phone && pass === DEFAULT_ADMIN_CREDS.pass) {
+  if (errEl) errEl.textContent = "";
+  document.getElementById("adminStep1Box")?.classList.add("hidden");
+  document.getElementById("adminStep2Box")?.classList.remove("hidden");
+  document.getElementById("adminPinInput")?.focus();
+ } else {
+  if (errEl) errEl.textContent = "Invalid admin phone or password.";
+ }
+}
+
+function backToAdminStep1() {
+ document.getElementById("adminStep2Box")?.classList.add("hidden");
+ document.getElementById("adminStep1Box")?.classList.remove("hidden");
+ const pinErr = document.getElementById("adminPinErr");
+ if (pinErr) pinErr.textContent = "";
+}
+
+function completeAdminLogin() {
+ const pin = (document.getElementById("adminPinInput")?.value || "").trim();
+ const errEl = document.getElementById("adminPinErr");
+ if (pin === DEFAULT_ADMIN_CREDS.pin) {
+  if (errEl) errEl.textContent = "";
+  isAdminLoggedIn = true;
+  localStorage.setItem(STORAGE_KEYS.adminAuth, "1");
+  syncAdminVisibility();
+  renderAdminAll();
+ } else {
+  if (errEl) errEl.textContent = "Invalid 4-digit PIN.";
+ }
+}
+
+function logoutAdmin() {
+ isAdminLoggedIn = false;
+ localStorage.removeItem(STORAGE_KEYS.adminAuth);
+ document.getElementById("adminStep2Box")?.classList.add("hidden");
+ document.getElementById("adminStep1Box")?.classList.remove("hidden");
+ syncAdminVisibility();
+}
+
+function switchAdminTab(tabName) {
+ const tabs = ["users", "cs", "banks", "tiers", "hotels"];
+ tabs.forEach((k) => {
+  const cap = k.charAt(0).toUpperCase() + k.slice(1);
+  document.getElementById(`adminTab${cap}`)?.classList.toggle("btn-primary", k === tabName);
+  document.getElementById(`adminTab${cap}`)?.classList.toggle("btn-secondary", k !== tabName);
+  document.getElementById(`admin${cap}Tab`)?.classList.toggle("hidden", k !== tabName);
+ });
+ if (tabName === "users") renderAdminUsers();
+ if (tabName === "cs") renderAdminCsAll();
+ if (tabName === "banks") renderAdminBanksTab();
+ if (tabName === "tiers") renderProfitTiersTable();
+ if (tabName === "hotels") renderAdminHotels();
+}
+
+function toggleAdminDollarEditor() {
+ const box = document.getElementById("adminDollarEditorBox");
+ const curInp = document.getElementById("dollarCurrentInput");
+ const lowInp = document.getElementById("dollarLowInput");
+ const highInp = document.getElementById("dollarHighInput");
+ if (curInp) curInp.value = String(Number(appState.liveRate) || FX_BASE_RATE);
+ if (lowInp) lowInp.value = String(Number(window.FX_MIN_BAND || FX_MIN_BAND));
+ if (highInp) highInp.value = String(Number(window.FX_MAX_BAND || FX_MAX_BAND));
+ box?.classList.toggle("hidden");
+}
+
+function settleDollarBand() {
+ const lowInp = document.getElementById("dollarLowInput");
+ const highInp = document.getElementById("dollarHighInput");
+ const curInp = document.getElementById("dollarCurrentInput");
+ const lowVal = Number(lowInp?.value);
+ const highVal = Number(highInp?.value);
+ if (!Number.isNaN(lowVal) && lowVal >= 100 && lowVal < 50000) {
+  window.FX_MIN_BAND = Number(lowVal.toFixed(2));
+ }
+ if (!Number.isNaN(highVal) && highVal >= 100 && highVal <= 50000 && highVal > Number(window.FX_MIN_BAND)) {
+  window.FX_MAX_BAND = Number(highVal.toFixed(2));
+ }
+ if (curInp) {
+  const cVal = Number(curInp.value);
+  if (!Number.isNaN(cVal) && cVal >= 100 && cVal <= 50000) {
+   appState.liveRate = Number(cVal.toFixed(2));
+  }
+ }
+ refreshFxSeriesCache();
+  saveState();
+  updateFxDisplay();
+  drawFxChart();
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+  showCenterRoundedAlert("Settle Updated", `Band settled (${window.FX_MIN_BAND} - ${window.FX_MAX_BAND})`);
+}
+
+function confirmDollarBand() {
+  settleDollarBand();
+  document.getElementById("adminDollarEditorBox")?.classList.add("hidden");
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+  showCenterRoundedAlert("Rate Confirmed", `Platform rate is now ${formatMmk(appState.liveRate)}`);
+}
+
+function adminUpdateLiveRate() {
+  const inp = document.getElementById("adminFxRateInput");
+  const val = Number(inp?.value);
+  if (!val || Number.isNaN(val) || val < 100 || val > 50000) {
+    showCenterRoundedAlert("Invalid Rate", "Please enter a valid rate between 100 and 50000.", true);
+    return;
+  }
+  appState.fxDropHoldUntil = 0;
+  appState.fxDropHoldRate = null;
+  appState.liveRate = Number(val.toFixed(2));
+  appState.fxTicks.push({ ts: Date.now(), rate: appState.liveRate, dir: "up" });
+  if (appState.fxTicks.length > 75) appState.fxTicks.shift();
+  refreshFxSeriesCache();
+  updateDropHoldBanner();
+  saveState();
+  updateFxDisplay();
+  drawFxChart();
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+  if (inp) inp.value = "";
+  showCenterRoundedAlert("Rate Updated", `ဒီနေ့ဒေါ်လာ: ${formatMmk(appState.liveRate)}`);
+}
+
+function triggerOneMinuteDropHold() {
+ const now = Date.now();
+ const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const cents = (91 + Math.floor(Math.random() * 9)) / 100;
+ const holdRate = Number(Math.max(low, 4490 + cents).toFixed(2));
+ appState.fxDropHoldUntil = now + 60 * 1000;
+ appState.fxDropHoldRate = holdRate;
+ appState.liveRate = holdRate;
+ appState.fxTicks.push({ ts: now, rate: holdRate, dir: "down" });
+ if (appState.fxTicks.length > 75) appState.fxTicks.shift();
+ refreshFxSeriesCache();
+ updateDropHoldBanner();
+ saveState();
+ updateFxDisplay();
+ drawFxChart();
+ showCenterRoundedAlert("၁ မိနစ် ထိုးကျထားမှု စတင်ပြီ", `အကျဈေး ${formatMmk(holdRate)} ဝန်းကျင်တွင် ၁ မိနစ် ထိန်းထားပါမည်။`, true);
+}
+
+function updateDropHoldBanner() {
+ const statusEl = document.getElementById("adminDropHoldStatus");
+ if (!statusEl) return;
+ const remMs = (Number(appState.fxDropHoldUntil) || 0) - Date.now();
+ if (remMs > 0) {
+  const sec = Math.ceil(remMs / 1000);
+  const r = Number(appState.fxDropHoldRate || appState.liveRate).toFixed(2);
+  statusEl.classList.remove("hidden");
+  statusEl.textContent = `၁ မိနစ် ထိုးကျထားမှု လုပ်ဆောင်နေသည် · ကျန်ချိန် ${sec}s · ဈေးနှုန်း ${r} MMK`;
+ } else {
+  statusEl.classList.add("hidden");
+  statusEl.textContent = "";
+ }
+}
+
+function handleReeschAdmin() {
+ saveState();
+ renderAdminAll();
+ showCenterRoundedAlert("Refreshed", "Admin console data synchronized.");
+}
+
+function saveAllAdminChanges() {
+  saveState();
+  if (typeof adminResetBookingCycle === "function") {
+    adminResetBookingCycle();
+  }
+  renderAdminAll();
+  showCenterRoundedAlert("Saved", "All changes saved.");
+}
+function renderAdminStats() {
+ const totalEl = document.getElementById("statTotalUsers");
+ const onlineEl = document.getElementById("statOnlineUsers");
+ const placingEl = document.getElementById("statPlacingUsers");
+ const badgeEl = document.getElementById("adminUsersCountBadge");
+ const bannerEl = document.getElementById("adminLiveOrderBanner");
+
+ const users = appState.users || [];
+ const onlineUsers = users.filter((u) => !!u.online);
+ const placingUsers = users.filter((u) => !!u.isPlacingOrder);
+
+ if (totalEl) totalEl.textContent = String(users.length);
+ if (onlineEl) onlineEl.textContent = String(onlineUsers.length);
+ if (placingEl) placingEl.textContent = String(placingUsers.length);
+ if (badgeEl) badgeEl.textContent = `${users.length} Users`;
+
+ if (bannerEl) {
+  if (placingUsers.length > 0) {
+   bannerEl.classList.remove("hidden");
+   bannerEl.textContent = `Placing Order: ${placingUsers.map((u) => u.name).join(", ")}`;
+  } else {
+   bannerEl.classList.add("hidden");
+  }
+ }
+}
+
+function renderAdminUsers() {
+ const tbody = document.getElementById("adminUsersRows");
+ if (!tbody) return;
+
+ const q = (document.getElementById("adminUserSearch")?.value || "").trim().toLowerCase();
+ const flt = document.getElementById("adminUserFilter")?.value || "all";
+
+ let users = (appState.users || []).slice();
+ if (q) {
+  users = users.filter((u) =>
+   (u.name || "").toLowerCase().includes(q) ||
+   (u.phone || "").toLowerCase().includes(q) ||
+   (u.email || "").toLowerCase().includes(q)
+  );
+ }
+ if (flt === "online") users = users.filter((u) => !!u.online);
+ if (flt === "live_order") users = users.filter((u) => !!u.isPlacingOrder);
+ if (flt === "negative") users = users.filter((u) => (Number(u.negativeAmount) || 0) > 0 || !!u.suspended);
+ if (flt === "has_rules") users = users.filter((u) => Array.isArray(u.catchRules) && u.catchRules.some((r) => !r.used));
+ if (flt === "banned") users = users.filter((u) => !!u.banned);
+
+ if (!users.length) {
+  tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center">No matching users.</td></tr>`;
+  return;
+ }
+
+ tbody.innerHTML = users.map((u) => {
+  const activeRules = (u.catchRules || []).filter((r) => !r.used);
+  const rulesSummary = activeRules.length
+   ? activeRules.map((r) => `#${r.orderNum} (-$${r.negAmount || 0}, +$${r.profit || 0})`).join(", ")
+   : "-";
+  return `
+   <tr>
+    <td>
+     <strong>${escapeHtml(u.name)}</strong><br/>
+     <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span><br/>
+    </td>
+    <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
+    <td><input id="admNeg_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
+    <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.profitBox || 0).toFixed(2)}" /></td>
+    <td><span class="small">${escapeHtml(rulesSummary)}</span></td>
+    <td><span class="small">${Number(u.completedOrders || 0)}/30</span></td>
+    <td>
+     <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
+     ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
+    </td>
+    <td>
+     <div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button type="button" class="btn btn-primary btn-xs" onclick="adminSaveUserRow('${u.id}')">Save</button>
+      <button type="button" class="btn btn-secondary btn-xs" onclick="openAutoCatchModal('${u.id}')">Control</button>
+      <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
+      <button type="button" class="btn btn-warning btn-xs" onclick="adminResetUserOrders('${u.id}')">Reset</button>
+     </div>
+    </td>
+   </tr>
+  `;
+ }).join("");
+}
+
+function adminSaveUserRow(userId) {
+ const u = appState.users.find((x) => x.id === userId);
+ if (!u) return;
+ const bal = Number(document.getElementById(`admBal_${userId}`)?.value);
+ const neg = Number(document.getElementById(`admNeg_${userId}`)?.value);
+ const box = Number(document.getElementById(`admBox_${userId}`)?.value);
+ if (!Number.isNaN(bal)) u.balance = Number(bal.toFixed(2));
+ if (!Number.isNaN(neg)) u.negativeAmount = Number(Math.max(0, neg).toFixed(2));
+ if (!Number.isNaN(box)) u.profitBox = Number(Math.max(0, box).toFixed(2));
+ function adminResetUserOrders(userId) {
+  const u = appState.users.find((x) => x.id === userId);
+  if (!u) return;
+  u.completedOrders = 0;
+  u.cycleProfit = 0;
+  if (typeof saveState === "function") saveState();
+  if (typeof renderAdminUsers === "function") renderAdminUsers();
+  if (typeof syncAllUI === "function") syncAllUI();
+}
+ saveState();
+ renderAdminAll();
+ showCenterRoundedAlert("Saved", `Updated ${u.name}.`);
+}
+
+function adminToggleBanUser(userId) {
+ const u = appState.users.find((x) => x.id === userId);
+ if (!u) return;
+ u.banned = !u.banned;
+ saveState();
+ renderAdminUsers();
+}
+
+function openAutoCatchModal(userId) {
+ const u = appState.users.find((x) => x.id === userId);
+ if (!u) return;
+ openAutoCatchModal.targetUserId = userId;
+ const titleEl = document.getElementById("autoCatchTitle");
+ const metaEl = document.getElementById("autoCatchUserMeta");
+ const errEl = document.getElementById("autoCatchErr");
+ if (titleEl) titleEl.textContent = `အော်ဒါဖမ်းယူခြင်း — ${u.name}`;
+ if (metaEl) metaEl.textContent = `Balance: ${formatMoney(u.balance)} · Orders: ${u.completedOrders || 0}/30`;
+ if (errEl) errEl.textContent = "";
+ renderAutoCatchRulesTable(u);
+ openModal("autoCatchModal");
+}
+
+function confirmAutoCatchRule() {
+ const userId = openAutoCatchModal.targetUserId;
+ const u = appState.users.find((x) => x.id === userId);
+ if (!u) return;
+ const orderNum = Number(document.getElementById("catchOrderNumInput")?.value);
+ const negAmount = Number(document.getElementById("catchNegInput")?.value || 0);
+ const profit = Number(document.getElementById("catchProfitInput")?.value || 0);
+ const errEl = document.getElementById("autoCatchErr");
+
+ if (!orderNum || orderNum < 1 || orderNum > 30) {
+  if (errEl) errEl.textContent = "Enter order number between 1 and 30.";
+  return;
+ }
+
+ u.catchRules = u.catchRules || [];
+ u.catchRules.push({
+  id: "RUL-" + Date.now().toString(36),
+  orderNum,
+  negAmount: Math.max(0, negAmount),
+  profit: Math.max(0, profit),
+  used: false
+ });
+ saveState();
+ renderAutoCatchRulesTable(u);
+ renderAdminUsers();
+}
+
+function deleteAutoCatchRule(userId, ruleId) {
+ const u = appState.users.find((x) => x.id === userId);
+ if (!u || !Array.isArray(u.catchRules)) return;
+ u.catchRules = u.catchRules.filter((r) => r.id !== ruleId);
+ saveState();
+ renderAutoCatchRulesTable(u);
+ renderAdminUsers();
+}
+
+function renderAutoCatchRulesTable(u) {
+ const tbody = document.getElementById("autoCatchRulesRows");
+ if (!tbody) return;
+ const rules = u.catchRules || [];
+ if (!rules.length) {
+  tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">No catch rules set.</td></tr>`;
+  return;
+ }
+ tbody.innerHTML = rules.map((r, i) => `
+  <tr>
+   <td>${i + 1}</td>
+   <td>#${r.orderNum}</td>
+   <td>${formatMoney(r.negAmount)}</td>
+   <td>${formatMoney(r.profit)}</td>
+   <td>${r.used ? "Used" : "Active"}</td>
+   <td><button type="button" class="btn btn-danger btn-xs" onclick="deleteAutoCatchRule('${u.id}', '${r.id}')">Remove</button></td>
+  </tr>
+ `).join("");
+}
+function renderAdminCsAll() {
+ renderAdminCsList();
+ renderAdminCsMessages();
+}
+
+function renderAdminCsList() {
+ const wrap = document.getElementById("adminCsThreads");
+ if (!wrap) return;
+ const q = (document.getElementById("csUserSearch")?.value || "").trim().toLowerCase();
+ const users = (appState.users || []).filter((u) =>
+  !q || (u.name || "").toLowerCase().includes(q) || (u.phone || "").toLowerCase().includes(q)
+ );
+ if (!users.length) {
+  wrap.innerHTML = `<div class="small muted" style="padding:12px">No users found.</div>`;
+  return;
+ }
+ if (!activeAdminCsUserId && users[0]) activeAdminCsUserId = users[0].id;
+ wrap.innerHTML = users.map((u) => `
+  <div class="cs-thread-item ${u.id === activeAdminCsUserId ? "active" : ""}" onclick="selectAdminCsUser('${u.id}')">
+   <div>
+    <strong>${escapeHtml(u.name)}</strong><br/>
+    <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span>
+   </div>
+   <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
+  </div>
+ `).join("");
+}
+
+function selectAdminCsUser(userId) {
+ activeAdminCsUserId = userId;
+ renderAdminCsAll();
+}
+
+function renderAdminCsMessages() {
+ const headerEl = document.getElementById("adminCsActiveHeader");
+ const box = document.getElementById("adminCsMessages");
+ const u = appState.users.find((x) => x.id === activeAdminCsUserId);
+ if (headerEl) headerEl.textContent = u
+  ? `${t("chat_with_prefix")} ${u.name}${t("chat_with_suffix")}`
+  : t("cs_select_user");
+ if (!box) return;
+ if (!u) {
+  box.innerHTML = `<div class="small muted" style="text-align:center;margin:auto">${escapeHtml(t("cs_select_thread"))}</div>`;
+  return;
+ }
+ const list = appState.messages[u.id] || [];
+ box.innerHTML = list.map((m) => `
+  <div class="chat-msg ${m.sender === "admin" ? "user" : "admin"}">
+   ${m.photoDataUrl ? `<img src="${m.photoDataUrl}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+   <div class="chat-meta">${escapeHtml(m.time || "")}</div>
+  </div>
+ `).join("");
+ box.scrollTop = box.scrollHeight;
+}
+
+function sendAdminCsMessage() {
+ if (!activeAdminCsUserId) return;
+ const input = document.getElementById("adminCsInput");
+ const text = (input?.value || "").trim();
+ if (!text) return;
+ appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
+ const message = { id: makePlatformEventId("MSG"), sender: "admin", text, time: nowTimeStr() };
+ appState.messages[activeAdminCsUserId].push(message);
+ if (input) {
+  input.value = "";
+  input.style.height = "auto";
+ }
+ saveState();
+ renderAdminCsMessages();
+ if (currentSessionUserId === activeAdminCsUserId) {
+  renderSupportMessages();
+  showIncomingCsToast("Trip Booking Support", text, nowTimeStr());
+ }
+}
+
+function renderAdminBanksTab() {
+ const grid = document.getElementById("adminBankProviderGrid");
+ if (!grid) return;
+ if (!selectedAdminBankProviderId && BANK_PROVIDERS[0]) {
+  selectedAdminBankProviderId = BANK_PROVIDERS[0].id;
+ }
+ grid.innerHTML = BANK_PROVIDERS.map((p) => {
+  const count = (appState.adminBankAccounts || []).filter((a) => a.providerId === p.id).length;
+  return `
+   <div class="bank-provider-card ${p.id === selectedAdminBankProviderId ? "active" : ""}" onclick="selectAdminBankProvider('${p.id}')">
+    <div class="bank-provider-name">${escapeHtml(p.name)}</div>
+    <div class="bank-provider-type">${escapeHtml(p.defaultCategory)}</div>
+    <div class="bank-provider-count">${count} Account(s)</div>
+   </div>
+  `;
+ }).join("");
+ renderAdminBankAccountsRows();
+}
+
+function selectAdminBankProvider(providerId) {
+ selectedAdminBankProviderId = providerId;
+ const prov = BANK_PROVIDERS.find((p) => p.id === providerId);
+ const panel = document.getElementById("adminBankFormPanel");
+ const badge = document.getElementById("adminBankSelectedProviderBadge");
+ const catSel = document.getElementById("admBankCategorySelect");
+ if (panel) panel.classList.remove("hidden");
+ if (badge && prov) badge.textContent = prov.name;
+ if (catSel && prov) catSel.value = prov.defaultCategory;
+ renderAdminBanksTab();
+}
+function cancelAdminProviderBankForm() {
+ editingAdminBankAccountId = null;
+ document.getElementById("adminBankFormPanel")?.classList.add("hidden");
+}
+
+function saveAdminProviderBankAccount() {
+ const prov = BANK_PROVIDERS.find((p) => p.id === selectedAdminBankProviderId) || BANK_PROVIDERS[0];
+ const category = document.getElementById("admBankCategorySelect")?.value || prov.defaultCategory;
+ const holderName = (document.getElementById("admBankHolderInput")?.value || "").trim();
+ const accountNumber = (document.getElementById("admBankNumberInput")?.value || "").trim();
+ const errEl = document.getElementById("adminBankErr");
+
+ if (!holderName || !accountNumber) {
+  if (errEl) errEl.textContent = "Please enter holder name and phone/account number.";
+  return;
+ }
+ if (errEl) errEl.textContent = "";
+
+ appState.adminBankAccounts = appState.adminBankAccounts || [];
+ if (editingAdminBankAccountId) {
+  const item = appState.adminBankAccounts.find((a) => a.id === editingAdminBankAccountId);
+  if (item) {
+   item.providerId = prov.id;
+   item.providerName = prov.name;
+   item.category = category;
+   item.holderName = holderName;
+   item.accountNumber = accountNumber;
+  }
+  editingAdminBankAccountId = null;
+ } else {
+  appState.adminBankAccounts.push({
+   id: "BNK-" + Date.now().toString(36).toUpperCase(),
+   providerId: prov.id,
+   providerName: prov.name,
+   category,
+   holderName,
+   accountNumber,
+   isDefault: appState.adminBankAccounts.length === 0
+  });
+ }
+
+ const hInp = document.getElementById("admBankHolderInput");
+ const nInp = document.getElementById("admBankNumberInput");
+ if (hInp) hInp.value = "";
+ if (nInp) nInp.value = "";
+ document.getElementById("adminBankFormPanel")?.classList.add("hidden");
+ saveState();
+ renderAdminBanksTab();
+}
+
+function setDefaultAdminBank(accId) {
+ (appState.adminBankAccounts || []).forEach((a) => {
+  a.isDefault = a.id === accId;
+ });
+ saveState();
+ renderAdminBankAccountsRows();
+}
+
+function deleteAdminBank(accId) {
+ appState.adminBankAccounts = (appState.adminBankAccounts || []).filter((a) => a.id !== accId);
+ saveState();
+ renderAdminBanksTab();
+}
+
+function renderAdminBankAccountsRows() {
+ const tbody = document.getElementById("adminBankAccountsRows");
+ if (!tbody) return;
+ const list = appState.adminBankAccounts || [];
+ if (!list.length) {
+  tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center">No bank accounts added yet.</td></tr>`;
+  return;
+ }
+ tbody.innerHTML = list.map((a, idx) => `
+  <tr>
+   <td>${idx + 1}</td>
+   <td><strong>${escapeHtml(a.providerName)}</strong></td>
+   <td>${escapeHtml(a.category)}</td>
+   <td>${escapeHtml(a.holderName)}</td>
+   <td>${escapeHtml(a.accountNumber)}</td>
+   <td><span class="status-pill ${a.isDefault ? "pill-online" : "pill-offline"}">${a.isDefault ? "Default" : "Active"}</span></td>
+   <td>
+    <div style="display:flex;gap:5px;flex-wrap:wrap">
+     <button type="button" class="btn btn-secondary btn-xs" onclick="setDefaultAdminBank('${a.id}')">Default</button>
+     <button type="button" class="btn btn-danger btn-xs" onclick="deleteAdminBank('${a.id}')">Delete</button>
+    </div>
+   </td>
+  </tr>
+ `).join("");
+}
+
+function renderProfitTiersTable() {
+ const tbody = document.getElementById("adminProfitTiersRows");
+ if (!tbody) return;
+ const tiers = appState.profitTiers || [];
+ tbody.innerHTML = tiers.map((tr, idx) => `
+  <tr>
+   <td>${idx + 1}</td>
+   <td>${formatMoney(tr.principal)}</td>
+   <td>${formatMoney(tr.profit30)}</td>
+   <td>
+    <div style="display:flex;gap:5px">
+     <button type="button" class="btn btn-secondary btn-xs" onclick="startEditProfitTier(${idx})">Edit</button>
+     <button type="button" class="btn btn-danger btn-xs" onclick="deleteProfitTier(${idx})">Delete</button>
+    </div>
+   </td>
+  </tr>
+ `).join("");
+}
+
+function confirmProfitTierEntry() {
+ const pVal = Number(document.getElementById("tierPrincipalInput")?.value);
+ const prVal = Number(document.getElementById("tierProfitInput")?.value);
+ const errEl = document.getElementById("adminTierErr");
+ if (Number.isNaN(pVal) || pVal < 100 || Number.isNaN(prVal) || prVal < 0) {
+  if (errEl) errEl.textContent = "Principal must be >= $100 and profit >= $0.";
+  return;
+ }
+ if (errEl) errEl.textContent = "";
+ appState.profitTiers = appState.profitTiers || [];
+ if (editingProfitTierIndex !== null && appState.profitTiers[editingProfitTierIndex]) {
+  appState.profitTiers[editingProfitTierIndex] = { principal: pVal, profit30: prVal };
+  editingProfitTierIndex = null;
+ } else {
+  appState.profitTiers.push({ principal: pVal, profit30: prVal });
+ }
+ appState.profitTiers.sort((a, b) => a.principal - b.principal);
+ document.getElementById("tierPrincipalInput").value = "";
+ document.getElementById("tierProfitInput").value = "";
+ document.getElementById("tierCancelEditBtn")?.classList.add("hidden");
+ saveState();
+ renderProfitTiersTable();
+}
+
+function startEditProfitTier(idx) {
+ const item = appState.profitTiers?.[idx];
+ if (!item) return;
+ editingProfitTierIndex = idx;
+ document.getElementById("tierPrincipalInput").value = item.principal;
+ document.getElementById("tierProfitInput").value = item.profit30;
+ document.getElementById("tierCancelEditBtn")?.classList.remove("hidden");
+}
+
+function cancelProfitTierEdit() {
+ editingProfitTierIndex = null;
+ document.getElementById("tierPrincipalInput").value = "";
+ document.getElementById("tierProfitInput").value = "";
+ document.getElementById("tierCancelEditBtn")?.classList.add("hidden");
+}
+
+function deleteProfitTier(idx) {
+ appState.profitTiers.splice(idx, 1);
+ saveState();
+ renderProfitTiersTable();
+}
+
+function renderAdminHotels() {
+ const tbody = document.getElementById("adminHotelsRows");
+ if (!tbody) return;
+ const q = (document.getElementById("adminHotelSearch")?.value || "").trim().toLowerCase();
+ const list = HOTELS_CATALOG.filter((h) =>
+  !q || h.name.toLowerCase().includes(q) || h.city.toLowerCase().includes(q) || h.country.toLowerCase().includes(q)
+ );
+ tbody.innerHTML = list.slice(0, 100).map((h) => `
+  <tr>
+   <td>${escapeHtml(h.id)}</td>
+   <td>${escapeHtml(h.name)}</td>
+   <td>${escapeHtml(h.city)}, ${escapeHtml(h.country)}</td>
+   <td>${"★".repeat(h.stars)}</td>
+   <td>$${h.price}</td>
+   <td><button type="button" class="btn btn-secondary btn-xs" onclick="openHotelDetail('${h.id}')">View</button></td>
+  </tr>
+ `).join("");
+}
+
+function openAccountInfoModal() {
+ const tbody = document.getElementById("accountInfoModalRows");
+ if (!tbody) return;
+ const users = appState.users || [];
+ tbody.innerHTML = users.map((u, idx) => `
+  <tr>
+   <td>${idx + 1}</td>
+   <td><strong>${escapeHtml(u.name)}</strong><br/><span class="small muted">${escapeHtml(u.phone || u.email || "")}</span></td>
+   <td>${escapeHtml(u.inviteCode || "-")}</td>
+   <td class="small">${escapeHtml(navigator.platform || "Web")}</td>
+   <td class="small muted">-</td>
+   <td class="small muted">${nowTimeStr()}</td>
+   <td>-</td>
+  </tr>
+ `).join("");
+ openModal("accountInfoModal");
+}
+
+function renderAdminAll() {
+ renderAdminStats();
+ renderAdminUsers();
+ renderAdminCsAll();
+ renderAdminBanksTab();
+ renderProfitTiersTable();
+ renderAdminHotels();
+}
+
+function renderActivityTicker() {
+ const track = document.getElementById("activityTickerSlide");
+ if (!track) return;
+ const items = [
+  "Member ***419 completed Pan Pacific Yangon booking (+$12.50)",
+  "Live USD ↔ MMK feed active · 2s rise/drop pulse · 1D to 1Y history",
+  "Member ***882 bound KBZ Pay & completed 30/30 orders",
+  "New Europe & Asia hotel deals added to catalog"
+ ];
+ track.textContent = items.join("   ·   ");
+}
+
+function syncUserUI() {
+ const user = getActiveUser();
+ const headerAuthBtn = document.getElementById("headerAuthBtn");
+ const guestCard = document.getElementById("guestAuthGateCard");
+ const loggedCard = document.getElementById("loggedInProfileCard");
+
+ if (user) {
+  if (headerAuthBtn) headerAuthBtn.textContent = user.name;
+  guestCard?.classList.add("hidden");
+  loggedCard?.classList.remove("hidden");
+
+  const nameEl = document.getElementById("profileName");
+  const idEl = document.getElementById("profileAccountId");
+  const phoneEl = document.getElementById("profilePhone");
+  const balEl = document.getElementById("profileBalance");
+  const invEl = document.getElementById("profileInvite");
+  const linkEl = document.getElementById("platformShareLinkText");
+  const avDiv = document.getElementById("profileAvatar");
+  const avImg = document.getElementById("profileAvatarImg");
+  const suspBox = document.getElementById("suspendedAccountNotice");
+  const suspReason = document.getElementById("suspendedReasonText");
+
+  if (nameEl) nameEl.textContent = user.name;
+  if (idEl) idEl.textContent = user.accountId || user.id;
+  if (phoneEl) phoneEl.textContent = user.phone || user.email || "-";
+  if (balEl) balEl.textContent = formatMoney(user.balance);
+  if (invEl) invEl.textContent = user.inviteCode || "-";
+  if (linkEl) linkEl.textContent = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(user.inviteCode || "")}`;
+
+  if (user.avatarDataUrl && avImg && avDiv) {
+   avImg.src = user.avatarDataUrl;
+   avImg.classList.remove("hidden");
+   avDiv.classList.add("hidden");
+  } else if (avImg && avDiv) {
+   avImg.classList.add("hidden");
+   avDiv.classList.remove("hidden");
+  }
+
+  if (suspBox && suspReason) {
+   if (user.suspended) {
+    suspBox.classList.remove("hidden");
+    suspReason.textContent = user.suspendReason || "Suspended by admin";
+   } else {
+    suspBox.classList.add("hidden");
+   }
+  }
+  renderMemberRewards(user);
+ } else {
+  if (headerAuthBtn) headerAuthBtn.textContent = t("btn_login");
+  guestCard?.classList.remove("hidden");
+  loggedCard?.classList.add("hidden");
+  updateProfileRewardUI(null);
+ }
+
+ const ordersDone = user ? (Number(user.completedOrders) || 0) : 0;
+ const walletVal = user ? (Number(user.balance) || 0) : 0;
+ const profitVal = user ? (Number(user.cycleProfit) || 0) : 0;
+ const boxVal = user ? (Number(user.profitBox) || 0) : 0;
+
+ const tWallet = document.getElementById("taskWallet");
+ const tProfit = document.getElementById("taskProfit");
+ const tPending = document.getElementById("taskPendingProfit");
+ const tOrders = document.getElementById("taskOrdersText");
+ const circle = document.getElementById("orderCircle");
+ const noticeBox = document.getElementById("pendingProfitNoticeBox");
+
+ if (tWallet) tWallet.textContent = formatMoney(walletVal);
+ if (tProfit) tProfit.textContent = formatMoney(profitVal);
+ if (tPending) tPending.textContent = formatMoney(boxVal);
+ if (tOrders) tOrders.textContent = `${ordersDone}/30`;
+
+ if (circle) {
+  const deg = Math.min(360, Math.round((ordersDone / 30) * 360));
+  circle.style.background = `conic-gradient(var(--fb-primary) ${deg}deg, var(--fb-border) ${deg}deg)`;
+  const sp = circle.querySelector("span");
+  if (sp) sp.textContent = `${ordersDone}/30`;
+ }
+
+ if (noticeBox) {
+  if (boxVal > 0) {
+   noticeBox.classList.remove("hidden");
+   noticeBox.textContent = `Profit Box pending: ${formatMoney(boxVal)} (released when cycle completes with $0 negative).`;
+  } else {
+   noticeBox.classList.add("hidden");
+  }
+ }
+
+ const histList = document.getElementById("historyList");
+ if (histList) {
+  const items = user?.history || [];
+  histList.innerHTML = items.length
+   ? items.map((h) => `<div class="history-item"><span>${escapeHtml(h.text)}</span><span class="small muted">${escapeHtml(h.ts || "")}</span></div>`).join("")
+   : `<div class="small muted">No activity history yet.</div>`;
+ }
+
+ renderSupportMessages();
+}
+
+function syncAllUI() {
+ applyTranslations();
+ renderHotels();
+ renderHomeSearch();
+ renderPromoCarousel();
+ updateFxDisplay();
+ drawFxChart();
+ renderActivityTicker();
+ syncUserUI();
+ renderDemoMarket();
+ syncAdminVisibility();
+ if (isAdminLoggedIn) {
+  renderAdminAll();
+ }
+}
+
+function startIntroSequence() {
+ const overlay = document.getElementById("introSequence");
+ const welcome = document.getElementById("introWelcome");
+ const loading = document.getElementById("introLoading");
+ const clouds = document.getElementById("introClouds");
+ if (!overlay || !welcome || !loading || !clouds || overlay.dataset.started === "1") return;
+
+ overlay.dataset.started = "1";
+ overlay.classList.remove("hidden");
+ setTimeout(() => {
+  welcome.classList.add("hidden");
+  loading.classList.remove("hidden");
+  loading.setAttribute("aria-hidden", "false");
+ }, 2500);
+ setTimeout(() => {
+  loading.classList.add("hidden");
+  loading.setAttribute("aria-hidden", "true");
+  clouds.classList.remove("hidden");
+  clouds.classList.add("intro-clouds-active");
+ }, 4500);
+ setTimeout(() => {
+  overlay.classList.add("hidden");
+ }, 6000);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+ startIntroSequence();
+ const savedTheme = localStorage.getItem("tb_theme_mode");
+ if (savedTheme === "dark") document.body.classList.add("dark");
+
+ const savedLang = localStorage.getItem("tb_preferred_lang");
+ const initialLang = isLanguageSupported(savedLang) ? savedLang : "my";
+ const languageSelect = document.getElementById("language");
+ if (languageSelect) languageSelect.value = initialLang;
+ setLanguageDirection(initialLang);
+
+ refreshFxSeriesCache();
+ bindFxChartScrubEvents();
+ updateHeroBanner();
+ syncAllUI();
+
+ setInterval(pushFxTick, 2000);
+ setInterval(() => {
+  renderDemoMarket();
+  updateProfileRewardUI(getActiveUser());
+  settleExpiredDemoBets();
+ }, 1000);
+ setInterval(updateHeroBanner, 7000);
+ dropHoldCountdownTimer = setInterval(updateDropHoldBanner, 1000);
+ window.addEventListener("resize", () => {
+  drawFxChart();
+  applyPromoTransform(false, 0);
+ });
+});
+;
+// Keep User & Admin session across page refresh / reload without touching earlier code
+document.addEventListener("DOMContentLoaded", () => {
+  appState.users = removePlaintextPasswordsFromUsers(Array.isArray(appState.users) ? appState.users : []);
+  const savedSessionId = localStorage.getItem(STORAGE_KEYS.session);
+  const auth = window.TB_FIREBASE_AUTH;
+  if (auth) {
+    auth.onAuthStateChanged(async (firebaseUser) => {
+      try {
+        if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
+        if (firebaseUser && firebaseRegistrationInProgress) return;
+        if (firebaseUser) {
+          await setFirebaseUserSession(firebaseUser, false);
+          return;
+        }
+        const staleUserId = currentSessionUserId || savedSessionId;
+        const staleUser = appState.users.find((user) => user.id === staleUserId);
+        if (staleUser) {
+          staleUser.online = false;
+          saveState();
+        }
+        currentSessionUserId = null;
+        localStorage.removeItem(STORAGE_KEYS.session);
+        syncAllUI();
+      } catch (error) {
+        console.error("Firebase authentication session could not be restored:", error);
+        currentSessionUserId = null;
+        localStorage.removeItem(STORAGE_KEYS.session);
+        showCenterRoundedAlert(getFirebaseAuthErrorMessage(error));
+        syncAllUI();
+      }
+    });
+  } else {
+    currentSessionUserId = null;
+    localStorage.removeItem(STORAGE_KEYS.session);
+  }
+  if (localStorage.getItem(STORAGE_KEYS.adminAuth) === "1") {
+    isAdminLoggedIn = true;
+  }
+  if (typeof syncAllUI === "function") {
+    syncAllUI();
+  }
+});
