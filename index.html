@@ -248,7 +248,7 @@
       <button type="button" id="userBankCardBtn" class="btn btn-secondary btn-sm hidden" onclick="toggleBankPicker('user')" title="ဘဏ်ကဒ်" data-i18n="btn_bank_card">ဘဏ်ကဒ်</button>
       <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0" title="Photo">
        <span data-i18n="btn_photo">Photo</span>
-       <input type="file" accept="image/*" style="display:none" onchange="handleChatPhotoUpload(event, 'user')" />
+       <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="handleChatPhotoUpload(event, 'user')" />
       </label>
       <textarea
        id="supportInput"
@@ -295,7 +295,7 @@
 
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
      <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="openBookingOrderModal()" data-i18n="btn_start_order">Start Booking Order</button>
-     <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 Completed — Waiting for Admin Reset</div>
+     <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed — waiting for cycle reset</div>
     </div>
 
     <div id="lastCompletedOrderBox" class="last-order-box hidden"></div>
@@ -342,7 +342,7 @@
        <img id="profileAvatarImg" class="avatar-img hidden" alt="Profile Photo" />
        <label class="btn btn-secondary btn-xs" style="margin-top:8px;cursor:pointer">
         <span data-i18n="btn_upload_photo">Upload Photo</span>
-        <input type="file" accept="image/*" style="display:none" onchange="handleProfilePhotoUpload(event)" />
+        <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="handleProfilePhotoUpload(event)" />
        </label>
       </div>
 
@@ -383,6 +383,22 @@
        </div>
       </div>
       <button type="button" class="verification-request-button" onclick="requestAccountVerification()" data-i18n="verification_contact_button">Contact Customer Service about verification</button>
+      <div class="verification-upload-grid">
+       <label class="field">
+        <span data-i18n="verification_front_label">ID document front</span>
+        <input id="verificationFrontInput" type="file" accept="image/jpeg,image/png,image/webp" />
+       </label>
+       <label class="field">
+        <span data-i18n="verification_back_label">ID document back</span>
+        <input id="verificationBackInput" type="file" accept="image/jpeg,image/png,image/webp" />
+       </label>
+       <label class="field">
+        <span data-i18n="verification_selfie_label">Selfie</span>
+        <input id="verificationSelfieInput" type="file" accept="image/jpeg,image/png,image/webp" />
+       </label>
+      </div>
+      <div id="verificationUploadStatus" class="small muted" role="status" aria-live="polite"></div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="uploadVerificationDocuments()" data-i18n="verification_upload_button">Upload verification images securely</button>
      </section>
 
      <div class="share-link-box" style="margin-top:14px">
@@ -436,34 +452,19 @@
   <!-- ADMIN PAGE -->
   <section id="adminPage" class="page">
    <div id="adminLoginGate" class="panel" style="max-width:420px;margin:24px auto">
-    <h2 style="margin-bottom:10px" data-i18n="admin_login_title">Admin Console Login</h2>
+    <h2 style="margin-bottom:10px" data-i18n="admin_login_title">Operations Console Login</h2>
 
     <div id="adminStep1Box">
      <div class="field">
-      <label data-i18n="lbl_admin_phone">Admin Phone</label>
-      <input id="adminPhoneInput" type="text" placeholder="09775191427" />
+      <label data-i18n="lbl_admin_phone">Staff sign-in email</label>
+      <input id="adminPhoneInput" type="email" autocomplete="username" placeholder="staff@example.com" />
      </div>
      <div class="field">
-      <label data-i18n="lbl_admin_pass">Admin Password</label>
+      <label data-i18n="lbl_admin_pass">Staff sign-in password</label>
       <input id="adminPassInput" type="password" placeholder="Enter password" />
      </div>
      <div id="adminLoginErr" class="error-text"></div>
-     <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep1()" data-i18n="btn_continue">ဆက်သွားမယ်</button>
-    </div>
-
-    <div id="adminStep2Box" class="hidden">
-     <div class="small muted" style="margin-bottom:10px" data-i18n="admin_step2_hint">
-      အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။
-     </div>
-     <div class="field">
-      <label data-i18n="lbl_4digit_pin">4-Digit Security Code</label>
-      <input id="adminPinInput" type="password" maxlength="4" placeholder="4-digit PIN" />
-     </div>
-     <div id="adminPinErr" class="error-text"></div>
-     <div style="display:flex;gap:8px;margin-top:8px">
-      <button type="button" class="btn btn-secondary" style="flex:1" onclick="backToAdminStep1()" data-i18n="btn_back">Back</button>
-      <button type="button" class="btn btn-primary" style="flex:2" onclick="completeAdminLogin()" data-i18n="btn_login_admin">Login to Admin</button>
-     </div>
+     <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep1()" data-i18n="btn_login_staff">Sign in</button>
     </div>
    </div>
 
@@ -492,7 +493,7 @@
     <div class="panel" id="adminDollarConfigPanel">
      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div>
-       <strong data-i18n="adm_rate_sync_title">Admin Live Dollar Rate Sync</strong>
+       <strong data-i18n="adm_rate_sync_title">Operations Live Dollar Rate Sync</strong>
        <div class="small muted" id="adminDollarSummaryText">ဒီနေ့ဒေါ်လာ: 4,500.00 MMK · ပလက်ဖောင်းတစ်ခုလုံး ငွေကြေးစီမံခန့်ခွဲမှု</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -639,7 +640,7 @@
           <button type="button" class="btn btn-secondary btn-sm" onclick="toggleBankPicker('admin')" title="ဘဏ်ကဒ်" data-i18n="btn_bank_card">ဘဏ်ကဒ်</button>
           <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0" title="Photo">
            <span data-i18n="btn_photo">ဓာတ်ပုံ</span>
-           <input type="file" accept="image/*" style="display:none" onchange="handleChatPhotoUpload(event, 'admin')" />
+           <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="handleChatPhotoUpload(event, 'admin')" />
           </label>
           <textarea
            id="adminCsInput"
@@ -721,8 +722,8 @@
      <div id="adminTiersTab" class="hidden">
       <div class="section-head">
        <div>
-        <h3 data-i18n="adm_tab_tiers">Admin Profit Tier Table ($100 – $10,000)</h3>
-        <div class="small muted" data-i18n="adm_tiers_sub">Admin-only table. Add or edit Principal (&ge; $100) and 30-Order Total Profit.</div>
+        <h3 data-i18n="adm_tab_tiers">Profit Tier Table ($100 – $10,000)</h3>
+        <div class="small muted" data-i18n="adm_tiers_sub">Staff-only table. Add or edit Principal (&ge; $100) and 30-Order Total Profit.</div>
        </div>
       </div>
 
@@ -849,20 +850,11 @@
    <form id="loginForm" onsubmit="event.preventDefault();loginUser();">
     <div class="field">
      <label data-i18n="lbl_phone_email">Phone or Email</label>
-     <input id="loginPhone" type="text" placeholder="Enter email (Admin phone for Admin sign-in)" autocomplete="username" required />
+     <input id="loginPhone" type="text" placeholder="Enter email or staff sign-in phone" autocomplete="username" required />
     </div>
     <div class="field">
      <label data-i18n="lbl_password">Password</label>
      <input id="loginPassword" type="password" placeholder="Enter password" autocomplete="current-password" required />
-    </div>
-    <div id="loginPinStepBox" class="field hidden">
-     <label>ကွက်လက် ၄ ခုဖြင့် PIN အတည်ပြုပါ</label>
-     <div id="adminPinBoxes" style="display:flex;gap:8px;justify-content:center;margin-top:6px">
-      <input type="password" inputmode="numeric" maxlength="1" class="admin-pin-box" oninput="handleAdminPinBoxInput(0)" onkeydown="handleAdminPinBoxKey(event, 0)" style="width:48px;height:48px;text-align:center;font-size:20px;font-weight:800;border-radius:10px" />
-      <input type="password" inputmode="numeric" maxlength="1" class="admin-pin-box" oninput="handleAdminPinBoxInput(1)" onkeydown="handleAdminPinBoxKey(event, 1)" style="width:48px;height:48px;text-align:center;font-size:20px;font-weight:800;border-radius:10px" />
-      <input type="password" inputmode="numeric" maxlength="1" class="admin-pin-box" oninput="handleAdminPinBoxInput(2)" onkeydown="handleAdminPinBoxKey(event, 2)" style="width:48px;height:48px;text-align:center;font-size:20px;font-weight:800;border-radius:10px" />
-      <input type="password" inputmode="numeric" maxlength="1" class="admin-pin-box" oninput="handleAdminPinBoxInput(3)" onkeydown="handleAdminPinBoxKey(event, 3)" style="width:48px;height:48px;text-align:center;font-size:20px;font-weight:800;border-radius:10px" />
-     </div>
     </div>
     <div id="loginErr" class="error-text"></div>
     <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
@@ -882,8 +874,8 @@
      <input id="regEmail" type="email" placeholder="e.g. name@example.com" autocomplete="email" required />
     </div>
     <div class="field">
-     <label data-i18n="lbl_invite_opt">Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)</label>
-     <input id="regInvite" type="text" placeholder="Optional invite code (e.g. TPxxxx)" />
+     <label data-i18n="lbl_invite_opt">Invite code (optional — if valid, both accounts receive $18 once per new signup)</label>
+     <input id="regInvite" type="text" data-i18n-placeholder="reg_invite_placeholder" placeholder="Optional — enter an invite code" />
     </div>
     <div class="field">
      <label data-i18n="lbl_pass_create">Password (min 6 chars)</label>
@@ -1158,11 +1150,14 @@
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
  <script src="firebase-config.js"></script>
  <script src="firebase-init.js"></script>
  <script src="language-catalog.js"></script>
  <script src="language-translations.js"></script>
  <script src="app.js"></script>
+ <script src="firebase-sync.js"></script>
  <script src="app-features.js"></script>
  <script src="test-fixtures.js"></script>
 </body>

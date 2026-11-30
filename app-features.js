@@ -307,14 +307,14 @@ if (!okReject) return;
   });
 
   user.history = user.history || [];
-  user.history.unshift({ ts: nowTimeStr(), text: `Deposit requested: ${formatMoney(amt)} via ${bankType} (${accountNo}) (Pending Admin)` });
+  user.history.unshift({ ts: nowTimeStr(), text: `Deposit requested: ${formatMoney(amt)} via ${bankType} (${accountNo}) (Pending review)` });
 
   const amtInp = document.getElementById("depositAmount");
   if (amtInp) amtInp.value = "";
   closeModal("depositModal");
   syncAllUI();
   renderAdminTxRequests();
-  showCenterRoundedAlert("တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေသွင်းတောင်းဆိုချက်ကို Admin အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်။`);
+  showCenterRoundedAlert("တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေသွင်းတောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်။`);
   return true;
  };
 
@@ -359,14 +359,14 @@ if (!okReject) return;
   });
 
   user.history = user.history || [];
-  user.history.unshift({ ts: nowTimeStr(), text: `Withdraw requested: ${formatMoney(amt)} -> ${bankType} (${accountNo}) (Pending Admin)` });
+  user.history.unshift({ ts: nowTimeStr(), text: `Withdraw requested: ${formatMoney(amt)} -> ${bankType} (${accountNo}) (Pending review)` });
 
   const amtInp = document.getElementById("withdrawAmount");
   if (amtInp) amtInp.value = "";
   closeModal("withdrawModal");
   syncAllUI();
   renderAdminTxRequests();
-  showCenterRoundedAlert("ငွေထုတ်တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေထုတ်တောင်းဆိုချက်ကို Admin Approve လုပ်မှ အကောင့်ထဲမှ ဖြတ်ယူပါမည်။`);
+  showCenterRoundedAlert("ငွေထုတ်တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေထုတ်တောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုမှ အကောင့်ထဲမှ ဖြတ်ယူပါမည်။`);
   return true;
  };
 
@@ -549,6 +549,7 @@ window.syncAllUI = function () {
 
  // Cross-tab real-time sync via storage event
  window.addEventListener("storage", (e) => {
+  if (window.TB_SCOPED_FIREBASE_READY) return;
   if (e.key === STORAGE_KEYS.state && e.newValue) {
    try {
     const parsed = JSON.parse(e.newValue);
@@ -560,10 +561,6 @@ window.syncAllUI = function () {
      window.syncAllUI();
     }
    } catch (_) {}
-  }
-  if (e.key === STORAGE_KEYS.adminAuth) {
-   isAdminLoggedIn = e.newValue === "1";
-   window.syncAllUI();
   }
  });
 
@@ -588,6 +585,7 @@ window.syncAllUI = function () {
  }
 
  function queueFirebaseStateWrite() {
+  if (window.TB_SCOPED_FIREBASE_READY) return;
   const auth = window.TB_FIREBASE_AUTH;
   if (!firebaseStateUrl || !auth?.currentUser || Date.now() < firebaseWriteBackoffUntil) return;
   clearTimeout(firebaseSaveTimer);
@@ -631,6 +629,11 @@ window.syncAllUI = function () {
  }
 
  async function initOptionalFirebaseSync() {
+  if (window.TB_SCOPED_FIREBASE_READY) {
+   setFirebaseSyncStatus("waiting");
+   if (typeof window.TB_RESOLVE_PLATFORM_STATE === "function") window.TB_RESOLVE_PLATFORM_STATE();
+   return;
+  }
   const cfg = window.TB_FIREBASE_CONFIG;
   if (!cfg || !cfg.databaseURL) {
    setFirebaseSyncStatus("local");
@@ -814,6 +817,7 @@ window.syncAllUI = function () {
  let firebasePollBackoffUntil = 0;
  let lastPollErrorAt = 0;
 async function pollFirebaseState() {
+ if (window.TB_SCOPED_FIREBASE_READY) return;
  const cfg = window.TB_FIREBASE_CONFIG;
  if (!cfg || !cfg.databaseURL) return;
  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
@@ -880,6 +884,7 @@ async function pollFirebaseState() {
 
 document.addEventListener("DOMContentLoaded", () => {
  if (typeof renderFirebaseStatusBadge === "function") renderFirebaseStatusBadge();
+ if (window.TB_SCOPED_FIREBASE_READY) return;
  let pollingBusy = false;
  setInterval(async () => {
   if (pollingBusy) return;

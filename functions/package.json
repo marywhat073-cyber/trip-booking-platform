@@ -1,0 +1,15 @@
+{
+  "name": "trip-booking-functions",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "set-staff-claim": "node scripts/set-staff-claim.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.2"
+  }
+}

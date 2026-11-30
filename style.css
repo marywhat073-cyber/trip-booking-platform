@@ -798,6 +798,19 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
  font-weight: 900;
 }
 .verification-mark.is-unverified { background: rgba(120, 128, 140, 0.1); }
+.verification-mark.is-verified {
+ border-color: #1687ff;
+ background: rgba(22, 135, 255, 0.12);
+ color: #0876e8;
+ box-shadow: 0 0 0 3px rgba(22, 135, 255, 0.1);
+}
+.verification-upload-grid {
+ display: grid;
+ grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+ gap: 10px;
+}
+.verification-upload-grid .field { margin: 0; min-width: 0; }
+.verification-upload-grid input[type="file"] { width: 100%; font-size: 12px; }
 .verification-request-button {
  width: fit-content;
  max-width: 100%;

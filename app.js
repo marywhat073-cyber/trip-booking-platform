@@ -520,8 +520,7 @@ setInterval(() => {
 ;
 const STORAGE_KEYS = {
  state: "tb_platform_state_v3",
- session: "tb_platform_session_v3",
- adminAuth: "tb_platform_admin_auth_v3"
+ session: "tb_platform_session_v3"
 };
 
 const DEFAULT_FX_RATE = 4500.0;
@@ -532,12 +531,6 @@ const FX_PERSIST_INTERVAL_MS = 15000;
 let lastFxPersistAt = Date.now();
 window.FX_MIN_BAND = FX_MIN_BAND;
 window.FX_MAX_BAND = FX_MAX_BAND;
-
-const DEFAULT_ADMIN_CREDS = {
- phone: "09775191427",
- pass: "12344321",
- pin: "2006"
-};
 
 const BANK_PROVIDERS = [
  { id: "kbzpay", name: "KBZ Pay", defaultCategory: "Pay" },
@@ -619,19 +612,19 @@ const I18N = {
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
-  admin_login_title: "Admin Console Login",
-  lbl_admin_phone: "Admin Phone",
-  lbl_admin_pass: "Admin Password",
+  admin_login_title: "Operations Console Login",
+  lbl_admin_phone: "Staff sign-in phone",
+  lbl_admin_pass: "Staff sign-in password",
   btn_continue: "ဆက်သွားမယ်",
   admin_step2_hint: "အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။",
   lbl_4digit_pin: "4-Digit Security Code",
   btn_back: "Back",
-  btn_login_admin: "Login to Admin",
+  btn_login_admin: "Login to staff console",
   adm_total_users: "Total Users",
   adm_online_users: "Online Users",
   adm_placing_order: "Placing Order",
   adm_live_usd: "Live USD Rate",
-  adm_rate_sync_title: "Admin Live Dollar Rate Sync",
+  adm_rate_sync_title: "Operations Live Dollar Rate Sync",
   btn_update_rate: "ငွေကြေးပြောင်းမည်",
   btn_1m_drop: "၁ မိနစ် ထိုးကျထားမည်",
   adm_tab_users: "အသုံးပြုသူများ",
@@ -661,7 +654,7 @@ const I18N = {
   cs_select_user: "စကားပြောမည့် အသုံးပြုသူကို ရွေးပါ",
   admin_reply_ph: "Reply as Trip Booking Support... (Enter to send, Shift+Enter for new line)",
   adm_banks_sub: "မြန်မာပြည်သုံး Pay / Bank အမျိုးအစားကို ရွေးပြီး အကောင့်အသစ်ထည့်ခြင်း၊ ပုံသေသတ်မှတ်ခြင်း၊ ဖျက်ခြင်း ပြုလုပ်နိုင်သည်။",
-  adm_tiers_sub: "Admin-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
+  adm_tiers_sub: "Staff-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
   lbl_principal: "Principal ($)",
   lbl_profit30: "30-Order Profit ($)",
   btn_confirm: "Confirm",
@@ -674,11 +667,11 @@ const I18N = {
   th_price: "Price",
   th_view: "View",
   auth_migration_note: "ရှိပြီးသားအကောင့်ကို ပြန်လည်ချိတ်ဆက်ရန် အရင်သုံးခဲ့သော Email နှင့် ဖုန်းနံပါတ်ဖြင့် အကောင့်ဖွင့်ပြီး စကားဝှက်အသစ် သတ်မှတ်ပါ။",
-  lbl_phone_email: "Email (admin phone for Admin sign-in)",
+  lbl_phone_email: "Email or staff sign-in phone",
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
-  lbl_invite_opt: "Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)",
+  lbl_invite_opt: "Invite code (optional — if valid, both accounts receive $18 once per new signup)",
   lbl_pass_create: "Password (min 6 chars)",
   btn_book_now: "Book Now",
   order_modal_title: "Booking Order",
@@ -777,7 +770,7 @@ const I18N = {
   show_less: "Show Less",
   view_btn: "View",
   cs_live_title: "Customer Service Live",
-  cs_online_sub: "Online · Direct synchronization with Admin & Support",
+  cs_online_sub: "Online · Direct connection to the support team",
   btn_bank_card: "Bank Card",
   btn_photo: "Photo",
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
@@ -805,19 +798,19 @@ const I18N = {
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
-  admin_login_title: "Admin Console Login",
-  lbl_admin_phone: "Admin Phone",
-  lbl_admin_pass: "Admin Password",
+  admin_login_title: "Operations Console Login",
+  lbl_admin_phone: "Staff sign-in phone",
+  lbl_admin_pass: "Staff sign-in password",
   btn_continue: "Continue",
   admin_step2_hint: "Step 2: Enter your 4-digit security PIN to continue.",
   lbl_4digit_pin: "4-Digit Security Code",
   btn_back: "Back",
-  btn_login_admin: "Login to Admin",
+  btn_login_admin: "Login to staff console",
   adm_total_users: "Total Users",
   adm_online_users: "Online Users",
   adm_placing_order: "Placing Order",
   adm_live_usd: "Live USD Rate",
-  adm_rate_sync_title: "Admin Live Dollar Rate Sync",
+  adm_rate_sync_title: "Operations Live Dollar Rate Sync",
   btn_update_rate: "Update Rate",
   btn_1m_drop: "1m Drop Hold",
   adm_tab_users: "Users",
@@ -847,7 +840,7 @@ const I18N = {
   cs_select_user: "Select a user to chat",
   admin_reply_ph: "Reply as Trip Booking Support... (Enter to send, Shift+Enter for new line)",
   adm_banks_sub: "Select a Pay / Bank provider to add, manage, or delete accounts.",
-  adm_tiers_sub: "Admin-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
+  adm_tiers_sub: "Staff-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
   lbl_principal: "Principal ($)",
   lbl_profit30: "30-Order Profit ($)",
   btn_confirm: "Confirm",
@@ -860,11 +853,11 @@ const I18N = {
   th_price: "Price",
   th_view: "View",
   auth_migration_note: "Existing users: register with the same email and phone to restore your profile and set a new password.",
-  lbl_phone_email: "Email (or Admin phone)",
+  lbl_phone_email: "Email or staff sign-in phone",
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
-  lbl_invite_opt: "Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)",
+  lbl_invite_opt: "Invite code (optional — if valid, both accounts receive $18 once per new signup)",
   lbl_pass_create: "Password (min 6 chars)",
   btn_book_now: "Book Now",
   order_modal_title: "Booking Order",
@@ -1455,7 +1448,7 @@ let appState = (function loadInitialState() {
 
 let currentSessionUserId = null;
 let firebaseRegistrationInProgress = false;
-let isAdminLoggedIn = localStorage.getItem(STORAGE_KEYS.adminAuth) === "1";
+let isAdminLoggedIn = false;
 let showAllHotelsFlag = false;
 let heroSlideIndex = 0;
 let activeFxTimeframe = "1D";
@@ -1965,7 +1958,7 @@ function updateAdminDemoMarketStatus(now = Date.now()) {
 
 function startDemoMarketRound() {
  if (!isAdminLoggedIn) {
-  showCenterRoundedAlert("Admin login required.", "", true);
+  showCenterRoundedAlert("Operations sign-in required.", "", true);
   return;
  }
  const selectedAsset = document.getElementById("adminDemoAsset")?.value;
@@ -2893,6 +2886,46 @@ function getFirebaseAuthErrorMessage(error) {
  return messages[code] || (error && error.message) || "Authentication failed. Please try again.";
 }
 
+const INVITE_SIGNUP_BONUS = 18;
+
+function creditReferralBonuses(inviter, invitee, inviteeFirebaseUid) {
+ const referralUid = String(inviteeFirebaseUid || "").trim();
+ if (!inviter || !invitee || !referralUid || inviter === invitee || inviter.id === invitee.id ||
+     String(inviter.firebaseUid || "") === referralUid) {
+  throw new Error("A valid inviter and new account are required for referral credit.");
+ }
+
+ inviter.referralRewards = Array.isArray(inviter.referralRewards) ? inviter.referralRewards : [];
+ const inviterAlreadyCredited = inviter.referralRewards.some((reward) =>
+  String(reward.inviteeFirebaseUid || "") === referralUid
+ );
+ const inviteeAlreadyCredited = invitee.referralBonusApplied === true;
+ if (inviterAlreadyCredited && inviteeAlreadyCredited) return false;
+
+ if (!inviterAlreadyCredited) {
+  const balance = Number(inviter.balance);
+  inviter.balance = Number(((Number.isFinite(balance) ? balance : 0) + INVITE_SIGNUP_BONUS).toFixed(2));
+  inviter.referralRewards.unshift({
+   inviteeFirebaseUid: referralUid,
+   amount: INVITE_SIGNUP_BONUS,
+   createdAt: Date.now()
+  });
+  inviter.history = Array.isArray(inviter.history) ? inviter.history : [];
+  inviter.history.unshift({ ts: nowTimeStr(), text: "Referral bonus received: $18.00." });
+ }
+
+ if (!inviteeAlreadyCredited) {
+  const balance = Number(invitee.balance);
+  invitee.balance = Number(((Number.isFinite(balance) ? balance : 0) + INVITE_SIGNUP_BONUS).toFixed(2));
+  invitee.referralBonusApplied = true;
+  invitee.history = Array.isArray(invitee.history) ? invitee.history : [];
+  invitee.history.unshift({ ts: nowTimeStr(), text: "Referral signup bonus: $18.00." });
+ }
+
+ invitee.referredBy = inviter.inviteCode || invitee.referredBy || "";
+ return true;
+}
+
 function getOrCreateFirebaseUserProfile(firebaseUser) {
  const email = String(firebaseUser.email || "").trim().toLowerCase();
  let user = appState.users.find((item) =>
@@ -2938,6 +2971,11 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
 }
 
 async function setFirebaseUserSession(firebaseUser, recordLogin) {
+ const token = await firebaseUser.getIdTokenResult();
+ isAdminLoggedIn = token.claims.staff === true;
+ if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
+  await window.TB_PREPARE_SCOPED_USER(firebaseUser);
+ }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
  if (user.banned) {
   await window.TB_FIREBASE_AUTH.signOut();
@@ -2960,6 +2998,10 @@ async function setFirebaseUserSession(firebaseUser, recordLogin) {
   }];
  }
  saveState();
+ if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
+  window.TB_CONNECT_SCOPED_USER(firebaseUser);
+ }
+ syncAdminVisibility();
  syncAllUI();
  return user;
 }
@@ -2989,6 +3031,10 @@ async function registerUser() {
   if (errEl) errEl.textContent = "Password must be at least 6 characters.";
   return;
  }
+ if (invite && !/^[a-z0-9_-]{4,32}$/i.test(invite)) {
+  if (errEl) errEl.textContent = "Invite code format is not valid.";
+  return;
+ }
 
  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
 
@@ -3016,31 +3062,20 @@ async function registerUser() {
   return;
  }
 
- const inviter = invite && appState.users.find((user) =>
-  String(user.inviteCode || "").trim().toUpperCase() === invite.toUpperCase() ||
-  (Array.isArray(user.legacyInviteCodes) && user.legacyInviteCodes.some((code) =>
-   String(code).trim().toUpperCase() === invite.toUpperCase()
-  ))
- );
- if (invite && !inviter) {
-  if (errEl) errEl.textContent = "Invite code is invalid.";
-  return;
- }
-
  const auth = window.TB_FIREBASE_AUTH;
  if (!auth) {
   if (errEl) errEl.textContent = "Authentication service is unavailable. Please try again later.";
   return;
  }
 
- const hasBonus = Boolean(inviter) && !existingProfile;
- const startBal = hasBonus ? 18.0 : 0.0;
+ const hasBonus = Boolean(invite) && !existingProfile;
  const submitButton = document.querySelector("#registerForm button[type='submit']");
  if (submitButton && submitButton.disabled) return;
  if (submitButton) submitButton.disabled = true;
  if (errEl) errEl.textContent = "";
  firebaseRegistrationInProgress = true;
  let credentialCreated = false;
+ let referralBonusCredited = false;
  auth.createUserWithEmailAndPassword(email, password).then(async (credential) => {
   credentialCreated = true;
   await ensurePublicCodeMigration(credential.user.uid);
@@ -3052,19 +3087,17 @@ async function registerUser() {
    user.firebaseUid = credential.user.uid;
    user.history = Array.isArray(user.history) ? user.history : [];
    user.history.unshift({ ts: nowTimeStr(), text: "Account access restored with Firebase Authentication" });
-   if (hasBonus) user.balance = (Number(user.balance) || 0) + startBal;
-   if (hasBonus) user.referredBy = inviter.inviteCode;
   } else {
    user = {
-    id: "USR-" + Date.now().toString(36).toUpperCase(),
+    id: "USR-" + String(credential.user.uid).toUpperCase(),
     name,
     phone,
     email,
     firebaseUid: credential.user.uid,
     accountId: "",
     inviteCode: "",
-    referredBy: hasBonus ? inviter.inviteCode : "",
-    balance: startBal,
+    referredBy: hasBonus ? invite.toUpperCase() : "",
+    balance: 0,
     negativeAmount: 0,
     profitBox: 0,
     cycleProfit: 0,
@@ -3080,10 +3113,7 @@ async function registerUser() {
     demoRewardCredits: 0,
     demoMarketPoints: 1000,
     demoMarketBets: [],
-    history: [{
-     ts: nowTimeStr(),
-     text: hasBonus ? `Account registered with invite ${invite} (+$18.00 bonus)` : "Account registered"
-    }]
+    history: [{ ts: nowTimeStr(), text: "Account registered" }]
    };
    const { accountIds, inviteCodes } = getUsedPublicCodes(user);
    await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
@@ -3093,10 +3123,26 @@ async function registerUser() {
    const { accountIds, inviteCodes } = getUsedPublicCodes(user);
    await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
   }
-  if (hasBonus) user.referredBy = inviter.inviteCode;
   await setFirebaseUserSession(credential.user, false);
+  if (hasBonus) {
+   try {
+    if (!window.TB_FIREBASE_FUNCTIONS) throw new Error("Referral service is unavailable.");
+    const applyReferral = window.TB_FIREBASE_FUNCTIONS.httpsCallable("applyReferralBonus");
+    const result = await applyReferral({ inviteCode: invite });
+    referralBonusCredited = result.data?.credited === true;
+    if (referralBonusCredited && typeof window.TB_PREPARE_SCOPED_USER === "function") {
+     await window.TB_PREPARE_SCOPED_USER(credential.user);
+     window.TB_CONNECT_SCOPED_USER?.(credential.user);
+     syncAllUI();
+    }
+   } catch (referralError) {
+    console.error("Referral bonus could not be applied:", referralError);
+   }
+  }
   closeModal("authModal");
-  showRegSuccessToast(hasBonus ? "Invite bonus +$18.00 credited!" : t("reg_success_sub"));
+  showRegSuccessToast(referralBonusCredited
+   ? t("reg_invite_success")
+   : hasBonus ? t("reg_referral_pending") : t("reg_success_sub"));
   playPlatformSound("register");
  }).catch(async (error) => {
   if (credentialCreated && auth.currentUser) {
@@ -3113,58 +3159,11 @@ async function registerUser() {
  });
 }
 
-let pendingAdminAuthStep = false;
-
-function handleAdminPinBoxInput(idx) {
- const boxes = Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"));
- if (boxes[idx] && boxes[idx].value && boxes[idx + 1]) {
-  boxes[idx + 1].focus();
- }
-}
-
-function handleAdminPinBoxKey(e, idx) {
- const boxes = Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"));
- if (e.key === "Backspace" && !boxes[idx]?.value && boxes[idx - 1]) {
-  boxes[idx - 1].focus();
- }
-}
-
-function getEnteredAdminPin4() {
- return Array.from(document.querySelectorAll("#adminPinBoxes .admin-pin-box"))
-  .map((b) => b.value)
-  .join("");
-}
-
 async function loginUser() {
  const idInput = (document.getElementById("loginPhone")?.value || "").trim();
  const passInput = document.getElementById("loginPassword")?.value || "";
  const errEl = document.getElementById("loginErr");
  if (errEl) errEl.textContent = "";
-
- if (idInput === DEFAULT_ADMIN_CREDS.phone && passInput === DEFAULT_ADMIN_CREDS.pass) {
-  const pinWrap = document.getElementById("loginPinStepBox");
-  if (!pendingAdminAuthStep) {
-   pendingAdminAuthStep = true;
-   pinWrap?.classList.remove("hidden");
-   document.querySelector("#adminPinBoxes .admin-pin-box")?.focus();
-   if (errEl) errEl.textContent = "ကွက်လက် ၄ ခုတွင် PIN (2006) ရိုက်ထည့်ပြီး အတည်ပြုပါ။";
-   return;
-  }
-  if (getEnteredAdminPin4() === DEFAULT_ADMIN_CREDS.pin) {
-   pendingAdminAuthStep = false;
-   isAdminLoggedIn = true;
-   localStorage.setItem(STORAGE_KEYS.adminAuth, "1");
-   closeModal("authModal");
-   showPage("adminPage");
-   syncAdminVisibility();
-   renderAdminAll();
-   playPlatformSound("login");
-   return;
-  } else {
-   if (errEl) errEl.textContent = "PIN မှားယွင်းနေပါသည်။";
-   return;
-  }
- }
 
  const email = idInput.toLowerCase();
  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -3853,7 +3852,7 @@ function submitDeposit() {
   decidedAt: ""
  });
  user.history = user.history || [];
- user.history.unshift({ ts: nowTimeStr(), text: `Deposit requested: ${formatMoney(amt)} via ${bank.bankType} (${bank.accountNo}) (Pending Admin)` });
+ user.history.unshift({ ts: nowTimeStr(), text: `Deposit requested: ${formatMoney(amt)} via ${bank.bankType} (${bank.accountNo}) (Pending review)` });
 
  if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
  syncAllUI();
@@ -3918,7 +3917,7 @@ async function submitWithdraw() {
   decidedAt: ""
  });
  user.history = user.history || [];
- user.history.unshift({ ts: nowTimeStr(), text: `Withdraw requested: ${formatMoney(amt)} -> ${bank.bankType} (${bank.accountNo}) (Pending Admin)` });
+ user.history.unshift({ ts: nowTimeStr(), text: `Withdraw requested: ${formatMoney(amt)} -> ${bank.bankType} (${bank.accountNo}) (Pending review)` });
 
  if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
  closeModal("withdrawModal");
@@ -3967,18 +3966,162 @@ function submitBindBank() {
  showCenterRoundedAlert("Bank Bound", `${bankName} account saved.`);
 }
 
-function handleProfilePhotoUpload(event) {
+const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_STORED_IMAGE_BYTES = 1024 * 1024;
+
+async function compressUploadImage(file, maxDimension = 1600) {
+ if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+  throw new Error("image_processing_failed");
+ }
+ if (file.size > MAX_SOURCE_IMAGE_BYTES) throw new Error("image_too_large");
+
+ let image;
+ let objectUrl = "";
+ try {
+  if (typeof createImageBitmap === "function") {
+   image = await createImageBitmap(file);
+  } else {
+   objectUrl = URL.createObjectURL(file);
+   image = await new Promise((resolve, reject) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => reject(new Error("image_processing_failed"));
+    element.src = objectUrl;
+   });
+  }
+
+  const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+  let width = Math.max(1, Math.round(image.width * scale));
+  let height = Math.max(1, Math.round(image.height * scale));
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("image_processing_failed");
+  for (let attempt = 0; attempt < 8; attempt++) {
+   canvas.width = width;
+   canvas.height = height;
+   context.clearRect(0, 0, width, height);
+   context.drawImage(image, 0, 0, width, height);
+   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", Math.max(0.45, 0.84 - attempt * 0.06)));
+   if (!blob) throw new Error("image_processing_failed");
+   if (blob.size <= MAX_STORED_IMAGE_BYTES) return blob;
+   width = Math.max(1, Math.round(width * 0.8));
+   height = Math.max(1, Math.round(height * 0.8));
+  }
+  throw new Error("image_too_large");
+ } catch (error) {
+  if (error?.message === "image_too_large" || error?.message === "image_processing_failed") throw error;
+  throw new Error("image_processing_failed");
+ } finally {
+  if (typeof image?.close === "function") image.close();
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+ }
+}
+
+function firebaseStorage() {
+ return window.TB_FIREBASE_STORAGE || null;
+}
+
+async function uploadPrivateImage(uid, folder, blob) {
+ const storage = firebaseStorage();
+ if (!storage || !uid || !blob) throw new Error("verification_upload_failed");
+ const fileName = `${Date.now()}-${makePlatformEventId("IMG").replace(/[^a-zA-Z0-9-]/g, "")}.webp`;
+ const path = `users/${uid}/${folder}/${fileName}`;
+ await storage.ref(path).put(blob, { contentType: blob.type || "image/webp" });
+ return path;
+}
+
+function renderStoredImages(root = document) {
+ const storage = firebaseStorage();
+ if (!storage) return;
+ root.querySelectorAll("img[data-storage-path]").forEach((image) => {
+  const path = image.dataset.storagePath;
+  if (!path || image.dataset.storageLoading === "1" || image.dataset.storageLoaded === path) return;
+  image.dataset.storageLoading = "1";
+  storage.ref(path).getDownloadURL().then((url) => {
+   if (image.isConnected && image.dataset.storagePath === path) {
+    image.src = url;
+    image.dataset.storageLoaded = path;
+   }
+  }).catch((error) => {
+   console.error("Could not load a private image:", error);
+   if (image.isConnected) image.alt = t("image_load_failed");
+  }).finally(() => {
+   delete image.dataset.storageLoading;
+  });
+ });
+}
+
+function displayImageUploadError(error, fallbackKey = "image_processing_failed") {
+ const key = ["image_too_large", "image_processing_failed"].includes(error?.message)
+  ? error.message
+  : fallbackKey;
+ showCenterRoundedAlert(t("verification_upload_failed"), t(key), true);
+}
+
+async function handleProfilePhotoUpload(event) {
+ const input = event?.target;
  const user = getActiveUser();
- const file = event?.target?.files?.[0];
+ const file = input?.files?.[0];
  if (!user || !file) return;
- const reader = new FileReader();
- reader.onload = () => {
-  user.avatarDataUrl = String(reader.result || "");
+ try {
+  const blob = await compressUploadImage(file, 640);
+  if (!user.firebaseUid) throw new Error("verification_upload_failed");
+  user.avatarStoragePath = await uploadPrivateImage(user.firebaseUid, "profile", blob);
+  delete user.avatarDataUrl;
   saveState();
   syncAllUI();
- };
- reader.readAsDataURL(file);
+ } catch (error) {
+  displayImageUploadError(error);
+ } finally {
+  if (input) input.value = "";
+ }
 }
+
+async function uploadVerificationDocuments() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ const status = document.getElementById("verificationUploadStatus");
+ const files = {
+  front: document.getElementById("verificationFrontInput")?.files?.[0],
+  back: document.getElementById("verificationBackInput")?.files?.[0],
+  selfie: document.getElementById("verificationSelfieInput")?.files?.[0]
+ };
+ if (!user || !files.front || !files.back || !files.selfie) {
+  if (status) status.textContent = t("verification_upload_missing");
+  return;
+ }
+ if (!user.firebaseUid || !firebaseStorage()) {
+  if (status) status.textContent = t("verification_upload_failed");
+  return;
+ }
+ const button = document.querySelector(".verification-request-card button[onclick='uploadVerificationDocuments()']");
+ if (button) button.disabled = true;
+ if (status) status.textContent = t("verification_upload_pending");
+ const uploaded = [];
+ try {
+  const documents = {};
+  for (const [kind, file] of Object.entries(files)) {
+   const blob = await compressUploadImage(file, 1800);
+   const path = await uploadPrivateImage(user.firebaseUid, `verification/${kind}`, blob);
+   uploaded.push(path);
+   documents[kind] = path;
+  }
+  user.verificationDocuments = documents;
+  user.verificationStatus = "pending";
+  user.verificationUpdatedAt = Date.now();
+  saveState();
+  syncAllUI();
+  if (status) status.textContent = t("verification_upload_success");
+ } catch (error) {
+  await Promise.all(uploaded.map((path) => firebaseStorage().ref(path).delete().catch((deleteError) =>
+   console.error("Could not remove a partial verification upload:", deleteError)
+  )));
+  if (status) status.textContent = t(error?.message === "image_too_large" ? "image_too_large" : "verification_upload_failed");
+ } finally {
+  if (button) button.disabled = false;
+ }
+}
+window.uploadVerificationDocuments = uploadVerificationDocuments;
 
 function copyInviteCode() {
  const user = getActiveUser();
@@ -4037,11 +4180,13 @@ function renderSupportMessages() {
  const list = appState.messages[user.id] || [];
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "admin" : "user"}">
-   ${m.photoDataUrl ? `<img src="${m.photoDataUrl}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="Attachment" />` : ""}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
    <div class="chat-meta">${escapeHtml(m.time || "")}</div>
   </div>
  `).join("");
+ renderStoredImages(box);
  box.scrollTop = box.scrollHeight;
 }
 
@@ -4119,36 +4264,47 @@ function insertBankCardToChat(role, accId) {
   }
 }
 
-function handleChatPhotoUpload(event, role) {
-  if (role === "user" && !requireAuthenticatedUser()) {
-   if (event?.target) event.target.value = "";
-   return;
-  }
-  const file = event?.target?.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const dataUrl = String(reader.result || "");
-    if (role === "admin" && activeAdminCsUserId) {
-      appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
-      appState.messages[activeAdminCsUserId].push({ sender: "admin", text: "", photoDataUrl: dataUrl, time: nowTimeStr() });
-      saveState();
-      if (typeof window.syncAllUI === "function") window.syncAllUI();
-      renderAdminCsMessages();
-    } else {
-      const user = getActiveUser();
-      if (!user) return;
-      appState.messages[user.id] = appState.messages[user.id] || [];
-      appState.messages[user.id].push({ sender: "user", text: "", photoDataUrl: dataUrl, time: nowTimeStr() });
-      saveState();
-      if (typeof window.syncAllUI === "function") window.syncAllUI();
-      renderSupportMessages();
-    }
-  };
- reader.readAsDataURL(file);
- event.target.value = "";
+async function handleChatPhotoUpload(event, role) {
+ const input = event?.target;
+ const file = input?.files?.[0];
+ if (!file) return;
+ if (role === "user" && !requireAuthenticatedUser()) {
+  input.value = "";
+  return;
+ }
+ if (role === "admin" && !isAdminLoggedIn) {
+  input.value = "";
+  return;
+ }
+ const user = role === "admin"
+  ? appState.users.find((item) => item.id === activeAdminCsUserId)
+  : getActiveUser();
+ if (!user?.firebaseUid || !firebaseStorage()) {
+  input.value = "";
+  displayImageUploadError(new Error("verification_upload_failed"), "verification_upload_failed");
+  return;
+ }
+ try {
+  const blob = await compressUploadImage(file, 1600);
+  const photoStoragePath = await uploadPrivateImage(user.firebaseUid, "chat", blob);
+  appState.messages[user.id] = appState.messages[user.id] || [];
+  appState.messages[user.id].push({
+   id: makePlatformEventId("MSG"),
+   sender: role === "admin" ? "admin" : "user",
+   text: "",
+   photoStoragePath,
+   time: nowTimeStr()
+  });
+  saveState();
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+  if (role === "admin") renderAdminCsMessages();
+  else renderSupportMessages();
+ } catch (error) {
+  displayImageUploadError(error, "verification_upload_failed");
+ } finally {
+  if (input) input.value = "";
+ }
 }
-;
 function syncAdminVisibility() {
  const gate = document.getElementById("adminLoginGate");
  const consoleEl = document.getElementById("adminConsole");
@@ -4161,46 +4317,52 @@ function syncAdminVisibility() {
  }
 }
 
-function verifyAdminStep1() {
- const phone = (document.getElementById("adminPhoneInput")?.value || "").trim();
+async function verifyAdminStep1() {
+ const email = (document.getElementById("adminPhoneInput")?.value || "").trim().toLowerCase();
  const pass = document.getElementById("adminPassInput")?.value || "";
  const errEl = document.getElementById("adminLoginErr");
- if (phone === DEFAULT_ADMIN_CREDS.phone && pass === DEFAULT_ADMIN_CREDS.pass) {
-  if (errEl) errEl.textContent = "";
-  document.getElementById("adminStep1Box")?.classList.add("hidden");
-  document.getElementById("adminStep2Box")?.classList.remove("hidden");
-  document.getElementById("adminPinInput")?.focus();
- } else {
-  if (errEl) errEl.textContent = "Invalid admin phone or password.";
+ const auth = window.TB_FIREBASE_AUTH;
+ if (errEl) errEl.textContent = "";
+ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (errEl) errEl.textContent = "Enter the authorized staff email address.";
+  return;
  }
-}
-
-function backToAdminStep1() {
- document.getElementById("adminStep2Box")?.classList.add("hidden");
- document.getElementById("adminStep1Box")?.classList.remove("hidden");
- const pinErr = document.getElementById("adminPinErr");
- if (pinErr) pinErr.textContent = "";
+ if (!auth) {
+  if (errEl) errEl.textContent = "Authentication service is unavailable.";
+  return;
+ }
+ try {
+  const credential = await auth.signInWithEmailAndPassword(email, pass);
+  const token = await credential.user.getIdTokenResult(true);
+  if (token.claims.staff !== true) {
+   await auth.signOut();
+   throw new Error("This account is not authorized for the staff console.");
+  }
+  isAdminLoggedIn = true;
+  await setFirebaseUserSession(credential.user, false);
+  closeModal("authModal");
+  showPage("adminPage");
+  syncAdminVisibility();
+  renderAdminAll();
+ } catch (error) {
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+ }
 }
 
 function completeAdminLogin() {
- const pin = (document.getElementById("adminPinInput")?.value || "").trim();
- const errEl = document.getElementById("adminPinErr");
- if (pin === DEFAULT_ADMIN_CREDS.pin) {
-  if (errEl) errEl.textContent = "";
-  isAdminLoggedIn = true;
-  localStorage.setItem(STORAGE_KEYS.adminAuth, "1");
-  syncAdminVisibility();
-  renderAdminAll();
- } else {
-  if (errEl) errEl.textContent = "Invalid 4-digit PIN.";
- }
+ return verifyAdminStep1();
 }
 
-function logoutAdmin() {
+async function logoutAdmin() {
+ const auth = window.TB_FIREBASE_AUTH;
+ try {
+  if (auth?.currentUser) await auth.signOut();
+ } catch (error) {
+  console.error("Staff sign-out failed:", error);
+  showCenterRoundedAlert("Sign out failed. Please try again.", "", true);
+  return;
+ }
  isAdminLoggedIn = false;
- localStorage.removeItem(STORAGE_KEYS.adminAuth);
- document.getElementById("adminStep2Box")?.classList.add("hidden");
- document.getElementById("adminStep1Box")?.classList.remove("hidden");
  syncAdminVisibility();
 }
 
@@ -4321,7 +4483,7 @@ function updateDropHoldBanner() {
 function handleReeschAdmin() {
  saveState();
  renderAdminAll();
- showCenterRoundedAlert("Refreshed", "Admin console data synchronized.");
+ showCenterRoundedAlert("Refreshed", "Operations console data synchronized.");
 }
 
 function saveAllAdminChanges() {
@@ -4565,11 +4727,13 @@ function renderAdminCsMessages() {
  const list = appState.messages[u.id] || [];
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "user" : "admin"}">
-   ${m.photoDataUrl ? `<img src="${m.photoDataUrl}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="Attachment" />` : ""}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
    <div class="chat-meta">${escapeHtml(m.time || "")}</div>
   </div>
  `).join("");
+ renderStoredImages(box);
  box.scrollTop = box.scrollHeight;
 }
 
@@ -4865,13 +5029,35 @@ function syncUserUI() {
   if (invEl) invEl.textContent = user.inviteCode || "-";
   if (linkEl) linkEl.textContent = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(user.inviteCode || "")}`;
 
-  if (user.avatarDataUrl && avImg && avDiv) {
-   avImg.src = user.avatarDataUrl;
+  if ((user.avatarDataUrl || user.avatarStoragePath) && avImg && avDiv) {
+   if (user.avatarStoragePath) {
+    avImg.removeAttribute("src");
+    avImg.dataset.storagePath = user.avatarStoragePath;
+   } else {
+    delete avImg.dataset.storagePath;
+    avImg.src = user.avatarDataUrl;
+   }
    avImg.classList.remove("hidden");
    avDiv.classList.add("hidden");
+   renderStoredImages(avImg.parentElement || document);
   } else if (avImg && avDiv) {
+   delete avImg.dataset.storagePath;
    avImg.classList.add("hidden");
    avDiv.classList.remove("hidden");
+  }
+  const verificationMark = document.getElementById("profileVerificationMark");
+  const verificationLabel = document.querySelector(".verification-status-row strong");
+  const verified = user.verified === true || user.verificationStatus === "verified";
+  if (verificationMark) {
+   verificationMark.classList.toggle("is-verified", verified);
+   verificationMark.classList.toggle("is-unverified", !verified);
+   verificationMark.setAttribute("aria-label", t(verified ? "verification_status_verified" : "verification_status_unverified"));
+  }
+  if (verificationLabel) {
+   const key = verified ? "verification_status_verified" : user.verificationStatus === "pending"
+    ? "verification_status_pending"
+    : "verification_status_unverified";
+   verificationLabel.textContent = t(key);
   }
 
   if (suspBox && suspReason) {
@@ -5026,11 +5212,15 @@ document.addEventListener("DOMContentLoaded", () => {
           saveState();
         }
         currentSessionUserId = null;
+        isAdminLoggedIn = false;
+        window.TB_DISCONNECT_SCOPED_USER?.();
         localStorage.removeItem(STORAGE_KEYS.session);
         syncAllUI();
       } catch (error) {
         console.error("Firebase authentication session could not be restored:", error);
         currentSessionUserId = null;
+        isAdminLoggedIn = false;
+        window.TB_DISCONNECT_SCOPED_USER?.();
         localStorage.removeItem(STORAGE_KEYS.session);
         showCenterRoundedAlert(getFirebaseAuthErrorMessage(error));
         syncAllUI();
@@ -5038,10 +5228,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   } else {
     currentSessionUserId = null;
+    isAdminLoggedIn = false;
+    window.TB_DISCONNECT_SCOPED_USER?.();
     localStorage.removeItem(STORAGE_KEYS.session);
-  }
-  if (localStorage.getItem(STORAGE_KEYS.adminAuth) === "1") {
-    isAdminLoggedIn = true;
   }
   if (typeof syncAllUI === "function") {
     syncAllUI();

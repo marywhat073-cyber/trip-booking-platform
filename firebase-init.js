@@ -8,6 +8,8 @@ if (!window.firebase.apps.length) {
 
 window.TB_FIREBASE_AUTH = window.firebase.auth();
 window.TB_FIREBASE_DB = window.firebase.database();
+window.TB_FIREBASE_STORAGE = window.firebase.storage();
+window.TB_FIREBASE_FUNCTIONS = window.firebase.functions();
 window.TB_PLATFORM_STATE_READY = new Promise((resolve) => {
  window.TB_RESOLVE_PLATFORM_STATE = resolve;
 });

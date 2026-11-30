@@ -1,0 +1,47 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      ".read": "auth != null && auth.token.staff === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.staff === true)",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.staff === true)"
+      }
+    },
+    "conversations": {
+      ".read": "auth != null && auth.token.staff === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.staff === true)",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.staff === true)"
+      }
+    },
+    "transactions": {
+      ".read": "auth != null && auth.token.staff === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.staff === true)",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.staff === true)"
+      }
+    },
+    "platform": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.staff === true"
+    },
+    "tb_platform_state_v3": {
+      ".read": "auth != null && auth.token.staff === true",
+      ".write": "auth != null && auth.token.staff === true"
+    },
+    "tb_public_code_reservations": {
+      "$namespace": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
+        }
+      }
+    },
+    "referralRedemptions": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}
