@@ -2870,20 +2870,34 @@ async function ensurePublicCodeMigration(authUid) {
  }
 }
 
-function getFirebaseAuthErrorMessage(error) {
- const code = error && error.code;
+function getFirebaseAuthErrorMessage(error, purpose = "general") {
+ const code = typeof error?.code === "string" ? error.code : "";
+ if (purpose === "signin") {
+  const invalidCredentials = new Set([
+   "auth/user-not-found",
+   "auth/wrong-password",
+   "auth/invalid-credential",
+   "auth/invalid-email",
+   "auth/missing-password"
+  ]);
+  if (invalidCredentials.has(code)) return t("auth_invalid_credentials");
+  if (code === "auth/too-many-requests") return t("auth_too_many_attempts");
+  if (code === "auth/network-request-failed") return t("auth_network_error");
+  console.error("Firebase sign-in failed:", code || "unknown");
+  return t("auth_service_unavailable");
+ }
+
  const messages = {
   "auth/email-already-in-use": "This email already has a Firebase account. Please sign in.",
-  "auth/operation-not-allowed": "Email and password sign-in is not enabled for this Firebase project.",
+  "auth/operation-not-allowed": t("auth_service_unavailable"),
   "auth/invalid-email": "Please enter a valid email address.",
   "auth/weak-password": "Password must be at least 6 characters.",
-  "auth/user-not-found": "Invalid email or password.",
-  "auth/wrong-password": "Invalid email or password.",
-  "auth/invalid-credential": "Invalid email or password.",
-  "auth/too-many-requests": "Too many attempts. Please wait and try again.",
-  "auth/network-request-failed": "Network error. Check your connection and try again."
+  "auth/too-many-requests": t("auth_too_many_attempts"),
+  "auth/network-request-failed": t("auth_network_error")
  };
- return messages[code] || (error && error.message) || "Authentication failed. Please try again.";
+ if (messages[code]) return messages[code];
+ console.error("Firebase authentication failed:", code || "unknown");
+ return t("auth_service_unavailable");
 }
 
 const INVITE_SIGNUP_BONUS = 18;
@@ -3167,13 +3181,13 @@ async function loginUser() {
 
  const email = idInput.toLowerCase();
  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  if (errEl) errEl.textContent = "Please sign in with your email address.";
+  if (errEl) errEl.textContent = t("auth_invalid_credentials");
   return;
  }
 
  const auth = window.TB_FIREBASE_AUTH;
  if (!auth) {
-  if (errEl) errEl.textContent = "Authentication service is unavailable. Please try again later.";
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
 
@@ -3187,7 +3201,7 @@ async function loginUser() {
   closeModal("authModal");
   playPlatformSound("login");
  } catch (error) {
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
  } finally {
   if (submitButton) submitButton.disabled = false;
  }
@@ -4324,11 +4338,11 @@ async function verifyAdminStep1() {
  const auth = window.TB_FIREBASE_AUTH;
  if (errEl) errEl.textContent = "";
  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  if (errEl) errEl.textContent = "Enter the authorized staff email address.";
+  if (errEl) errEl.textContent = t("auth_invalid_credentials");
   return;
  }
  if (!auth) {
-  if (errEl) errEl.textContent = "Authentication service is unavailable.";
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
  try {
@@ -4336,7 +4350,8 @@ async function verifyAdminStep1() {
   const token = await credential.user.getIdTokenResult(true);
   if (token.claims.staff !== true) {
    await auth.signOut();
-   throw new Error("This account is not authorized for the staff console.");
+   if (errEl) errEl.textContent = t("auth_invalid_credentials");
+   return;
   }
   isAdminLoggedIn = true;
   await setFirebaseUserSession(credential.user, false);
@@ -4345,7 +4360,7 @@ async function verifyAdminStep1() {
   syncAdminVisibility();
   renderAdminAll();
  } catch (error) {
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
  }
 }
 
