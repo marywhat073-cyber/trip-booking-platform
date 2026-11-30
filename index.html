@@ -848,12 +848,18 @@
    <form id="loginForm" onsubmit="event.preventDefault();loginUser();">
     <div class="field">
      <label data-i18n="lbl_phone_email">Phone or Email</label>
-     <input id="loginPhone" type="text" placeholder="Enter email or staff sign-in phone" autocomplete="username" required />
+     <input id="loginPhone" type="text" data-i18n-placeholder="lbl_phone_email" placeholder="Phone or email" autocomplete="username" oninput="handleLoginIdentifierInput()" required />
     </div>
-    <div class="field">
+    <div id="loginPasswordField" class="field">
      <label data-i18n="lbl_password">Password</label>
      <input id="loginPassword" type="password" placeholder="Enter password" autocomplete="current-password" required />
     </div>
+    <div id="phoneLoginCodeField" class="field hidden">
+     <label data-i18n="phone_code_label">SMS verification code</label>
+     <input id="phoneLoginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-placeholder="phone_code_placeholder" placeholder="Enter the 6-digit code" />
+    </div>
+    <div id="phoneLoginStatus" class="small muted" role="status" aria-live="polite"></div>
+    <div id="phoneAuthRecaptcha"></div>
     <div id="loginErr" class="error-text"></div>
     <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
    </form>
