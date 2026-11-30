@@ -838,55 +838,61 @@
     <button type="button" class="close-x" onclick="closeModal('authModal')">✕</button>
    </div>
 
-   <p class="small muted" data-i18n="auth_migration_note">ရှိပြီးသားအကောင့်ကို ပြန်လည်ချိတ်ဆက်ရန် အရင်သုံးခဲ့သော Email နှင့် ဖုန်းနံပါတ်ဖြင့် အကောင့်ဖွင့်ပြီး စကားဝှက်အသစ် သတ်မှတ်ပါ။</p>
-
    <div style="display:flex;gap:8px;margin-bottom:14px">
     <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
     <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </div>
 
-   <form id="loginForm" onsubmit="event.preventDefault();loginUser();">
-    <div class="field">
-     <label data-i18n="lbl_phone_email">Phone or Email</label>
-     <input id="loginPhone" type="text" data-i18n-placeholder="lbl_phone_email" placeholder="Phone or email" autocomplete="username" oninput="handleLoginIdentifierInput()" required />
+   <form id="loginForm" novalidate onsubmit="event.preventDefault();loginUser();">
+    <div id="loginPhoneField" class="field auth-field">
+     <label for="loginPhone" data-i18n="lbl_phone">Phone</label>
+     <div class="auth-phone-input">
+      <select id="loginCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('login')"></select>
+      <input id="loginPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('loginPhoneField')" aria-describedby="loginErr" />
+     </div>
     </div>
-    <div id="loginPasswordField" class="field">
-     <label data-i18n="lbl_password">Password</label>
-     <input id="loginPassword" type="password" placeholder="Enter password" autocomplete="current-password" required />
+    <div id="loginPasswordField" class="field auth-field">
+     <label for="loginPassword" data-i18n="lbl_password">Password</label>
+     <input id="loginPassword" type="password" data-i18n-placeholder="password_placeholder" placeholder="Enter password" autocomplete="current-password" oninput="clearAuthFieldError('loginPasswordField')" aria-describedby="loginErr" />
     </div>
-    <div id="phoneLoginCodeField" class="field hidden">
-     <label data-i18n="phone_code_label">SMS verification code</label>
-     <input id="phoneLoginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-placeholder="phone_code_placeholder" placeholder="Enter the 6-digit code" />
-    </div>
-    <div id="phoneLoginStatus" class="small muted" role="status" aria-live="polite"></div>
-    <div id="phoneAuthRecaptcha"></div>
     <div id="loginErr" class="error-text"></div>
     <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
    </form>
 
-   <form id="registerForm" class="hidden" onsubmit="event.preventDefault();registerUser();">
-    <div class="field">
-     <label data-i18n="lbl_fullname">Full Name</label>
-     <input id="regName" type="text" placeholder="Enter full name" autocomplete="name" required />
+   <form id="registerForm" class="hidden" novalidate onsubmit="event.preventDefault();registerUser();">
+    <div id="registerDetailsFields">
+     <div id="regNameField" class="field auth-field">
+      <label for="regName" data-i18n="lbl_fullname">Full Name</label>
+      <input id="regName" type="text" data-i18n-placeholder="name_placeholder" placeholder="Enter full name" autocomplete="name" oninput="clearAuthFieldError('regNameField')" />
+     </div>
+     <div id="regPhoneField" class="field auth-field">
+      <label for="regPhone" data-i18n="lbl_phone">Phone</label>
+      <div class="auth-phone-input">
+       <select id="regCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('register')"></select>
+       <input id="regPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('regPhoneField')" aria-describedby="regErr" />
+      </div>
+     </div>
+     <div id="regPasswordField" class="field auth-field">
+      <label for="regPassword" data-i18n="lbl_pass_create">Password (min 6 chars)</label>
+      <input id="regPassword" type="password" data-i18n-placeholder="password_create_placeholder" placeholder="Create password" autocomplete="new-password" minlength="6" oninput="clearAuthFieldError('regPasswordField')" aria-describedby="regErr" />
+     </div>
+     <div id="regInviteField" class="field auth-field">
+      <label for="regInvite" data-i18n="lbl_invite_opt">Invite code (optional)</label>
+      <input id="regInvite" type="text" data-i18n-placeholder="reg_invite_placeholder" placeholder="Optional — enter an invite code" autocomplete="off" />
+     </div>
+     <div id="regTermsField" class="auth-terms auth-field">
+      <input id="regTerms" type="checkbox" onchange="clearAuthFieldError('regTermsField')" aria-describedby="regErr" />
+      <label for="regTerms" data-i18n="auth_terms_agreement">I agree to the platform's terms and conditions.</label>
+     </div>
     </div>
-    <div class="field">
-     <label data-i18n="lbl_phone_opt">Phone (optional if Email provided)</label>
-     <input id="regPhone" type="tel" placeholder="e.g. 09xxxxxxxxx" autocomplete="tel" />
+    <div id="regVerificationField" class="field auth-field hidden">
+     <label for="regVerificationCode" data-i18n="phone_code_label">SMS verification code</label>
+     <input id="regVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-placeholder="phone_code_placeholder" placeholder="Enter the 6-digit code" oninput="clearAuthFieldError('regVerificationField')" aria-describedby="regErr" />
     </div>
-    <div class="field">
-     <label data-i18n="lbl_email_opt">Email (required)</label>
-     <input id="regEmail" type="email" placeholder="e.g. name@example.com" autocomplete="email" required />
-    </div>
-    <div class="field">
-     <label data-i18n="lbl_invite_opt">Invite Code (Optional — Valid code e.g. TPxxxx gives $18 bonus)</label>
-     <input id="regInvite" type="text" placeholder="Optional invite code (e.g. TPxxxx)" />
-    </div>
-    <div class="field">
-     <label data-i18n="lbl_pass_create">Password (min 6 chars)</label>
-     <input id="regPassword" type="password" placeholder="Create password" autocomplete="new-password" minlength="6" required />
-    </div>
+    <div id="regPhoneStatus" class="small muted" role="status" aria-live="polite"></div>
+    <div id="registerPhoneRecaptcha"></div>
     <div id="regErr" class="error-text"></div>
-    <button type="submit" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
+    <button type="submit" id="registerSubmitBtn" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </form>
   </div>
  </div>
@@ -1159,6 +1165,7 @@
  <script src="firebase-config.js"></script>
  <script src="firebase-init.js"></script>
  <script src="language-catalog.js"></script>
+ <script src="phone-country-metadata.js"></script>
  <script src="language-translations.js"></script>
  <script src="app.js"></script>
  <script src="firebase-sync.js"></script>

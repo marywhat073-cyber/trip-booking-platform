@@ -1141,6 +1141,7 @@ function changeLanguage(lang) {
  if (sel) sel.value = safeLang;
  localStorage.setItem("tb_preferred_lang", safeLang);
  setLanguageDirection(safeLang);
+ refreshPhoneCountrySelectors();
  syncAllUI();
  applyTranslations();
 }
@@ -1504,9 +1505,9 @@ let appState = (function loadInitialState() {
 let currentSessionUserId = null;
 let firebaseRegistrationInProgress = false;
 let phoneLoginInProgress = false;
-let phoneLoginConfirmation = null;
-let phoneLoginNumber = "";
-let phoneLoginRecaptcha = null;
+let registerPhoneConfirmation = null;
+let registerPhoneRecaptcha = null;
+let pendingPhoneRegistration = null;
 let isAdminLoggedIn = false;
 let showAllHotelsFlag = false;
 let heroSlideIndex = 0;
@@ -2790,7 +2791,7 @@ function switchAuthMode(mode) {
  const titleEl = document.getElementById("authTitle");
  const loginErr = document.getElementById("loginErr");
  const regErr = document.getElementById("regErr");
- resetPhoneLoginChallenge();
+ clearRegistrationPhoneChallenge();
  if (loginErr) loginErr.textContent = "";
  if (regErr) regErr.textContent = "";
 
@@ -2802,7 +2803,6 @@ function switchAuthMode(mode) {
   regForm?.classList.add("hidden");
   loginForm?.classList.remove("hidden");
   if (titleEl) titleEl.textContent = t("btn_login");
-  handleLoginIdentifierInput();
  }
 }
 
@@ -2931,11 +2931,13 @@ async function ensurePublicCodeMigration(authUid) {
  }
 }
 
+const SIGNIN_ERROR_MESSAGE = "အကောင့်အချက်အလက် မှားနေပါသည်";
+
 function getFirebaseAuthErrorMessage(error, purpose = "general") {
  const code = typeof error?.code === "string" ? error.code : "";
  if (purpose === "signin") {
   console.error("Firebase sign-in failed:", code || "unknown");
-  return t("auth_invalid_credentials");
+  return SIGNIN_ERROR_MESSAGE;
  }
  if ([
   "auth/invalid-phone-number",
@@ -2961,6 +2963,25 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
 }
 
 const INVITE_SIGNUP_BONUS = 18;
+const PHONE_LOGIN_EMAIL_DOMAIN = "@phone.tripbooking.invalid";
+
+function getPhoneLoginEmail(phone) {
+ const digits = String(phone || "").replace(/\D/g, "");
+ return digits ? `phone.${digits}${PHONE_LOGIN_EMAIL_DOMAIN}` : "";
+}
+
+function getPhoneFromLoginEmail(email) {
+ const normalizedEmail = String(email || "").trim().toLowerCase();
+ const prefix = "phone.";
+ if (!normalizedEmail.startsWith(prefix) || !normalizedEmail.endsWith(PHONE_LOGIN_EMAIL_DOMAIN)) return "";
+ const digits = normalizedEmail.slice(prefix.length, -PHONE_LOGIN_EMAIL_DOMAIN.length);
+ return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : "";
+}
+
+function getPublicFirebaseEmail(firebaseUser) {
+ const email = String(firebaseUser?.email || "").trim().toLowerCase();
+ return email.endsWith(PHONE_LOGIN_EMAIL_DOMAIN) ? "" : email;
+}
 
 function creditReferralBonuses(inviter, invitee, inviteeFirebaseUid) {
  const referralUid = String(inviteeFirebaseUid || "").trim();
@@ -3001,7 +3022,7 @@ function creditReferralBonuses(inviter, invitee, inviteeFirebaseUid) {
 }
 
 function getOrCreateFirebaseUserProfile(firebaseUser) {
- const email = String(firebaseUser.email || "").trim().toLowerCase();
+ const email = getPublicFirebaseEmail(firebaseUser);
  let user = appState.users.find((item) =>
   item.firebaseUid === firebaseUser.uid ||
   (email && String(item.email || "").trim().toLowerCase() === email)
@@ -3044,17 +3065,21 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
  return user;
 }
 
-async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhoneProfile = false) {
+async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhoneProfile = false, expectedPhone = "") {
  const token = await firebaseUser.getIdTokenResult();
- isAdminLoggedIn = token.claims.staff === true;
+ const staffClaim = token.claims.staff === true;
+ isAdminLoggedIn = false;
  if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
   await window.TB_PREPARE_SCOPED_USER(firebaseUser);
  }
- if (requirePhoneProfile && firebaseUser.phoneNumber) {
+ if (requirePhoneProfile) {
   const linkedProfile = (appState.users || []).find((item) => item.firebaseUid === firebaseUser.uid);
   const authPhone = normalizePhoneForAuth(firebaseUser.phoneNumber);
   const profilePhone = normalizePhoneForAuth(linkedProfile?.phone);
-  if (!linkedProfile || !authPhone || authPhone !== profilePhone) {
+  const requestedPhone = normalizePhoneForAuth(expectedPhone);
+  if (!linkedProfile || !authPhone || !profilePhone || !requestedPhone ||
+      authPhone !== profilePhone || authPhone !== requestedPhone) {
+   window.TB_DISCONNECT_SCOPED_USER?.();
    const error = new Error("The authenticated phone is not linked to this profile.");
    error.code = "auth/phone-profile-mismatch";
    throw error;
@@ -3062,6 +3087,8 @@ async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhonePro
  }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
  if (user.banned) {
+  isAdminLoggedIn = false;
+  window.TB_DISCONNECT_SCOPED_USER?.();
   await window.TB_FIREBASE_AUTH.signOut();
   throw new Error("This account has been banned.");
  }
@@ -3085,168 +3112,168 @@ async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhonePro
  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
   window.TB_CONNECT_SCOPED_USER(firebaseUser);
  }
+ isAdminLoggedIn = staffClaim;
  syncAdminVisibility();
  syncAllUI();
  return user;
 }
 
 async function registerUser() {
- const name = (document.getElementById("regName")?.value || "").trim();
- const phone = (document.getElementById("regPhone")?.value || "").trim();
- const email = (document.getElementById("regEmail")?.value || "").trim().toLowerCase();
- const invite = (document.getElementById("regInvite")?.value || "").trim();
- const password = document.getElementById("regPassword")?.value || "";
  const errEl = document.getElementById("regErr");
-
- if (!name) {
-  if (errEl) errEl.textContent = "Please enter full name.";
-  return;
- }
- if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  if (errEl) errEl.textContent = "Please enter a valid email address.";
-  return;
- }
- const normalizedPhone = phone ? normalizePhoneForAuth(phone) : "";
- if (phone && !normalizedPhone) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
-  return;
- }
- if (password.length < 6) {
-  if (errEl) errEl.textContent = "Password must be at least 6 characters.";
-  return;
- }
- if (invite && !/^[a-z0-9_-]{4,32}$/i.test(invite)) {
-  if (errEl) errEl.textContent = "Invite code format is not valid.";
-  return;
- }
-
- if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-
- const emailProfile = appState.users.find((user) =>
-  String(user.email || "").trim().toLowerCase() === email
- );
- const phoneProfile = normalizedPhone && appState.users.find((user) =>
-  normalizePhoneForAuth(user.phone) === normalizedPhone
- );
- if (emailProfile && phoneProfile && emailProfile !== phoneProfile) {
-  if (errEl) errEl.textContent = "This email and phone belong to different profiles. Contact support.";
-  return;
- }
- const existingProfile = emailProfile || phoneProfile || null;
- if (existingProfile) {
-  const existingEmail = String(existingProfile.email || "").trim().toLowerCase();
-  const existingPhone = normalizePhoneForAuth(existingProfile.phone);
-  if ((existingEmail && existingEmail !== email) ||
-      (existingPhone && normalizedPhone && existingPhone !== normalizedPhone)) {
-   if (errEl) errEl.textContent = "Enter the email and phone number already linked to this profile.";
-   return;
-  }
- }
- if (existingProfile && existingProfile.firebaseUid) {
-  if (errEl) errEl.textContent = "This profile is already connected to an account. Please sign in.";
-  return;
- }
-
  const auth = window.TB_FIREBASE_AUTH;
  if (!auth) {
-  if (errEl) errEl.textContent = "Authentication service is unavailable. Please try again later.";
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
+  return;
+ }
+ const submitButton = document.getElementById("registerSubmitBtn");
+ if (submitButton && submitButton.disabled) return;
+ if (errEl) errEl.textContent = "";
+ if (!pendingPhoneRegistration) {
+  const name = (document.getElementById("regName")?.value || "").trim();
+  const region = document.getElementById("regCountryCode")?.value || "";
+  const phoneInput = document.getElementById("regPhone")?.value || "";
+  const phone = normalizePhoneForCountry(region, phoneInput);
+  const password = document.getElementById("regPassword")?.value || "";
+  const invite = (document.getElementById("regInvite")?.value || "").trim();
+  const acceptedTerms = document.getElementById("regTerms")?.checked === true;
+  const invalidFields = [];
+
+  if (!name) invalidFields.push("regNameField");
+  if (!phone) invalidFields.push("regPhoneField");
+  if (password.length < 6) invalidFields.push("regPasswordField");
+  if (!acceptedTerms) invalidFields.push("regTermsField");
+  if (invite && !/^[a-z0-9_-]{4,32}$/i.test(invite)) invalidFields.push("regInviteField");
+  invalidFields.forEach(shakeAuthField);
+  if (invalidFields.length) {
+   if (errEl) errEl.textContent = !acceptedTerms
+    ? t("auth_terms_required")
+    : t("auth_invalid_credentials");
+   document.querySelector(`#${invalidFields[0]} input, #${invalidFields[0]} select`)?.focus();
+   return;
+  }
+
+  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
+  if (submitButton) submitButton.disabled = true;
+  firebaseRegistrationInProgress = true;
+  try {
+   registerPhoneConfirmation = await auth.signInWithPhoneNumber(phone, getRegisterPhoneRecaptcha());
+   pendingPhoneRegistration = { name, phone, password, invite };
+   document.getElementById("registerDetailsFields")?.classList.add("auth-details-locked");
+   document.querySelectorAll("#registerDetailsFields input, #registerDetailsFields select")
+    .forEach((input) => { input.disabled = true; });
+   document.getElementById("regVerificationField")?.classList.remove("hidden");
+   setRegisterPhoneStatus("phone_code_sent");
+   setRegisterButtonTranslation("reg_phone_verify_button");
+   document.getElementById("regVerificationCode")?.focus();
+  } catch (error) {
+   if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
+  } finally {
+   firebaseRegistrationInProgress = false;
+   if (submitButton) submitButton.disabled = false;
+  }
   return;
  }
 
- const hasBonus = Boolean(invite) && !existingProfile;
- const submitButton = document.querySelector("#registerForm button[type='submit']");
- if (submitButton && submitButton.disabled) return;
+ const verificationCode = (document.getElementById("regVerificationCode")?.value || "").trim();
+ if (!/^\d{6}$/.test(verificationCode)) {
+  shakeAuthField("regVerificationField");
+  if (errEl) errEl.textContent = t("auth_invalid_credentials");
+  document.getElementById("regVerificationCode")?.focus();
+  return;
+ }
+
  if (submitButton) submitButton.disabled = true;
- if (errEl) errEl.textContent = "";
  firebaseRegistrationInProgress = true;
- let credentialCreated = false;
- let referralBonusCredited = false;
- auth.createUserWithEmailAndPassword(email, password).then(async (credential) => {
-  credentialCreated = true;
-  await ensurePublicCodeMigration(credential.user.uid);
-  let user = existingProfile;
-  if (user) {
-   user.name = name || user.name;
-   user.phone = normalizedPhone || user.phone || "";
-   user.email = email;
-   user.firebaseUid = credential.user.uid;
-   user.history = Array.isArray(user.history) ? user.history : [];
-   user.history.unshift({ ts: nowTimeStr(), text: "Account access restored with Firebase Authentication" });
-  } else {
-   user = {
-    id: "USR-" + String(credential.user.uid).toUpperCase(),
-    name,
-    phone: normalizedPhone,
-    email,
-    firebaseUid: credential.user.uid,
-    accountId: "",
-    inviteCode: "",
-    referredBy: hasBonus ? invite.toUpperCase() : "",
-    balance: 0,
-    negativeAmount: 0,
-    profitBox: 0,
-    cycleProfit: 0,
-    completedOrders: 0,
-    isPlacingOrder: false,
-    suspended: false,
-    suspendReason: "",
-    banned: false,
-    online: true,
-    avatarDataUrl: "",
-    boundBank: null,
-    catchRules: [],
-    demoRewardCredits: 0,
-    demoMarketPoints: 1000,
-    demoMarketBets: [],
-    history: [{ ts: nowTimeStr(), text: "Account registered" }]
-   };
-   const { accountIds, inviteCodes } = getUsedPublicCodes(user);
-   await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
-   appState.users.push(user);
+ let verifiedPhoneUser = null;
+ try {
+  const phoneCredential = await registerPhoneConfirmation.confirm(verificationCode);
+  verifiedPhoneUser = phoneCredential.user;
+  if (window.TB_PREPARE_SCOPED_USER) await window.TB_PREPARE_SCOPED_USER(verifiedPhoneUser);
+  if (appState.users.some((user) => user.firebaseUid === verifiedPhoneUser.uid)) {
+   const error = new Error("Phone account already exists.");
+   error.code = "auth/invalid-credential";
+   throw error;
   }
-  if (user && !user.publicCodesReserved) {
-   const { accountIds, inviteCodes } = getUsedPublicCodes(user);
-   await ensurePublicCodesForUser(user, credential.user.uid, accountIds, inviteCodes);
+
+  const emailProvider = window.firebase?.auth?.EmailAuthProvider;
+  if (!emailProvider || typeof verifiedPhoneUser.linkWithCredential !== "function") {
+   throw new Error("Password sign-in is unavailable.");
   }
-  await setFirebaseUserSession(credential.user, false);
+  const alias = getPhoneLoginEmail(pendingPhoneRegistration.phone);
+  const emailCredential = emailProvider.credential(alias, pendingPhoneRegistration.password);
+  const linkedCredential = await verifiedPhoneUser.linkWithCredential(emailCredential);
+  const hasBonus = Boolean(pendingPhoneRegistration.invite);
+  const user = {
+   id: "USR-" + String(linkedCredential.user.uid).toUpperCase(),
+   name: pendingPhoneRegistration.name,
+   phone: pendingPhoneRegistration.phone,
+   email: "",
+   firebaseUid: linkedCredential.user.uid,
+   accountId: "",
+   inviteCode: "",
+   referredBy: hasBonus ? pendingPhoneRegistration.invite.toUpperCase() : "",
+   balance: 0,
+   negativeAmount: 0,
+   profitBox: 0,
+   cycleProfit: 0,
+   completedOrders: 0,
+   isPlacingOrder: false,
+   suspended: false,
+   suspendReason: "",
+   banned: false,
+   online: true,
+   avatarDataUrl: "",
+   boundBank: null,
+   catchRules: [],
+   demoRewardCredits: 0,
+   demoMarketPoints: 1000,
+   demoMarketBets: [],
+   history: [{ ts: nowTimeStr(), text: "Account registered" }]
+  };
+  const { accountIds, inviteCodes } = getUsedPublicCodes(user);
+  await ensurePublicCodesForUser(user, linkedCredential.user.uid, accountIds, inviteCodes);
+  appState.users.push(user);
+  await setFirebaseUserSession(linkedCredential.user, false, true, pendingPhoneRegistration.phone);
+
+  let referralBonusCredited = false;
   if (hasBonus) {
    try {
     if (!window.TB_FIREBASE_FUNCTIONS) throw new Error("Referral service is unavailable.");
     const applyReferral = window.TB_FIREBASE_FUNCTIONS.httpsCallable("applyReferralBonus");
-    const result = await applyReferral({ inviteCode: invite });
+    const result = await applyReferral({ inviteCode: pendingPhoneRegistration.invite });
     referralBonusCredited = result.data?.credited === true;
-    if (referralBonusCredited && typeof window.TB_PREPARE_SCOPED_USER === "function") {
-     await window.TB_PREPARE_SCOPED_USER(credential.user);
-     window.TB_CONNECT_SCOPED_USER?.(credential.user);
+    if (referralBonusCredited && window.TB_PREPARE_SCOPED_USER) {
+     await window.TB_PREPARE_SCOPED_USER(linkedCredential.user);
+     window.TB_CONNECT_SCOPED_USER?.(linkedCredential.user);
      syncAllUI();
     }
    } catch (referralError) {
     console.error("Referral bonus could not be applied:", referralError);
    }
   }
+
+  clearRegistrationPhoneChallenge();
   closeModal("authModal");
   showRegSuccessToast(referralBonusCredited
    ? t("reg_invite_success")
    : hasBonus ? t("reg_referral_pending") : t("reg_success_sub"));
   playPlatformSound("register");
- }).catch(async (error) => {
-  if (credentialCreated && auth.currentUser) {
+ } catch (error) {
+  if (verifiedPhoneUser && auth.currentUser?.uid === verifiedPhoneUser.uid) {
    try {
     await auth.signOut();
    } catch (signOutError) {
-    console.error("Could not sign out after code reservation failed:", signOutError);
+    console.error("Could not end the registration session:", signOutError?.code || "unknown");
    }
+   if (error?.code !== "auth/invalid-verification-code") clearRegistrationPhoneChallenge();
+  } else if (error?.code === "auth/code-expired" || error?.code === "auth/session-expired") {
+   clearRegistrationPhoneChallenge();
   }
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
- }).finally(() => {
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
+ } finally {
   firebaseRegistrationInProgress = false;
   if (submitButton) submitButton.disabled = false;
- });
-}
-
-function looksLikePhoneIdentifier(value) {
- const text = normalizePhoneNumerals(String(value || "").trim());
- return Boolean(text) && !text.includes("@") && /^\+?[\d\s().-]+$/.test(text) && /\d/.test(text);
+ }
 }
 
 function normalizePhoneNumerals(value) {
@@ -3257,6 +3284,96 @@ function normalizePhoneNumerals(value) {
     : 0x06f0;
   return String(code - base);
  });
+}
+
+function getPhoneRegionsForLanguages() {
+ const metadata = window.TB_PHONE_COUNTRIES || {};
+ const seen = new Set();
+ return (window.TB_LANGUAGES || []).filter((language) => {
+  const region = language.region;
+  if (!region || region === "INT" || !metadata[region] || seen.has(region)) return false;
+  seen.add(region);
+  return true;
+ });
+}
+
+function getLocalizedRegionName(region) {
+ try {
+  return new Intl.DisplayNames([getCurrentLang()], { type: "region" }).of(region) || region;
+ } catch (_) {
+  try {
+   return new Intl.DisplayNames(["en"], { type: "region" }).of(region) || region;
+  } catch (_) {
+   return region;
+  }
+ }
+}
+
+function refreshPhoneCountrySelectors() {
+ const selectors = [
+  document.getElementById("loginCountryCode"),
+  document.getElementById("regCountryCode")
+ ].filter(Boolean);
+ if (!selectors.length) return;
+ const countries = getPhoneRegionsForLanguages();
+ const languageRegion = (window.TB_LANGUAGES || [])
+  .find((language) => language.code === getCurrentLang())?.region;
+
+ selectors.forEach((select) => {
+  const previousRegion = select.value;
+  const preserveSelection = select.dataset.userSelected === "true" &&
+   countries.some((country) => country.region === previousRegion);
+  const options = document.createDocumentFragment();
+  countries.forEach((country) => {
+   const metadata = window.TB_PHONE_COUNTRIES[country.region];
+   const option = document.createElement("option");
+   option.value = country.region;
+   option.textContent = `${country.flag || "🌐"} +${metadata.dial} · ${getLocalizedRegionName(country.region)}`;
+   options.appendChild(option);
+  });
+  select.replaceChildren(options);
+  select.value = preserveSelection
+   ? previousRegion
+   : countries.some((country) => country.region === languageRegion)
+    ? languageRegion
+    : "MM";
+ });
+}
+
+function initializePhoneCountrySelectors() {
+ document.querySelectorAll("#loginCountryCode, #regCountryCode").forEach((select) => {
+  if (!select.dataset.userSelected) select.dataset.userSelected = "false";
+ });
+ refreshPhoneCountrySelectors();
+}
+
+function normalizePhoneForCountry(region, value) {
+ const metadata = window.TB_PHONE_COUNTRIES?.[region];
+ const text = normalizePhoneNumerals(String(value || "").trim());
+ if (!metadata || !text || !/^\+?[\d\s().-]+$/.test(text)) return "";
+
+ let digits = text.replace(/\D/g, "");
+ const hasInternationalPrefix = text.startsWith("+") || digits.startsWith("00");
+ if (digits.startsWith("00")) digits = digits.slice(2);
+ if (hasInternationalPrefix) {
+  if (!digits.startsWith(metadata.dial)) return "";
+  digits = digits.slice(metadata.dial.length);
+ } else if (digits.startsWith(metadata.dial) &&
+            !metadata.lengths.includes(digits.length) &&
+            metadata.lengths.includes(digits.length - metadata.dial.length)) {
+  digits = digits.slice(metadata.dial.length);
+ }
+
+ if (metadata.prefix &&
+     digits.startsWith(metadata.prefix) &&
+     metadata.lengths.includes(digits.length - metadata.prefix.length)) {
+  digits = digits.slice(metadata.prefix.length);
+ }
+
+ const internationalDigits = `${metadata.dial}${digits}`;
+ if (!metadata.lengths.includes(digits.length) || internationalDigits.length < 8 ||
+     internationalDigits.length > 15) return "";
+ return `+${internationalDigits}`;
 }
 
 function normalizePhoneForAuth(value) {
@@ -3271,78 +3388,84 @@ function normalizePhoneForAuth(value) {
  return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : "";
 }
 
-function setLoginButtonTranslation(key) {
- const button = document.getElementById("loginSubmitBtn");
+function shakeAuthField(fieldId) {
+ const field = document.getElementById(fieldId);
+ if (!field) return;
+ field.setAttribute("aria-invalid", "true");
+ field.classList.remove("auth-invalid");
+ void field.offsetWidth;
+ field.classList.add("auth-invalid");
+}
+
+function clearAuthFieldError(fieldId) {
+ const field = document.getElementById(fieldId);
+ field?.classList.remove("auth-invalid");
+ field?.setAttribute("aria-invalid", "false");
+ const formError = field?.closest("form")?.querySelector(".error-text");
+ if (formError) formError.textContent = "";
+}
+
+function handlePhoneCountryChange(formType) {
+ const fieldId = formType === "register" ? "regPhoneField" : "loginPhoneField";
+ const selectId = formType === "register" ? "regCountryCode" : "loginCountryCode";
+ const select = document.getElementById(selectId);
+ if (select) select.dataset.userSelected = "true";
+ clearAuthFieldError(fieldId);
+ const error = document.getElementById(formType === "register" ? "regErr" : "loginErr");
+ if (error) error.textContent = "";
+}
+
+function setRegisterButtonTranslation(key) {
+ const button = document.getElementById("registerSubmitBtn");
  if (!button) return;
  button.setAttribute("data-i18n", key);
  button.textContent = t(key);
 }
 
-function setPhoneLoginStatus(key = "") {
- const status = document.getElementById("phoneLoginStatus");
+function setRegisterPhoneStatus(key = "") {
+ const status = document.getElementById("regPhoneStatus");
  if (!status) return;
- if (key) {
-  status.setAttribute("data-i18n", key);
-  status.textContent = t(key);
- } else {
-  status.removeAttribute("data-i18n");
-  status.textContent = "";
- }
+ if (key) status.setAttribute("data-i18n", key);
+ else status.removeAttribute("data-i18n");
+ status.textContent = key ? t(key) : "";
 }
 
-function resetPhoneLoginChallenge() {
- phoneLoginConfirmation = null;
- phoneLoginNumber = "";
- const codeField = document.getElementById("phoneLoginCodeField");
- const codeInput = document.getElementById("phoneLoginCode");
- codeField?.classList.add("hidden");
+function clearRegistrationPhoneChallenge() {
+ registerPhoneConfirmation = null;
+ pendingPhoneRegistration = null;
+ document.getElementById("regVerificationField")?.classList.add("hidden");
+ const codeInput = document.getElementById("regVerificationCode");
  if (codeInput) codeInput.value = "";
- setPhoneLoginStatus();
- setLoginButtonTranslation("btn_login");
- if (phoneLoginRecaptcha) {
-  const verifier = phoneLoginRecaptcha;
-  phoneLoginRecaptcha = null;
+ document.getElementById("registerDetailsFields")?.classList.remove("auth-details-locked");
+ document.querySelectorAll("#registerDetailsFields input, #registerDetailsFields select")
+  .forEach((input) => { input.disabled = false; });
+ clearAuthFieldError("regVerificationField");
+ setRegisterPhoneStatus();
+ setRegisterButtonTranslation("btn_register");
+ if (registerPhoneRecaptcha) {
+  const verifier = registerPhoneRecaptcha;
+  registerPhoneRecaptcha = null;
   try {
    verifier.clear();
   } catch (error) {
-   console.warn("Could not clear the phone sign-in challenge:", error?.code || "unknown");
+   console.warn("Could not clear the registration challenge:", error?.code || "unknown");
   }
  }
 }
 
-function handleLoginIdentifierInput() {
- const input = document.getElementById("loginPhone");
- const value = input?.value || "";
- const phoneMode = looksLikePhoneIdentifier(value);
- const phone = phoneMode ? normalizePhoneForAuth(value) : "";
- if (phoneLoginConfirmation && phone !== phoneLoginNumber) resetPhoneLoginChallenge();
-
- document.getElementById("loginPasswordField")?.classList.toggle("hidden", phoneMode);
- const passwordInput = document.getElementById("loginPassword");
- if (passwordInput) passwordInput.required = !phoneMode;
- if (input) {
-  input.autocomplete = phoneMode ? "tel" : "username";
-  input.inputMode = phoneMode ? "tel" : "email";
- }
- document.getElementById("phoneLoginCodeField")?.classList.toggle("hidden", !phoneMode || !phoneLoginConfirmation);
- setLoginButtonTranslation(!phoneMode ? "btn_login" : phoneLoginConfirmation ? "phone_login_confirm" : "phone_login_send");
- const error = document.getElementById("loginErr");
- if (error) error.textContent = "";
-}
-
-function getPhoneLoginRecaptcha() {
- if (!phoneLoginRecaptcha) {
+function getRegisterPhoneRecaptcha() {
+ if (!registerPhoneRecaptcha) {
   const RecaptchaVerifier = window.firebase?.auth?.RecaptchaVerifier;
-  if (!RecaptchaVerifier || !document.getElementById("phoneAuthRecaptcha")) {
-   throw new Error("Phone sign-in verification is unavailable.");
+  if (!RecaptchaVerifier || !document.getElementById("registerPhoneRecaptcha")) {
+   throw new Error("Phone registration verification is unavailable.");
   }
-  phoneLoginRecaptcha = new RecaptchaVerifier("phoneAuthRecaptcha", { size: "invisible" });
+  registerPhoneRecaptcha = new RecaptchaVerifier("registerPhoneRecaptcha", { size: "invisible" });
  }
- return phoneLoginRecaptcha;
+ return registerPhoneRecaptcha;
 }
 
-async function completeFirebaseLogin(firebaseUser, phoneAuthenticated = false) {
- await setFirebaseUserSession(firebaseUser, true, phoneAuthenticated);
+async function completeFirebaseLogin(firebaseUser, phoneAuthenticated = false, expectedPhone = "") {
+ await setFirebaseUserSession(firebaseUser, true, phoneAuthenticated, expectedPhone);
  closeModal("authModal");
  if (isAdminLoggedIn) {
   showPage("adminPage");
@@ -3353,89 +3476,54 @@ async function completeFirebaseLogin(firebaseUser, phoneAuthenticated = false) {
 }
 
 async function loginUser() {
- const idInput = (document.getElementById("loginPhone")?.value || "").trim();
+ const region = document.getElementById("loginCountryCode")?.value || "";
+ const phoneInput = document.getElementById("loginPhone")?.value || "";
+ const phone = normalizePhoneForCountry(region, phoneInput);
  const passInput = document.getElementById("loginPassword")?.value || "";
  const errEl = document.getElementById("loginErr");
  if (errEl) errEl.textContent = "";
+ const invalidFields = [];
+ if (!phone) invalidFields.push("loginPhoneField");
+ if (!passInput) invalidFields.push("loginPasswordField");
+ invalidFields.forEach(shakeAuthField);
+ if (invalidFields.length) {
+  if (errEl) errEl.textContent = SIGNIN_ERROR_MESSAGE;
+  document.querySelector(`#${invalidFields[0]} input, #${invalidFields[0]} select`)?.focus();
+  return;
+ }
 
  const auth = window.TB_FIREBASE_AUTH;
  if (!auth) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
+  if (errEl) errEl.textContent = SIGNIN_ERROR_MESSAGE;
   return;
  }
  const submitButton = document.getElementById("loginSubmitBtn");
  if (submitButton?.disabled) return;
  if (submitButton) submitButton.disabled = true;
-
- if (looksLikePhoneIdentifier(idInput)) {
-  const phone = normalizePhoneForAuth(idInput);
-  if (!phone) {
-   if (errEl) errEl.textContent = t("auth_invalid_credentials");
-   if (submitButton) submitButton.disabled = false;
-   return;
-  }
-  try {
-   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-   if (!phoneLoginConfirmation) {
-    phoneLoginNumber = phone;
-    phoneLoginConfirmation = await auth.signInWithPhoneNumber(phone, getPhoneLoginRecaptcha());
-    document.getElementById("phoneLoginCodeField")?.classList.remove("hidden");
-    setPhoneLoginStatus("phone_code_sent");
-    setLoginButtonTranslation("phone_login_confirm");
-    document.getElementById("phoneLoginCode")?.focus();
-    return;
-   }
-   if (phoneLoginNumber !== phone) {
-    resetPhoneLoginChallenge();
-    if (errEl) errEl.textContent = t("auth_invalid_credentials");
-    return;
-   }
-   const code = (document.getElementById("phoneLoginCode")?.value || "").trim();
-   if (!/^\d{6}$/.test(code)) {
-    if (errEl) errEl.textContent = t("auth_invalid_credentials");
-    return;
-   }
-   phoneLoginInProgress = true;
-   let confirmedCredential = null;
-   try {
-    confirmedCredential = await phoneLoginConfirmation.confirm(code);
-    await completeFirebaseLogin(confirmedCredential.user, true);
-    resetPhoneLoginChallenge();
-   } catch (error) {
-    if (confirmedCredential && auth.currentUser?.uid === confirmedCredential.user.uid) {
-     try {
-      await auth.signOut();
-     } catch (signOutError) {
-      console.error("Could not end an unlinked phone session:", signOutError?.code || "unknown");
-     }
-    }
-    if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
-    if (confirmedCredential) resetPhoneLoginChallenge();
-   } finally {
-    phoneLoginInProgress = false;
-   }
-  } catch (error) {
-   if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
-  } finally {
-   if (submitButton) submitButton.disabled = false;
-  }
-  return;
- }
-
- resetPhoneLoginChallenge();
- const email = idInput.toLowerCase();
- if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
-  if (submitButton) submitButton.disabled = false;
-  return;
- }
+ phoneLoginInProgress = true;
+ let credential = null;
  try {
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-  const credential = await auth.signInWithEmailAndPassword(email, passInput);
-  await completeFirebaseLogin(credential.user);
+  credential = await auth.signInWithEmailAndPassword(getPhoneLoginEmail(phone), passInput);
+  await completeFirebaseLogin(credential.user, true, phone);
  } catch (error) {
+  if (error?.code === "auth/phone-profile-mismatch") {
+   isAdminLoggedIn = false;
+   currentSessionUserId = null;
+   localStorage.removeItem(STORAGE_KEYS.session);
+   window.TB_DISCONNECT_SCOPED_USER?.();
+   syncAdminVisibility();
+   if (credential?.user && auth.currentUser?.uid === credential.user.uid) {
+    try {
+     await auth.signOut();
+    } catch (signOutError) {
+     console.error("Could not end an unlinked phone session:", signOutError?.code || "unknown");
+    }
+   }
+  }
   if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
  } finally {
+  phoneLoginInProgress = false;
   if (submitButton) submitButton.disabled = false;
  }
 }
@@ -5420,6 +5508,7 @@ document.addEventListener("DOMContentLoaded", () => {
  const languageSelect = document.getElementById("language");
  if (languageSelect) languageSelect.value = initialLang;
  setLanguageDirection(initialLang);
+ initializePhoneCountrySelectors();
 
  refreshFxSeriesCache();
  bindFxChartScrubEvents();
@@ -5452,7 +5541,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
         if (firebaseUser && firebaseRegistrationInProgress) return;
         if (firebaseUser) {
-          await setFirebaseUserSession(firebaseUser, false);
+          const requiresPhoneProfile = String(firebaseUser.email || "")
+            .trim()
+            .toLowerCase()
+            .endsWith(PHONE_LOGIN_EMAIL_DOMAIN);
+          await setFirebaseUserSession(
+            firebaseUser,
+            false,
+            requiresPhoneProfile,
+            requiresPhoneProfile ? getPhoneFromLoginEmail(firebaseUser.email) : ""
+          );
           return;
         }
         const staleUserId = currentSessionUserId || savedSessionId;
@@ -5479,7 +5577,9 @@ document.addEventListener("DOMContentLoaded", () => {
         isAdminLoggedIn = false;
         window.TB_DISCONNECT_SCOPED_USER?.();
         localStorage.removeItem(STORAGE_KEYS.session);
-        showCenterRoundedAlert(getFirebaseAuthErrorMessage(error));
+        showCenterRoundedAlert(error?.code === "auth/phone-profile-mismatch"
+          ? SIGNIN_ERROR_MESSAGE
+          : getFirebaseAuthErrorMessage(error));
         syncAllUI();
       }
     });

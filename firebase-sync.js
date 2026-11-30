@@ -404,7 +404,6 @@
   const token = await firebaseUser.getIdTokenResult();
   preparedUid = firebaseUser.uid;
   preparedStaff = token.claims.staff === true;
-  isAdminLoggedIn = preparedStaff;
   setStatus("connecting");
   if (preparedStaff) await loadStaffData();
   else await loadOwnData(firebaseUser);
