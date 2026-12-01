@@ -2900,6 +2900,166 @@ function recordMarketBetHistory(user, bet) {
  user.history.unshift(entry);
 }
 
+let activePlatformDialogRequest = null;
+const platformDialogQueue = [];
+
+function openPlatformDialog(request) {
+ const root = document.getElementById("platformDialog");
+ if (!root) {
+  request.reject(new Error("Platform dialog markup is missing."));
+  const next = platformDialogQueue.shift();
+  if (next) setTimeout(() => openPlatformDialog(next), 0);
+  return;
+ }
+
+ activePlatformDialogRequest = request;
+ const options = request.options;
+ const type = ["alert", "confirm", "prompt"].includes(options.type) ? options.type : "alert";
+ const isPrompt = type === "prompt";
+ const isAlert = type === "alert";
+ const card = root.querySelector(".platform-dialog-card");
+ const badge = root.querySelector("#platformDialogBadge");
+ const title = root.querySelector("#platformDialogTitle");
+ const message = root.querySelector("#platformDialogMessage");
+ const inputWrap = root.querySelector("#platformDialogInputWrap");
+ const input = root.querySelector("#platformDialogInput");
+ const cancelButton = root.querySelector("#platformDialogCancel");
+ const confirmButton = root.querySelector("#platformDialogConfirm");
+ const dismissOnEscape = options.dismissOnEscape ?? !isAlert;
+ const dismissOnBackdrop = options.dismissOnBackdrop ?? !isAlert;
+
+ if (!card || !badge || !title || !message || !inputWrap || !input || !cancelButton || !confirmButton) {
+  activePlatformDialogRequest = null;
+  request.reject(new Error("Platform dialog markup is incomplete."));
+  const next = platformDialogQueue.shift();
+  if (next) setTimeout(() => openPlatformDialog(next), 0);
+  return;
+ }
+
+ root.setAttribute("aria-hidden", "false");
+ root.classList.remove("hidden");
+ document.body.classList.add("platform-dialog-open");
+ card.classList.toggle("is-danger", options.variant === "danger");
+ card.setAttribute("role", isAlert ? "alertdialog" : "dialog");
+ badge.textContent = options.badge || "";
+ badge.classList.toggle("hidden", !options.badge);
+ title.textContent = options.title || (
+  type === "confirm" ? t("dialog_confirm_title")
+   : type === "prompt" ? t("dialog_prompt_title")
+    : t("dialog_notice_title")
+ );
+ const messageText = String(options.message ?? "");
+ message.textContent = messageText;
+ message.classList.toggle("hidden", !messageText);
+ if (messageText) card.setAttribute("aria-describedby", "platformDialogMessage");
+ else card.removeAttribute("aria-describedby");
+ inputWrap.classList.toggle("hidden", !isPrompt);
+ input.type = options.inputType === "number" ? "number" : "text";
+ input.inputMode = options.inputMode || (options.inputType === "number" ? "decimal" : "text");
+ input.value = isPrompt ? String(options.defaultValue ?? "") : "";
+ input.placeholder = options.placeholder || "";
+ input.setAttribute("aria-label", options.inputLabel || title.textContent);
+ cancelButton.textContent = options.cancelLabel || t("btn_cancel");
+ confirmButton.textContent = options.confirmLabel || (isAlert ? t("dialog_ok") : t("btn_confirm"));
+ cancelButton.classList.toggle("hidden", isAlert);
+
+ const finish = (result) => {
+  if (activePlatformDialogRequest !== request) return;
+  root.removeEventListener("keydown", request.onKeyDown, true);
+  root.removeEventListener("click", request.onBackdropClick);
+  root.classList.add("hidden");
+  root.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("platform-dialog-open");
+  activePlatformDialogRequest = null;
+  request.resolve(result);
+  if (request.previousFocus?.isConnected) request.previousFocus.focus();
+  const next = platformDialogQueue.shift();
+  if (next) setTimeout(() => openPlatformDialog(next), 0);
+ };
+
+ request.onKeyDown = (event) => {
+  if (event.key === "Escape") {
+   event.preventDefault();
+   event.stopPropagation();
+   if (dismissOnEscape) finish(isPrompt ? null : false);
+   return;
+  }
+  if (event.key === "Tab") {
+   const focusable = (isPrompt ? [input] : [])
+    .concat(isAlert ? [] : [cancelButton], [confirmButton])
+    .filter((element) => !element.classList.contains("hidden"));
+   const index = focusable.indexOf(document.activeElement);
+   if (event.shiftKey && index <= 0) {
+    event.preventDefault();
+    focusable[focusable.length - 1].focus();
+   } else if (!event.shiftKey && index === focusable.length - 1) {
+    event.preventDefault();
+    focusable[0].focus();
+   }
+   return;
+  }
+  if (event.key === "Enter" && !event.isComposing && event.target !== root.querySelector("textarea")) {
+   event.preventDefault();
+   event.stopPropagation();
+   finish(isPrompt ? input.value : isAlert ? undefined : true);
+  }
+ };
+ request.onBackdropClick = (event) => {
+  if (event.target === root && dismissOnBackdrop) finish(isPrompt ? null : false);
+ };
+ request.previousFocus = document.activeElement;
+ root.addEventListener("keydown", request.onKeyDown, true);
+ root.addEventListener("click", request.onBackdropClick);
+ cancelButton.onclick = () => finish(isPrompt ? null : false);
+ confirmButton.onclick = () => finish(isPrompt ? input.value : isAlert ? undefined : true);
+
+ if (isPrompt) {
+  input.focus();
+  if (input.type === "text") input.select();
+ } else {
+  confirmButton.focus();
+ }
+}
+
+function showPlatformDialog(options = {}) {
+ return new Promise((resolve, reject) => {
+  const request = {
+   options: options && typeof options === "object" ? options : {},
+   resolve,
+   reject,
+   previousFocus: document.activeElement
+  };
+  if (activePlatformDialogRequest) platformDialogQueue.push(request);
+  else openPlatformDialog(request);
+ });
+}
+
+window.showPlatformDialog = showPlatformDialog;
+window.alert = (message) => showPlatformDialog({
+ type: "alert",
+ title: t("dialog_notice_title"),
+ message: String(message ?? "")
+});
+window.confirm = (message, options = {}) => {
+ const config = options && typeof options === "object" ? options : {};
+ return showPlatformDialog({
+  ...config,
+  type: "confirm",
+  title: config.title || t("dialog_confirm_title"),
+  message: String(message ?? "")
+ });
+};
+window.prompt = (message, defaultValue = "", options = {}) => {
+ const config = options && typeof options === "object" ? options : {};
+ return showPlatformDialog({
+  ...config,
+  type: "prompt",
+  title: config.title || t("dialog_prompt_title"),
+  message: String(message ?? ""),
+  defaultValue
+ });
+};
+
 function showCenterRoundedAlert(title, message, isWarn = false) {
  const box = document.getElementById("centerRoundedAlert");
  const tag = document.getElementById("centerRoundedStatusTag");
@@ -5489,12 +5649,15 @@ function renderAdminCsMessages() {
  box.scrollTop = box.scrollHeight;
 }
 
-function editAdminCsMessage(messageId) {
+async function editAdminCsMessage(messageId) {
  if (!isAdminLoggedIn || !activeAdminCsUserId || !messageId) return;
  const list = appState.messages[activeAdminCsUserId] || [];
  const message = list.find((item) => item.id === messageId && item.sender === "admin");
  if (!message) return;
- const updatedText = window.prompt(t("chat_message_edit_prompt"), message.text || "");
+ const updatedText = await window.prompt(t("chat_message_edit_prompt"), message.text || "", {
+  title: t("chat_message_edit"),
+  confirmLabel: t("btn_save")
+ });
  if (updatedText === null) return;
  const text = updatedText.trim();
  if (!text) {
@@ -5507,11 +5670,19 @@ function editAdminCsMessage(messageId) {
  if (currentSessionUserId === activeAdminCsUserId) renderSupportMessages();
 }
 
-function deleteAdminCsMessage(messageId) {
+async function deleteAdminCsMessage(messageId) {
  if (!isAdminLoggedIn || !activeAdminCsUserId || !messageId) return;
  const list = appState.messages[activeAdminCsUserId] || [];
  const index = list.findIndex((item) => item.id === messageId && item.sender === "admin");
- if (index < 0 || !window.confirm(t("chat_message_delete_confirm"))) return;
+ if (index < 0) return;
+ const confirmed = await showPlatformDialog({
+  type: "confirm",
+  title: t("chat_message_delete"),
+  message: t("chat_message_delete_confirm"),
+  confirmLabel: t("chat_message_delete"),
+  variant: "danger"
+ });
+ if (!confirmed) return;
  list.splice(index, 1);
  saveState();
  renderAdminCsMessages();

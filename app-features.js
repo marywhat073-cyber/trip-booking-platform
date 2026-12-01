@@ -165,7 +165,7 @@
   }).join("");
  };
 
-window.approveTxRequest = function (reqId) {
+window.approveTxRequest = async function (reqId) {
  const req = (appState.txRequests || []).find((x) => x.id === reqId);
   if (!req) return;
   if (req.status === "approved" || req.status === "rejected" || req.__approvingLock) {
@@ -175,6 +175,7 @@ window.approveTxRequest = function (reqId) {
   req.__approvingLock = true;
   const user = appState.users.find((u) => u.id === req.userId);
   if (!user) {
+    req.__approvingLock = false;
     showCenterRoundedAlert("Error", "အသုံးပြုသူ အကောင့် မတွေ့ပါ", true);
     return;
   }
@@ -184,17 +185,25 @@ window.approveTxRequest = function (reqId) {
 
   const requestedAmt = Number(req.amount) || 0;
   const labelText = req.type === "deposit" ? "အမှန်တကယ် ဝင်လာသော ငွေသွင်းပမာဏ ($)" : "အမှန်တကယ် ထုတ်ပေးသော ငွေထုတ်ပမာဏ ($)";
-  const inputVal = window.prompt(`${labelText} (တောင်းဆိုထားသည်မှာ $${requestedAmt} ဖြစ်ပါသည်):`, String(requestedAmt));
+  const inputVal = await window.prompt(`${labelText} (တောင်းဆိုထားသည်မှာ $${requestedAmt} ဖြစ်ပါသည်):`, String(requestedAmt), {
+    inputType: "number",
+    inputMode: "decimal"
+  });
 
-  if (inputVal === null) return;
+  if (inputVal === null) {
+    req.__approvingLock = false;
+    return;
+  }
   const amt = Number(inputVal);
 
   if (!Number.isFinite(amt) || amt <= 0) {
+    req.__approvingLock = false;
     showCenterRoundedAlert("Error", "မှန်ကန်သော ပမာဏ (0 ထက်ကြီးသော ဂဏန်း) ရိုက်ထည့်ပါ", true);
     return;
   }
 
   if (amt > requestedAmt) {
+    req.__approvingLock = false;
     showCenterRoundedAlert("Error", `တောင်းဆိုထားသော ပမာဏ ($${requestedAmt}) ထက် ကျော်လွန်နေပါသည်`, true);
     return;
   }
@@ -210,6 +219,7 @@ window.approveTxRequest = function (reqId) {
   } else if (req.type === "withdraw") {
     const currentBal = Number(user.balance) || 0;
     if (currentBal < amt) {
+      req.__approvingLock = false;
       showCenterRoundedAlert("လက်ကျန် မလုံလောက်ပါ", `${user.name} ၏ လက်ကျန်ငွေမှာ ${formatMoney(currentBal)} သာ ရှိပါသည်`, true);
       return;
     }
@@ -253,11 +263,15 @@ window.approveTxRequest = function (reqId) {
   );
 };
 
- window.rejectTxRequest = function (reqId) {
+ window.rejectTxRequest = async function (reqId) {
   const req = (appState.txRequests || []).find((x) => x.id === reqId);
  if (!req || !["pending", "partial"].includes(req.status)) return;
-  const okReject = window.confirm(`ဤတောင်းဆိုချက်ကို ငြင်းပယ်မှာ သေချာပါသလား?\nပမာဏ: ${formatMoney(req.amount)}`);
-if (!okReject) return;
+  const okReject = await window.confirm(`ဤတောင်းဆိုချက်ကို ငြင်းပယ်မှာ သေချာပါသလား?\nပမာဏ: ${formatMoney(req.amount)}`, {
+    title: t("dialog_confirm_title"),
+    confirmLabel: t("btn_confirm"),
+    variant: "danger"
+  });
+if (!okReject || !["pending", "partial"].includes(req.status)) return;
   const user = appState.users.find((u) => u.id === req.userId);
   if (user) {
   user.history = user.history || [];
@@ -1746,10 +1760,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
  }, true);
 
- window.approveTxRequest = function (reqId) {
+ window.approveTxRequest = async function (reqId) {
   const list = Array.isArray(window.appState?.txRequests) ? window.appState.txRequests : [];
   const req = list.find((x) => x.id === reqId);
   if (!req) return;
+  if (req.__approvingLock) return;
   if (req.status === "approved" || req.status === "rejected") {
    if (typeof window.showCenterRoundedAlert === "function") {
     window.showCenterRoundedAlert("အသိပေးချက်", "ဤတောင်းဆိုချက်ကို ပြီးစီးပြီးသား ဖြစ်ပါသည်", true);
@@ -1760,37 +1775,46 @@ document.addEventListener("DOMContentLoaded", () => {
   const user = (window.appState?.users || []).find((u) => u.id === req.userId);
   if (!user) return;
 
-  const totalReqAmt = Number(req.originalAmount ?? req.amount) || 0;
-  const alreadyApproved = Number(req.approvedAmount) || 0;
-  const remainingAmt = Number(Math.max(0, totalReqAmt - alreadyApproved).toFixed(2));
-  const targetMax = remainingAmt > 0 ? remainingAmt : totalReqAmt;
-  if (targetMax <= 0) return;
+  req.__approvingLock = true;
+  try {
+   const totalReqAmt = Number(req.originalAmount ?? req.amount) || 0;
+   const alreadyApproved = Number(req.approvedAmount) || 0;
+   const remainingAmt = Number(Math.max(0, totalReqAmt - alreadyApproved).toFixed(2));
+   const targetMax = remainingAmt > 0 ? remainingAmt : totalReqAmt;
+   if (targetMax <= 0) return;
 
-  const inputVal = window.prompt(`အတည်ပြုမည့် ပမာဏ ($)\n(ကျန်ငွေ: ${safeMoney(targetMax)})`, String(targetMax));
-  if (inputVal === null) return;
-  const amt = Number(inputVal);
-  if (!Number.isFinite(amt) || amt <= 0 || amt > targetMax + 1e-9) return;
+   const inputVal = await window.prompt(`အတည်ပြုမည့် ပမာဏ ($)\n(ကျန်ငွေ: ${safeMoney(targetMax)})`, String(targetMax), {
+    inputType: "number",
+    inputMode: "decimal"
+   });
+   if (inputVal === null) return;
+   const amt = Number(inputVal);
+   if (!Number.isFinite(amt) || amt <= 0 || amt > targetMax + 1e-9) return;
 
-  const dtStr = formatDateTimeNow();
-  if (req.type === "deposit") {
-   user.balance = Number(((Number(user.balance) || 0) + amt).toFixed(2));
-  } else if (req.type === "withdraw") {
-   const curBal = Number(user.balance) || 0;
-   if (curBal < amt) return;
-   user.balance = Number((curBal - amt).toFixed(2));
+   const dtStr = formatDateTimeNow();
+   if (req.type === "deposit") {
+    user.balance = Number(((Number(user.balance) || 0) + amt).toFixed(2));
+   } else if (req.type === "withdraw") {
+    const curBal = Number(user.balance) || 0;
+    if (curBal < amt) return;
+    user.balance = Number((curBal - amt).toFixed(2));
+   }
+
+   req.originalAmount = totalReqAmt;
+   req.approvedAmount = Number((alreadyApproved + amt).toFixed(2));
+   req.remainingAmount = Number(Math.max(0, totalReqAmt - req.approvedAmount).toFixed(2));
+   req.decidedAt = dtStr;
+   req.status = req.remainingAmount > 0 ? "partial" : "approved";
+   req.amount = req.remainingAmount > 0 ? req.remainingAmount : totalReqAmt;
+   req.__approvingLock = false;
+
+   syncUserTxStatusByBalance(user);
+   if (typeof window.saveState === "function") window.saveState();
+   if (typeof window.syncAllUI === "function") window.syncAllUI();
+   renderDedicatedHistoryPage();
+  } finally {
+   req.__approvingLock = false;
   }
-
-  req.originalAmount = totalReqAmt;
-  req.approvedAmount = Number((alreadyApproved + amt).toFixed(2));
-  req.remainingAmount = Number(Math.max(0, totalReqAmt - req.approvedAmount).toFixed(2));
-  req.decidedAt = dtStr;
-  req.status = req.remainingAmount > 0 ? "partial" : "approved";
-  req.amount = req.remainingAmount > 0 ? req.remainingAmount : totalReqAmt;
-
-  syncUserTxStatusByBalance(user);
-  if (typeof window.saveState === "function") window.saveState();
-  if (typeof window.syncAllUI === "function") window.syncAllUI();
-  renderDedicatedHistoryPage();
  };
 
  function ensureDedicatedHistoryPage() {
