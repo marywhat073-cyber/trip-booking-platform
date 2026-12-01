@@ -7,6 +7,7 @@
  appState.csReadState = appState.csReadState && typeof appState.csReadState === "object"
   ? appState.csReadState
   : { adminLastRead: {}, userLastRead: {} };
+ let pendingTransactionSupportRequest = null;
 
  function ensureTxAdminUI() {
   const adminConsole = document.getElementById("adminConsole");
@@ -462,6 +463,7 @@ if (!okReject) return;
    pill.style.display = badgeCount > 0 ? "inline-block" : "none";
   }
  }
+ window.updateServiceNavBadges = updateServiceNavBadges;
 
  const origRenderAdminCsList = window.renderAdminCsList;
  window.renderAdminCsList = function () {
@@ -1236,33 +1238,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
  function showRequestPlacedAlert(kind, amount) {
   const amtNum = Number(amount) || 0;
-  const msg = kind === "withdraw"
-   ? `($${amtNum.toFixed(2)} ငွေထုတ်တောင်းဆိုချက်ထားပါသည်။ )`
-   : `($${amtNum.toFixed(2)} ငွေသွင်းတောင်းဆိုချက်ထားပါသည်။ )`;
+  const usdAmount = amtNum.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const mmDigits = "၀၁၂၃၄၅၆၇၈၉";
+  const myanmarAmount = usdAmount.replace(/\d/g, (digit) => mmDigits[Number(digit)]);
+  const action = kind === "withdraw" ? "ထုတ်ယူရန်" : "ပေးသွင်းရန်";
+  const message = `ဒေါ်လာ ${myanmarAmount} (USD ${usdAmount}) ${action} တောင်းဆိုမှုကို ပေးပို့ထားပါသည်။`;
 
-  setTimeout(() => {
-   const alertBody = document.querySelector("#centerAlertModal .center-alert-body, #centerAlertBody, .center-rounded-alert .alert-body, .modal:not(.hidden) .modal-body");
-   if (alertBody) {
-    alertBody.textContent = msg;
-   } else if (typeof window.showCenterRoundedAlert === "function") {
-    window.showCenterRoundedAlert("အသိပေးချက်", msg, false);
-   }
-  }, 40);
+  window.showCenterRoundedAlert?.("ငွေပေးချေခြင်း", message);
+  const statusTag = document.getElementById("centerRoundedStatusTag");
+  if (statusTag) statusTag.textContent = "တောင်းဆိုချက် ပေးပို့ပြီးပါပြီ";
+  document.getElementById("centerRoundedOkButton")?.classList.add("hidden");
+  document.getElementById("centerRoundedContinueButton")?.classList.remove("hidden");
  }
 
  function configureWithdrawModalLayout() {
   configureTransactionBankForm("withdraw");
  }
 
- function buildFormattedRequestText({ kind = "deposit", accountName = "", bankType = "", accountNo = "", amount = "", user = {} }) {
+ function buildFormattedRequestText({ kind = "deposit", accountName = "", bankType = "", accountNo = "", amount = "", user = {}, timestamp = formatDateTimeNow() }) {
   const header = kind === "withdraw" ? "Withdrawal Request" : "Deposit Request";
   const accName = String(accountName || user?.name || user?.fullName || user?.username || "User").trim();
   const accountId = String(user?.accountId || "-").trim();
   const cleanAmt = String(amount ?? "").trim();
   const amountNumber = Number(cleanAmt);
-  const amountText = Number.isFinite(amountNumber)
-   ? amountNumber.toFixed(2).replace(/\.?0+$/, "")
-   : cleanAmt;
+  const amountText = Number.isFinite(amountNumber) ? amountNumber.toFixed(2) : cleanAmt;
   const formattedAmt = /usd|\$/i.test(amountText) ? amountText : `${amountText} USD`;
 
   return [
@@ -1271,11 +1270,12 @@ document.addEventListener("DOMContentLoaded", () => {
    `Account ID: ${accountId}`,
    `Bank Type: ${bankType || "-"}`,
    `Account Number: ${accountNo || "-"}`,
-   `Amount: ${formattedAmt}`
+   `Amount: ${formattedAmt}`,
+   String(timestamp || formatDateTimeNow())
   ].join("\n");
  }
 
- function appendLineByLineCsMessage(formattedMsg, user) {
+ function appendLineByLineCsMessage(formattedMsg, user, timestamp = formatDateTimeNow()) {
   if (!formattedMsg || !user || !user.id) return;
   appState.messages = appState.messages || {};
   appState.messages[user.id] = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
@@ -1283,13 +1283,13 @@ document.addEventListener("DOMContentLoaded", () => {
    id: window.makePlatformEventId?.("MSG") || `MSG-${Date.now()}`,
    sender: "user",
    text: formattedMsg,
-   time: formatDateTimeNow()
+   time: timestamp
   };
   appState.messages[user.id].push(message);
   if (typeof window.renderSupportMessages === "function") window.renderSupportMessages();
   if (typeof window.renderAdminCsMessages === "function") window.renderAdminCsMessages();
   if (typeof window.renderAdminCsList === "function") window.renderAdminCsList();
-  updateServiceNavBadges();
+  window.updateServiceNavBadges?.();
   if (isAdminLoggedIn && typeof window.notifyPlatformEvent === "function") {
    window.notifyPlatformEvent({
     id: `admin-message:${message.id}`,
@@ -1305,6 +1305,28 @@ document.addEventListener("DOMContentLoaded", () => {
    });
   }
  }
+
+ function continueTransactionToSupport() {
+  const request = pendingTransactionSupportRequest;
+  if (!request) {
+   window.closeCenterRoundedAlert?.();
+   return;
+  }
+  const user = getActiveUserSafe();
+  if (!user || user.id !== request.userId) {
+   window.showCenterRoundedAlert?.("Customer Service", "Please sign in with the account that submitted this request.", true);
+   return;
+  }
+
+  pendingTransactionSupportRequest = null;
+  window.closeCenterRoundedAlert?.();
+  showPage("supportPage");
+  startCustomerServiceChat();
+  const timestamp = formatDateTimeNow();
+  const message = buildFormattedRequestText({ ...request, user, timestamp });
+  appendLineByLineCsMessage(message, user, timestamp);
+ }
+ window.continueTransactionToSupport = continueTransactionToSupport;
 
  const origSubmitDeposit = window.submitDeposit;
  window.submitDeposit = function (...args) {
@@ -1331,15 +1353,13 @@ document.addEventListener("DOMContentLoaded", () => {
    text: "ငွေသွင်းတောင်းဆိုထားပါသည် ခေတ္တစောင့်ဆိုင်းပါ"
   });
   user.__tbLastBalance = Number(user.balance) || 0;
-  const csMsg = buildFormattedRequestText({
+  pendingTransactionSupportRequest = {
    kind: "deposit",
-   accountName: user.name || user.fullName || user.username || "User",
+   userId: user.id,
    bankType,
    accountNo,
-   amount: amt,
-   user
-  });
-  appendLineByLineCsMessage(csMsg, user);
+   amount: amt
+  };
   if (typeof window.saveState === "function") window.saveState();
   showRequestPlacedAlert("deposit", amt);
   renderDedicatedHistoryPage();
@@ -1382,15 +1402,13 @@ document.addEventListener("DOMContentLoaded", () => {
    });
    user.__tbLastBalance = Number(user.balance) || 0;
 
-   const csMsg = buildFormattedRequestText({
+   pendingTransactionSupportRequest = {
     kind: "withdraw",
-    accountName: user.name || user.fullName || user.username || "User",
+    userId: user.id,
     bankType: bankType || "-",
     accountNo: accountNo || "-",
-    amount: amt,
-    user
-   });
-   appendLineByLineCsMessage(csMsg, user);
+    amount: amt
+   };
    if (typeof window.saveState === "function") window.saveState();
    showRequestPlacedAlert("withdraw", amt);
    renderDedicatedHistoryPage();

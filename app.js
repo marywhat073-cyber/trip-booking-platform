@@ -621,6 +621,7 @@ const I18N = {
   lbl_admin_phone: "09775191427",
   lbl_admin_pass: "12344321",
   btn_continue: "ဆက်သွားမယ်",
+  btn_continue_to_cs: "ဆက်သွားမည်",
   admin_step2_hint: "အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။",
   lbl_4digit_pin: "1245",
   btn_back: "Back",
@@ -810,6 +811,7 @@ const I18N = {
   lbl_admin_phone: "Staff sign-in phone",
   lbl_admin_pass: "Staff sign-in password",
   btn_continue: "Continue",
+  btn_continue_to_cs: "Continue",
   admin_step2_hint: "Step 2: Enter your 4-digit security PIN to continue.",
   lbl_4digit_pin: "4-Digit Security Code",
   btn_back: "Back",
@@ -2235,20 +2237,10 @@ function renderHotels() {
  }
 }
 
-function maskVerificationContact(value, type) {
- const contact = String(value || "").trim();
- if (!contact) return "-";
- if (type === "email" && contact.includes("@")) {
-  const [name, domain] = contact.split("@");
-  return `${name.slice(0, 1)}***@${domain}`;
- }
- const digits = contact.replace(/\D/g, "");
- return digits.length > 2 ? `${"*".repeat(Math.max(3, digits.length - 2))}${digits.slice(-2)}` : "***";
-}
-
 function requestAccountVerification() {
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
+ const registeredPhone = String(user?.phone || user?.phoneNumber || user?.phoneE164 || "-").trim();
  const input = document.getElementById("supportInput");
  if (!user) {
   showCenterRoundedAlert("Customer Service is unavailable. Please try again later.", "", true);
@@ -2261,20 +2253,16 @@ function requestAccountVerification() {
 
  const message = getCurrentLang() === "my"
   ? [
-   "အကောင့်အတည်ပြုခြင်းအတွက် လမ်းညွှန်ချက်တောင်းခံပါသည်။",
+   "ငွေသွင်း၊ ငွေထုတ်ဖြစ်ဖြစ်၊ အကောင့်အတည်ပြုခြင်းအတွက် လမ်းညွှန်ချက်တောင်းခံပါသည်။",
    `အကောင့်အိုင်ဒီ - ${user.accountId || "-"}`,
-   `မှတ်ပုံတင်ဖုန်း - ${maskVerificationContact(user.phone, "phone")}`,
-   `မှတ်ပုံတင်အီးမေးလ် - ${maskVerificationContact(user.email, "email")}`,
-   `ဖိတ်ကြားကုဒ် - ${user.inviteCode || "-"}`,
-   "စာရွက်စာတမ်းများကို လုံခြုံသော တရားဝင်လမ်းကြောင်းမှတစ်ဆင့်သာ ပေးပို့မည်ဖြစ်ပါသည်။"
+   `မှတ်ပုံတင်ဖုန်း - ${registeredPhone}`,
+   `ဖိတ်ကြားကုဒ် - ${user.inviteCode || "-"}`
   ].join("\n")
   : [
-   "I would like guidance on account verification.",
+   "I am requesting guidance for deposits, withdrawals, or account verification.",
    `Account ID: ${user.accountId || "-"}`,
-   `Registered phone: ${maskVerificationContact(user.phone, "phone")}`,
-   `Registered email: ${maskVerificationContact(user.email, "email")}`,
-   `Invite code: ${user.inviteCode || "-"}`,
-   "I will only provide identity documents through a secure, approved channel."
+   `Registered phone: ${registeredPhone}`,
+   `Invite code: ${user.inviteCode || "-"}`
   ].join("\n");
  showPage("supportPage");
  startCustomerServiceChat();
@@ -2772,6 +2760,8 @@ function showCenterRoundedAlert(title, message, isWarn = false) {
  const titleEl = document.getElementById("centerRoundedTitle");
  const msgEl = document.getElementById("centerRoundedMessage");
  if (!box) return;
+ document.getElementById("centerRoundedOkButton")?.classList.remove("hidden");
+ document.getElementById("centerRoundedContinueButton")?.classList.add("hidden");
  if (tag) {
   tag.textContent = isWarn ? "NOTICE" : "SUCCESS";
   tag.className = `center-rounded-badge ${isWarn ? "is-warn" : "is-ok"}`;

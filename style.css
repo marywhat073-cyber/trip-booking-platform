@@ -491,6 +491,7 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 .chat-msg {
  max-width: 78%; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; word-break: break-word;
 }
+.chat-msg > div:not(.chat-meta) { white-space: pre-line; }
 .chat-msg.user { align-self: flex-end; background: var(--fb-primary); color: #fff; border-bottom-right-radius: 3px; }
 .chat-msg.admin { align-self: flex-start; background: var(--fb-card); color: var(--fb-text); border: 1px solid var(--fb-border); border-bottom-left-radius: 3px; }
 .chat-meta { font-size: 11px; opacity: 0.75; margin-top: 4px; }

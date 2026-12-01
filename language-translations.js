@@ -426,6 +426,7 @@
    lbl_admin_phone: "工作人员登录邮箱",
    lbl_admin_pass: "工作人员登录密码",
    btn_continue: "继续",
+   btn_continue_to_cs: "继续",
    admin_step2_hint: "第2步：输入4位安全 PIN 码以继续。",
    lbl_4digit_pin: "4位安全码",
    btn_back: "返回",
