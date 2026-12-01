@@ -3096,9 +3096,10 @@ async function setFirebaseUserSession(
  }
  if (requirePhoneProfile) {
   const linkedProfile = (appState.users || []).find((item) => item.firebaseUid === firebaseUser.uid);
-  const authPhone = normalizePhoneForAuth(firebaseUser.phoneNumber);
-  const profilePhone = normalizePhoneForAuth(linkedProfile?.phone);
   const requestedPhone = normalizePhoneForAuth(expectedPhone);
+  const expectedCountryDial = requestedPhone.startsWith("+95") ? "95" : "";
+  const authPhone = normalizePhoneForAuth(firebaseUser.phoneNumber, expectedCountryDial);
+  const profilePhone = normalizePhoneForAuth(linkedProfile?.phone, expectedCountryDial);
   const mappedStaffEmail = allowMappedStaffEmailPhone &&
    String(firebaseUser.email || "").trim().toLowerCase() === STAFF_LOGIN_EMAIL;
   const phoneMatches = authPhone
@@ -3402,12 +3403,15 @@ function normalizePhoneForCountry(region, value) {
  return `+${internationalDigits}`;
 }
 
-function normalizePhoneForAuth(value) {
+function normalizePhoneForAuth(value, defaultCountryDial = "") {
  const text = normalizePhoneNumerals(String(value || "").trim());
  if (!text || !/^\+?[\d\s().-]+$/.test(text)) return "";
  let digits = text.replace(/\D/g, "");
  if (text.startsWith("00")) digits = digits.slice(2);
  else if (!text.startsWith("+") && digits.startsWith("0")) digits = `95${digits.slice(1)}`;
+ else if (!text.startsWith("+") && defaultCountryDial && !digits.startsWith(defaultCountryDial)) {
+  digits = `${defaultCountryDial}${digits}`;
+ }
  if (digits.startsWith("95") && digits.charAt(2) === "0") {
   digits = `95${digits.slice(3)}`;
  }

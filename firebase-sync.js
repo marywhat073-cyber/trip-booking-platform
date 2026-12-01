@@ -32,14 +32,17 @@
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
  }
 
- function toUserRecord(record, uid) {
+ function toUserRecord(record, uid, fallbackRecord = null) {
   const user = {};
-  Object.assign(user, safeObject(record.profile));
-  Object.assign(user, safeObject(record.account));
-  Object.assign(user, safeObject(record.orders));
-  Object.assign(user, safeObject(record.verification));
-  Object.assign(user, safeObject(record.activity));
-  Object.assign(user, safeObject(record.metadata));
+  const sections = ["profile", "account", "orders", "verification", "activity", "metadata"];
+  [fallbackRecord, record].forEach((value) => {
+   const source = safeObject(value);
+   if (sections.some((section) => Object.prototype.hasOwnProperty.call(source, section))) {
+    sections.forEach((section) => Object.assign(user, safeObject(source[section])));
+   } else {
+    Object.assign(user, source);
+   }
+  });
   user.firebaseUid = uid;
   user.id = user.id || `USR-${String(uid).toUpperCase()}`;
   return user;
@@ -105,8 +108,8 @@
    }, {});
  }
 
- function applyUserRecord(uid, record) {
-  const next = toUserRecord(record || {}, uid);
+ function applyUserRecord(uid, record, fallbackRecord = null) {
+  const next = toUserRecord(record || {}, uid, fallbackRecord);
   const existingIndex = appState.users.findIndex((item) => item.firebaseUid === uid || item.id === next.id);
   if (existingIndex >= 0) appState.users[existingIndex] = next;
   else appState.users.push(next);
@@ -270,20 +273,23 @@
 
  async function loadStaffData() {
   await migrateLegacyState();
-  const [usersSnapshot, conversationsSnapshot, transactionsSnapshot, platformSnapshotValue] = await Promise.all([
+  const [usersSnapshot, conversationsSnapshot, transactionsSnapshot, platformSnapshotValue, platformUsersSnapshot] = await Promise.all([
    db.ref("users").once("value"),
    db.ref("conversations").once("value"),
    db.ref("transactions").once("value"),
-   db.ref("platform/public").once("value")
+   db.ref("platform/public").once("value"),
+   db.ref("platform/users").once("value")
   ]);
+  const platformUsers = safeObject(platformUsersSnapshot.val());
   const rawUsers = safeObject(usersSnapshot.val());
-  appState.users = Object.entries(rawUsers).map(([uid, record]) => toUserRecord(record, uid));
+  const userUids = Array.from(new Set([...Object.keys(platformUsers), ...Object.keys(rawUsers)]));
+  appState.users = userUids.map((uid) => toUserRecord(rawUsers[uid], uid, platformUsers[uid]));
   appState.messages = {};
   appState.txRequests = [];
   appState.luckyOrderEvents = [];
   const conversations = safeObject(conversationsSnapshot.val());
   const transactions = safeObject(transactionsSnapshot.val());
-  Object.keys(rawUsers).forEach((uid) => {
+  userUids.forEach((uid) => {
    const user = appState.users.find((item) => item.firebaseUid === uid);
    if (!user) return;
    appState.messages[user.id] = asArray(conversations[uid]);
@@ -303,16 +309,18 @@
   const localUser = localUsers.find((item) =>
    item.firebaseUid === uid || (email && String(item.email || "").toLowerCase() === email)
   );
-  const [recordSnapshot, conversationSnapshot, transactionSnapshot, platformSnapshotValue] = await Promise.all([
+  const [recordSnapshot, conversationSnapshot, transactionSnapshot, platformSnapshotValue, platformUserSnapshot] = await Promise.all([
    db.ref(`users/${uid}`).once("value"),
    db.ref(`conversations/${uid}`).once("value"),
    db.ref(`transactions/${uid}`).once("value"),
-   db.ref("platform/public").once("value")
+   db.ref("platform/public").once("value"),
+   db.ref(`platform/users/${uid}`).once("value")
   ]);
   const record = recordSnapshot.val();
+  const platformRecord = platformUserSnapshot.val();
   appState.users = [];
-  if (record) {
-   applyUserRecord(uid, record);
+  if (record || platformRecord) {
+   applyUserRecord(uid, record || {}, platformRecord);
   } else if (localUser) {
    localUser.firebaseUid = uid;
    appState.users = [localUser];
