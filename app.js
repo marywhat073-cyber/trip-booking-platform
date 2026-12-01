@@ -2941,6 +2941,9 @@ const SIGNIN_ERROR_MESSAGE = "အကောင့်အချက်အလက် �
 
 function getFirebaseAuthErrorMessage(error, purpose = "general") {
  const code = typeof error?.code === "string" ? error.code : "";
+ if (code === "auth/too-many-requests") {
+  return t("auth_too_many_attempts");
+ }
  if (purpose === "signin") {
   console.error("Firebase sign-in failed:", code || "unknown");
   return SIGNIN_ERROR_MESSAGE;
@@ -2960,7 +2963,6 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
   "auth/operation-not-allowed": t("auth_service_unavailable"),
   "auth/invalid-email": "Please enter a valid email address.",
   "auth/weak-password": "Password must be at least 6 characters.",
-  "auth/too-many-requests": t("auth_too_many_attempts"),
   "auth/network-request-failed": t("auth_network_error")
  };
  if (messages[code]) return messages[code];
@@ -2970,10 +2972,18 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
 
 const INVITE_SIGNUP_BONUS = 18;
 const PHONE_LOGIN_EMAIL_DOMAIN = "@phone.tripbooking.invalid";
+const STAFF_LOGIN_PHONE = "+959775191427";
+const STAFF_LOGIN_EMAIL = "jupiterwhat8@gmail.com";
 
 function getPhoneLoginEmail(phone) {
  const digits = String(phone || "").replace(/\D/g, "");
  return digits ? `phone.${digits}${PHONE_LOGIN_EMAIL_DOMAIN}` : "";
+}
+
+function getLoginEmailForPhone(phone) {
+ return normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE
+  ? STAFF_LOGIN_EMAIL
+  : getPhoneLoginEmail(phone);
 }
 
 function getPhoneFromLoginEmail(email) {
@@ -3071,8 +3081,14 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
  return user;
 }
 
-async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhoneProfile = false, expectedPhone = "") {
- const token = await firebaseUser.getIdTokenResult();
+async function setFirebaseUserSession(
+ firebaseUser,
+ recordLogin,
+ requirePhoneProfile = false,
+ expectedPhone = "",
+ allowMappedStaffEmailPhone = false
+) {
+ const token = await firebaseUser.getIdTokenResult(true);
  const staffClaim = token.claims.staff === true;
  isAdminLoggedIn = false;
  if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
@@ -3083,8 +3099,12 @@ async function setFirebaseUserSession(firebaseUser, recordLogin, requirePhonePro
   const authPhone = normalizePhoneForAuth(firebaseUser.phoneNumber);
   const profilePhone = normalizePhoneForAuth(linkedProfile?.phone);
   const requestedPhone = normalizePhoneForAuth(expectedPhone);
-  if (!linkedProfile || !authPhone || !profilePhone || !requestedPhone ||
-      authPhone !== profilePhone || authPhone !== requestedPhone) {
+  const mappedStaffEmail = allowMappedStaffEmailPhone &&
+   String(firebaseUser.email || "").trim().toLowerCase() === STAFF_LOGIN_EMAIL;
+  const phoneMatches = authPhone
+   ? authPhone === profilePhone && authPhone === requestedPhone
+   : mappedStaffEmail && profilePhone === requestedPhone;
+  if (!linkedProfile || !profilePhone || !requestedPhone || !phoneMatches) {
    window.TB_DISCONNECT_SCOPED_USER?.();
    const error = new Error("The authenticated phone is not linked to this profile.");
    error.code = "auth/phone-profile-mismatch";
@@ -3470,8 +3490,19 @@ function getRegisterPhoneRecaptcha() {
  return registerPhoneRecaptcha;
 }
 
-async function completeFirebaseLogin(firebaseUser, phoneAuthenticated = false, expectedPhone = "") {
- await setFirebaseUserSession(firebaseUser, true, phoneAuthenticated, expectedPhone);
+async function completeFirebaseLogin(
+ firebaseUser,
+ phoneAuthenticated = false,
+ expectedPhone = "",
+ allowMappedStaffEmailPhone = false
+) {
+ await setFirebaseUserSession(
+  firebaseUser,
+  true,
+  phoneAuthenticated,
+  expectedPhone,
+  allowMappedStaffEmailPhone
+ );
  closeModal("authModal");
  if (isAdminLoggedIn) {
   showPage("adminPage");
@@ -3510,8 +3541,9 @@ async function loginUser() {
  let credential = null;
  try {
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-  credential = await auth.signInWithEmailAndPassword(getPhoneLoginEmail(phone), passInput);
-  await completeFirebaseLogin(credential.user, true, phone);
+  const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
+  credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
+  await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
  } catch (error) {
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
    isAdminLoggedIn = false;
