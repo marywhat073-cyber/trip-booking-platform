@@ -3104,9 +3104,12 @@ async function setFirebaseUserSession(
   const profilePhone = normalizePhoneForAuth(linkedProfile?.phone, expectedCountryDial);
   const mappedStaffEmail = allowMappedStaffEmailPhone &&
    String(firebaseUser.email || "").trim().toLowerCase() === STAFF_LOGIN_EMAIL;
-  const phoneMatches = authPhone
+  const claimedStaffPhoneMatches = staffClaim &&
+   requestedPhone === STAFF_LOGIN_PHONE &&
+   profilePhone === STAFF_LOGIN_PHONE;
+  const phoneMatches = claimedStaffPhoneMatches || (authPhone
    ? authPhone === profilePhone && authPhone === requestedPhone
-   : mappedStaffEmail && profilePhone === requestedPhone;
+   : mappedStaffEmail && profilePhone === requestedPhone);
   if (!linkedProfile || !profilePhone || !requestedPhone || !phoneMatches) {
    window.TB_DISCONNECT_SCOPED_USER?.();
    const error = new Error("The authenticated phone is not linked to this profile.");
