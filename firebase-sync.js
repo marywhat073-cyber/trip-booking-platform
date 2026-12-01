@@ -28,6 +28,13 @@
    : [];
  }
 
+ function conversationArray(value) {
+  const messages = asArray(value);
+  return typeof window.normalizeChatMessages === "function"
+   ? window.normalizeChatMessages(messages)
+   : messages;
+ }
+
  function safeObject(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
  }
@@ -236,7 +243,7 @@
   const user = appState.users.find((item) => item.firebaseUid === uid);
   if (!user) return;
   const before = appState.messages[user.id] || [];
-  const after = Array.isArray(value) ? value : [];
+  const after = conversationArray(value);
   appState.messages[user.id] = after;
   notifyNewMessages(uid, before, after, staffView);
  }
@@ -322,7 +329,7 @@
   });
   Object.entries(safeObject(legacy.messages)).forEach(([internalId, messages]) => {
    const uid = usersById.get(internalId);
-   if (uid) updates[`conversations/${uid}`] = messages;
+   if (uid) updates[`conversations/${uid}`] = conversationArray(messages);
   });
   const groupedTransactions = {};
   asArray(legacy.txRequests).forEach((request) => {
@@ -374,7 +381,7 @@
   userUids.forEach((uid) => {
    const user = appState.users.find((item) => item.firebaseUid === uid);
    if (!user) return;
-   appState.messages[user.id] = asArray(conversations[uid]);
+   appState.messages[user.id] = conversationArray(conversations[uid]);
    appState.txRequests.push(...Object.values(safeObject(transactions[uid])).map((item) => ({
     ...item, firebaseUid: uid, userId: user.id
    })));
@@ -408,7 +415,7 @@
    appState.users = [localUser];
   }
   const user = appState.users[0];
-  appState.messages = user ? { [user.id]: asArray(conversationSnapshot.val()) } : {};
+  appState.messages = user ? { [user.id]: conversationArray(conversationSnapshot.val()) } : {};
   appState.txRequests = user
    ? Object.values(safeObject(transactionSnapshot.val())).map((item) => ({
       ...item, firebaseUid: uid, userId: user.id
@@ -440,7 +447,7 @@
     Object.entries(incoming).forEach(([ownerUid, messages]) => {
      const owner = appState.users.find((item) => item.firebaseUid === ownerUid);
      if (!owner) return;
-     next[owner.id] = Array.isArray(messages) ? messages : [];
+     next[owner.id] = conversationArray(messages);
      notifyNewMessages(ownerUid, previous[owner.id], next[owner.id], true);
     });
     appState.messages = next;
@@ -489,7 +496,7 @@
     const user = appState.users.find((item) => item.firebaseUid === uid);
     if (user) {
      const before = appState.messages[user.id] || [];
-     const after = asArray(snapshot.val());
+     const after = conversationArray(snapshot.val());
      appState.messages[user.id] = after;
      notifyNewMessages(uid, before, after, false);
     }
@@ -553,7 +560,7 @@
    const changedSnapshot = JSON.stringify({
     record,
     transactions: transactionsFor(user),
-    conversation: appState.messages?.[user.id] || [],
+    conversation: conversationArray(appState.messages?.[user.id] || []),
     luckyOrderEvents: (appState.luckyOrderEvents || []).filter((item) => item.userId === user.id)
    });
    if (lastWrites.get(uid) === changedSnapshot) return;
@@ -568,7 +575,7 @@
    updates[`users/${uid}/activity`] = record.activity;
    updates[`users/${uid}/metadata`] = record.metadata;
    updates[`users/${uid}/csReadState`] = record.csReadState;
-   updates[`conversations/${uid}`] = appState.messages?.[user.id] || [];
+   updates[`conversations/${uid}`] = conversationArray(appState.messages?.[user.id] || []);
    updates[`transactions/${uid}`] = transactionsFor(user);
   });
   if (preparedStaff) updates["platform/public"] = platformSnapshot();

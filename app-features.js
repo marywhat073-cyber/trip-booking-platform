@@ -425,7 +425,10 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
 
  function getMessageReadKey(message, index) {
   if (message?.id) return `id:${String(message.id)}`;
-  const image = message?.photoStoragePath || message?.photoDataUrl ? "image" : "";
+  const image = message?.type === "image" || message?.photoStoragePath || message?.photoDataUrl
+   || message?.imageStoragePath || message?.imageData || message?.imageUrl || message?.image
+   ? "image"
+   : "";
   return `legacy:${index}:${message?.sender || ""}:${message?.time || ""}:${message?.text || ""}:${image}`;
  }
 
@@ -577,7 +580,8 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
    const msgs = appState.messages?.[u.id] || [];
    const lastMsg = msgs[msgs.length - 1];
    const previewText = lastMsg
-    ? (lastMsg.text || (lastMsg.photoDataUrl || lastMsg.photoStoragePath ? t("chat_photo_message") : ""))
+    ? (lastMsg.text || (lastMsg.type === "image" || lastMsg.photoDataUrl || lastMsg.photoStoragePath
+      || lastMsg.imageData || lastMsg.imageUrl || lastMsg.image ? t("chat_photo_message") : ""))
     : "";
    const phoneRegionDetails = typeof getPhoneRegionDetails === "function"
     ? getPhoneRegionDetails(u.phone, u.phoneRegion)
@@ -1047,7 +1051,12 @@ async function pollFirebaseState() {
       ? remoteData.txRequests
       : (Array.isArray(appState.txRequests) ? appState.txRequests : []),
      messages: remoteData.messages && typeof remoteData.messages === "object"
-      ? remoteData.messages
+      ? Object.fromEntries(Object.entries(remoteData.messages).map(([userId, messages]) => [
+       userId,
+       typeof window.normalizeChatMessages === "function"
+        ? window.normalizeChatMessages(messages)
+        : messages
+      ]))
       : (appState.messages && typeof appState.messages === "object" ? appState.messages : {})
     };
     if (typeof STORAGE_KEYS !== "undefined" && STORAGE_KEYS.state) {

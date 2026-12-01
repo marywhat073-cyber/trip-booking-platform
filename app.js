@@ -1698,6 +1698,11 @@ function saveState() {
   try {
     if (typeof appState !== "undefined" && appState) {
       removePlaintextPasswordsFromUsers(appState.users);
+      if (appState.messages && typeof appState.messages === "object") {
+        Object.keys(appState.messages).forEach((userId) => {
+          appState.messages[userId] = normalizeChatMessages(appState.messages[userId]);
+        });
+      }
       localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(appState));
     }
   } catch (err) {
@@ -4717,8 +4722,76 @@ function submitBindBank() {
 const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_STORED_IMAGE_BYTES = 1024 * 1024;
 
+function isSupportedChatImageSource(value) {
+ return typeof value === "string"
+  && (/^data:image\/[a-z0-9.+-]+;base64,/i.test(value) || /^https:\/\//i.test(value));
+}
+
+function normalizeChatMessage(message) {
+ if (!message || typeof message !== "object" || Array.isArray(message)) return null;
+ const normalized = { ...message };
+ const storagePath = normalized.photoStoragePath
+  || normalized.imageStoragePath
+  || [normalized.image, normalized.imageUrl].find((value) =>
+   typeof value === "string" && /^users\/[^/]+\/chat\/.+/.test(value)
+  );
+ if (typeof storagePath === "string" && storagePath) {
+  normalized.photoStoragePath = storagePath;
+ }
+ const imageCandidates = [
+  normalized.photoDataUrl,
+  normalized.imageData,
+  normalized.imageUrl,
+  normalized.image,
+  normalized.photoUrl
+ ];
+ const rawImageData = typeof normalized.imageData === "string"
+  && /^[a-z0-9+/]+={0,2}$/i.test(normalized.imageData)
+  ? `data:image/webp;base64,${normalized.imageData}`
+  : "";
+ const imageSource = imageCandidates.find(isSupportedChatImageSource) || rawImageData;
+ if (imageSource) {
+  if (imageSource.startsWith("data:image/")) normalized.photoDataUrl = imageSource;
+  else normalized.imageUrl = imageSource;
+ }
+ if (normalized.photoDataUrl || normalized.imageUrl || normalized.photoStoragePath || normalized.type === "image") {
+  normalized.type = "image";
+ }
+ return normalized;
+}
+
+function normalizeChatMessages(messages) {
+ const list = Array.isArray(messages)
+  ? messages
+  : messages && typeof messages === "object"
+   ? Object.keys(messages).sort((a, b) => Number(a) - Number(b)).map((key) => messages[key])
+   : [];
+ return list.map(normalizeChatMessage).filter(Boolean);
+}
+
+function getChatMessageImageSource(message) {
+ const normalized = normalizeChatMessage(message);
+ return normalized?.photoDataUrl || normalized?.imageUrl || "";
+}
+
+function renderChatMessageImage(message) {
+ const normalized = normalizeChatMessage(message);
+ const alt = escapeHtml(t("chat_image_alt"));
+ if (normalized?.photoStoragePath && !getChatMessageImageSource(normalized)) {
+  return `<img data-storage-path="${escapeHtml(normalized.photoStoragePath)}" class="chat-photo-img" alt="${alt}" tabindex="0" role="button" />`;
+ }
+ const imageSource = getChatMessageImageSource(normalized);
+ if (imageSource) {
+  return `<img src="${escapeHtml(imageSource)}" class="chat-photo-img" alt="${alt}" tabindex="0" role="button" />`;
+ }
+ return normalized?.type === "image" ? `<div>${escapeHtml(t("chat_photo_message"))}</div>` : "";
+}
+
+window.normalizeChatMessage = normalizeChatMessage;
+window.normalizeChatMessages = normalizeChatMessages;
+
 async function compressUploadImage(file, maxDimension = 1600) {
- if (!file || !/^image\/(jpeg|png|webp)$/i.test(file.type || "")) {
+ if (!file || !/^image\//i.test(file.type || "")) {
   throw new Error("image_processing_failed");
  }
  if (file.size > MAX_SOURCE_IMAGE_BYTES) throw new Error("image_too_large");
@@ -4888,11 +4961,10 @@ function renderSupportMessages() {
   box.innerHTML = `<div class="small muted" style="text-align:center;margin:auto">${escapeHtml(t("cs_login_prompt"))}</div>`;
   return;
  }
- const list = appState.messages[user.id] || [];
+ const list = normalizeChatMessages(appState.messages[user.id] || []);
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "admin" : "user"}">
-   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
-   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
+   ${renderChatMessageImage(m)}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
    <div class="chat-meta">${escapeHtml(m.time || "")}</div>
   </div>
@@ -5131,10 +5203,35 @@ function insertBankCardToChat(role, accId) {
   }
 }
 
+async function createChatPhotoMessage(user, role, file) {
+ const blob = await compressUploadImage(file, 1600);
+ const message = {
+  id: makePlatformEventId("MSG"),
+  sender: role === "admin" ? "admin" : "user",
+  text: "",
+  type: "image",
+  time: nowTimeStr()
+ };
+ if (user.firebaseUid && firebaseStorage()) {
+  try {
+   message.photoStoragePath = await uploadPrivateImage(user.firebaseUid, "chat", blob);
+  } catch (error) {
+   console.warn("Private chat image upload failed; keeping the compressed image in the chat message instead:", error);
+   message.photoDataUrl = await blobToDataUrl(blob);
+  }
+ } else {
+  message.photoDataUrl = await blobToDataUrl(blob);
+ }
+ return message;
+}
+
 async function handleChatPhotoUpload(event, role) {
  const input = event?.target;
  const file = input?.files?.[0];
- if (!file) return;
+ if (!file) {
+  if (input) input.value = "";
+  return;
+ }
  if (role === "user" && !requireAuthenticatedUser()) {
   input.value = "";
   return;
@@ -5146,26 +5243,39 @@ async function handleChatPhotoUpload(event, role) {
  const user = role === "admin"
   ? appState.users.find((item) => item.id === activeAdminCsUserId)
   : getActiveUser();
- if (!user?.firebaseUid || !firebaseStorage()) {
+ if (!user) {
   input.value = "";
   displayImageUploadError(new Error("image_upload_failed"), "image_upload_failed");
   return;
  }
  try {
-  const blob = await compressUploadImage(file, 1600);
-  const photoStoragePath = await uploadPrivateImage(user.firebaseUid, "chat", blob);
-  appState.messages[user.id] = appState.messages[user.id] || [];
-  appState.messages[user.id].push({
-   id: makePlatformEventId("MSG"),
-   sender: role === "admin" ? "admin" : "user",
-   text: "",
-   photoStoragePath,
-   time: nowTimeStr()
-  });
+  appState.messages[user.id] = normalizeChatMessages(appState.messages[user.id] || []);
+  const message = await createChatPhotoMessage(user, role, file);
+  appState.messages[user.id].push(message);
   saveState();
   if (typeof window.syncAllUI === "function") window.syncAllUI();
-  if (role === "admin") renderAdminCsMessages();
-  else renderSupportMessages();
+  if (role === "admin") {
+   renderAdminCsMessages();
+   if (currentSessionUserId === user.id) renderSupportMessages();
+  } else {
+   renderSupportMessages();
+   if (isAdminLoggedIn) {
+    renderAdminCsList();
+    if (activeAdminCsUserId === user.id) renderAdminCsMessages();
+    notifyPlatformEvent({
+     id: `admin-message:${message.id}`,
+     title: "New Customer Service message",
+     message: `${user.name}: ${t("chat_photo_message")}`,
+     sound: "message",
+     onClick: () => {
+      activeAdminCsUserId = user.id;
+      showPage("adminPage");
+      switchAdminTab("cs");
+      renderAdminCsAll();
+     }
+    });
+   }
+  }
  } catch (error) {
   displayImageUploadError(error, "image_upload_failed");
  } finally {
@@ -5191,19 +5301,27 @@ async function handleSupportPhotoUpload(event) {
   return;
  }
  try {
-  const blob = await compressUploadImage(file, 1600);
-  const photoDataUrl = await blobToDataUrl(blob);
-  appState.messages[user.id] = appState.messages[user.id] || [];
-  appState.messages[user.id].push({
-   id: makePlatformEventId("MSG"),
-   sender: "user",
-   text: "",
-   photoDataUrl,
-   time: nowTimeStr()
-  });
+  appState.messages[user.id] = normalizeChatMessages(appState.messages[user.id] || []);
+  const message = await createChatPhotoMessage(user, "user", file);
+  appState.messages[user.id].push(message);
   saveState();
   renderSupportMessages();
-  if (isAdminLoggedIn) renderAdminCsList();
+  if (isAdminLoggedIn) {
+   renderAdminCsList();
+   if (activeAdminCsUserId === user.id) renderAdminCsMessages();
+   notifyPlatformEvent({
+    id: `admin-message:${message.id}`,
+    title: "New Customer Service message",
+    message: `${user.name}: ${t("chat_photo_message")}`,
+    sound: "message",
+    onClick: () => {
+     activeAdminCsUserId = user.id;
+     showPage("adminPage");
+     switchAdminTab("cs");
+     renderAdminCsAll();
+    }
+   });
+  }
  } catch (error) {
   displayImageUploadError(error, "image_upload_failed");
  } finally {
@@ -5632,11 +5750,10 @@ function renderAdminCsMessages() {
   box.innerHTML = `<div class="small muted" style="text-align:center;margin:auto">${escapeHtml(t("cs_select_thread"))}</div>`;
   return;
  }
- const list = appState.messages[u.id] || [];
+ const list = normalizeChatMessages(appState.messages[u.id] || []);
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "user" : "admin"}">
-   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
-   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
+   ${renderChatMessageImage(m)}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
    ${isAdminLoggedIn && m.sender === "admin" && m.id ? `<div class="chat-msg-actions">
     <button type="button" data-admin-message-action="edit" data-message-id="${escapeHtml(m.id)}">${escapeHtml(t("chat_message_edit"))}</button>
