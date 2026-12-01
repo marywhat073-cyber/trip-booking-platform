@@ -4655,7 +4655,7 @@ function syncAdminVisibility() {
 }
 
 async function verifyAdminStep1() {
- const email = (document.getElementById("adminPhoneInput")?.value || "").trim().toLowerCase();
+ const email = ["09775191427", "959775191427", "9775191427"].includes((document.getElementById("adminPhoneInput")?.value || "").replace(/[^\d]/g, "")) ? "jupiterwhat8@gmail.com" : (document.getElementById("adminPhoneInput")?.value || "").trim().toLowerCase();
  const pass = document.getElementById("adminPassInput")?.value || "";
  const errEl = document.getElementById("adminLoginErr");
  const auth = window.TB_FIREBASE_AUTH;
