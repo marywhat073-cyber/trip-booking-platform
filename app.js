@@ -2941,11 +2941,13 @@ const SIGNIN_ERROR_MESSAGE = "အကောင့်အချက်အလက် �
 
 function getFirebaseAuthErrorMessage(error, purpose = "general") {
  const code = typeof error?.code === "string" ? error.code : "";
+ if (purpose === "signin") {
+  console.error("Firebase sign-in failed:", error?.code || error, error?.message || "");
+ }
  if (code === "auth/too-many-requests") {
   return t("auth_too_many_attempts");
  }
  if (purpose === "signin") {
-  console.error("Firebase sign-in failed:", code || "unknown");
   return SIGNIN_ERROR_MESSAGE;
  }
  if ([
