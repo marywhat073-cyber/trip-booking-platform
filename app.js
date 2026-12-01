@@ -583,19 +583,23 @@ const I18N = {
   show_all: "Show All",
   show_less: "Show Less",
   view_btn: "View",
-  cs_live_title: "Customer Service Live",
-  cs_online_sub: "Online · 24 hour service",
+  cs_live_title: "ဖောက်သည်ဝန်ဆောင်မှု တိုက်ရိုက်",
+  cs_online_sub: "ဝန်ဆောင်မှုအဖွဲ့နှင့် တိုက်ရိုက် ဆက်သွယ်နိုင်ပါသည်",
+  cs_online_count: "၄ ဦး အွန်လိုင်း",
+  cs_chat_prompt: "ဖောက်သည်ဝန်ဆောင်မှုသို့ ဆက်လက်ဝင်ရောက်ရန် နှိပ်ပါ။",
+  btn_chat_now: "ယခုပင် စကားပြောမည်",
+  cs_welcome_greeting: "မင်္ဂလာပါရှင်။ TripBooking မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။ ဘာများ ကူညီဝန်ဆောင်မှုပေးရမလဲရှင့်။",
   btn_bank_card: "ဘဏ်ကဒ်",
   btn_photo: "ဓာတ်ပုံ",
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
   btn_send: "ပို့မည်",
-  stat_wallet: "Wallet Balance",
-  stat_profit: "Cycle Profit",
-  stat_pending_box: "Profit Box (Pending)",
-  stat_orders: "Completed Orders",
-  booking_center_title: "Booking Order Center",
-  booking_center_sub: "Complete 30 orders per cycle to reach your tier profit target & release profit box.",
-  btn_start_order: "Start Booking Order",
+  stat_wallet: "ပိုက်ဆံအိတ် လက်ကျန်ငွေ",
+  stat_profit: "စက်ဝန်းအမြတ်",
+  stat_pending_box: "စောင့်ဆိုင်းနေသော အမြတ်ငွေ",
+  stat_orders: "ပြီးစီးသည့် အော်ဒါများ",
+  booking_center_title: "ဘိုကင်အော်ဒါ စင်တာ",
+  booking_center_sub: "အဆင့်အလိုက် အမြတ်ရရှိပြီး အမြတ်ငွေသေတ္တာ ထုတ်ယူနိုင်ရန် စက်ဝန်းတစ်ခုလျှင် အော်ဒါ ၃၀ ပြီးမြောက်ပါ။",
+  btn_start_order: "ဘိုကင်အော်ဒါ စတင်ရန်",
   btn_deposit: "Deposit",
   btn_withdraw: "Withdraw",
   history_title: "Activity & Order History",
@@ -771,6 +775,10 @@ const I18N = {
   view_btn: "View",
   cs_live_title: "Customer Service Live",
   cs_online_sub: "Online · Direct connection to the support team",
+  cs_online_count: "4 Online",
+  cs_chat_prompt: "Click to continue to customer service",
+  btn_chat_now: "Chat Now",
+  cs_welcome_greeting: "Hello! Welcome warmly to Trip Booking. How may we help you?",
   btn_bank_card: "Bank Card",
   btn_photo: "Photo",
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
@@ -935,6 +943,12 @@ const I18N = {
   show_all: "แสดงทั้งหมด",
   show_less: "ย่อรายการ",
   view_btn: "ดูรายละเอียด",
+  cs_live_title: "แชตบริการลูกค้าออนไลน์",
+  cs_online_sub: "เชื่อมต่อโดยตรงกับทีมบริการลูกค้า",
+  cs_online_count: "ออนไลน์ 4 คน",
+  cs_chat_prompt: "คลิกเพื่อสนทนากับฝ่ายบริการลูกค้า",
+  btn_chat_now: "แชตเลย",
+  cs_welcome_greeting: "สวัสดีค่ะ ยินดีต้อนรับสู่ TripBooking อย่างอบอุ่น มีอะไรให้เราช่วยเหลือไหมคะ",
   nav_home: "หน้าแรก",
   nav_service: "บริการ",
   nav_task: "งานจอง",
@@ -962,6 +976,12 @@ const I18N = {
   show_all: "显示全部",
   show_less: "收起列表",
   view_btn: "查看",
+  cs_live_title: "在线客服",
+  cs_online_sub: "与客服团队直接联系",
+  cs_online_count: "4 人在线",
+  cs_chat_prompt: "点击继续联系在线客服",
+  btn_chat_now: "立即咨询",
+  cs_welcome_greeting: "您好！欢迎来到 TripBooking。请问有什么可以帮您？",
   nav_home: "首页",
   nav_service: "客服",
   nav_task: "任务",
@@ -1025,7 +1045,15 @@ function setLanguageDirection(lang) {
 
 function t(key) {
  const lang = getCurrentLang();
- return (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
+ const source = I18N.en?.[key];
+ const selected = I18N[lang]?.[key];
+ if (lang === "en") return selected || source || key;
+ if (selected && selected !== source) return selected;
+ if (source) {
+  const translated = getTranslatedText(source, lang);
+  if (translated !== source) return translated;
+ }
+ return selected || source || key;
 }
 
 function getTranslatedText(source, lang = getCurrentLang()) {
@@ -2209,11 +2237,11 @@ function requestAccountVerification() {
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
  const input = document.getElementById("supportInput");
- if (!user || !input) {
+ if (!user) {
   showCenterRoundedAlert("Customer Service is unavailable. Please try again later.", "", true);
   return;
  }
- if (input.value.trim()) {
+ if (input?.value.trim()) {
   showCenterRoundedAlert("Please send or clear your current message before starting a verification request.", "", true);
   return;
  }
@@ -2235,9 +2263,9 @@ function requestAccountVerification() {
    `Invite code: ${user.inviteCode || "-"}`,
    "I will only provide identity documents through a secure, approved channel."
   ].join("\n");
- input.value = message;
  showPage("supportPage");
- sendSupportMessage();
+ openSupportConversation();
+ sendSupportMessage(message);
 }
 
 function renderHomeSearch(value) {
@@ -4578,11 +4606,11 @@ function copyPlatformLink() {
  showCenterRoundedAlert("Copied", "Platform link copied.");
 }
 
-function sendSupportMessage() {
+function sendSupportMessage(messageText = "") {
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
  const input = document.getElementById("supportInput");
- const text = (input?.value || "").trim();
+ const text = String(messageText || input?.value || "").trim();
  if (!text) return;
 
  appState.messages[user.id] = appState.messages[user.id] || [];
@@ -4632,6 +4660,31 @@ function renderSupportMessages() {
  box.scrollTop = box.scrollHeight;
 }
 
+function openSupportConversation() {
+ document.getElementById("supportChatStart")?.classList.add("hidden");
+ document.getElementById("supportMessages")?.classList.remove("hidden");
+}
+
+function startCustomerServiceChat() {
+ if (!requireAuthenticatedUser()) return;
+ const user = getActiveUser();
+ if (!user) return;
+
+ const messages = appState.messages[user.id] || (appState.messages[user.id] = []);
+ if (messages.length === 0) {
+  messages.push({
+   id: `support-welcome:${user.id}`,
+   sender: "admin",
+   text: t("cs_welcome_greeting"),
+   time: nowTimeStr()
+  });
+  saveState();
+ }
+
+ openSupportConversation();
+ renderSupportMessages();
+}
+
 function handleComposerKeydown(e, role) {
  if (e.key === "Enter" && !e.shiftKey) {
   e.preventDefault();
@@ -4644,15 +4697,6 @@ function handleComposerTyping(_role, textareaEl) {
  if (!textareaEl) return;
  textareaEl.style.height = "auto";
  textareaEl.style.height = Math.min(120, textareaEl.scrollHeight) + "px";
-}
-
-function handleSupportInputFocus() {
- const strip = document.getElementById("userBoundBankStrip");
- const user = getActiveUser();
- if (strip && user && user.boundBank) {
-  strip.classList.remove("hidden");
-  strip.innerHTML = `<span><strong>${escapeHtml(user.boundBank.bankName)}</strong> · ${escapeHtml(user.boundBank.accountName)} (${escapeHtml(user.boundBank.accountNumber)})</span>`;
- }
 }
 
 function openSupportFromSuspension() {

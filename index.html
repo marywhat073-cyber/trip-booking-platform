@@ -49,9 +49,7 @@
        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('homePage');}"
        style="cursor:pointer">
    <div class="logo">
-    <svg class="outline-icon" viewBox="0 0 24 24">
-     <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
-    </svg>
+    <img src="logo.png" alt="" />
    </div>
    <span data-i18n="brand_name">Trip Booking</span>
   </div>
@@ -253,37 +251,28 @@
        <rect x="18" y="13" width="4" height="6" rx="2" />
        <path d="M18 19a4 4 0 0 1-4 2h-2" />
       </svg>
+       <span class="support-agent-online-dot" aria-hidden="true"></span>
      </div>
-     <div>
-      <div style="font-weight:800;font-size:16px" data-i18n="cs_live_title">Customer Service Live</div>
-      <div id="userSideTypingIndicator" class="small muted" data-i18n="cs_online_sub">Online · 24 hour service</div>
+      <div class="support-agent-details">
+       <div class="support-agent-title-row">
+        <div class="support-agent-title" data-i18n="cs_live_title">Customer Service Live</div>
+        <span class="support-live-badge" data-i18n-exempt="true">LIVE 24</span>
+       </div>
+       <div class="small muted" data-i18n="cs_online_sub">Direct connection to our support team</div>
      </div>
+      <div class="support-online-count">
+       <span class="support-online-count-dot" aria-hidden="true"></span>
+       <span data-i18n="cs_online_count">4 Online</span>
+      </div>
     </div>
 
     <div id="supportContextBanner" class="pending-profit-banner hidden" style="margin:8px 14px 0;max-width:none"></div>
-    <div id="userBoundBankStrip" class="bound-bank-strip hidden"></div>
 
-    <div id="supportMessages" class="support-messages"></div>
-
-    <div style="position:relative">
-     <div id="userBankPickerBox" class="bank-picker-panel hidden"></div>
-     <div class="support-composer">
-      <button type="button" id="userBankCardBtn" class="btn btn-secondary btn-sm hidden" onclick="toggleBankPicker('user')" title="ဘဏ်ကဒ်" data-i18n="btn_bank_card">ဘဏ်ကဒ်</button>
-      <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin:0" title="Photo">
-       <span data-i18n="btn_photo">Photo</span>
-       <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="handleChatPhotoUpload(event, 'user')" />
-      </label>
-      <textarea
-       id="supportInput"
-       rows="1"
-       data-i18n-placeholder="support_input_ph"
-       placeholder="Type a message or enter amount... (Enter to send, Shift+Enter for new line)"
-       onkeydown="handleComposerKeydown(event, 'user')"
-       onfocus="handleSupportInputFocus()"
-       oninput="handleComposerTyping('user', this)"
-      ></textarea>
-      <button type="button" class="btn btn-primary btn-sm" onclick="sendSupportMessage()" data-i18n="btn_send">Send</button>
+     <div id="supportChatStart" class="support-chat-start">
+      <p class="support-chat-prompt" data-i18n="cs_chat_prompt">Click to continue to customer service</p>
+      <button type="button" class="chat-now-button" onclick="startCustomerServiceChat()" data-i18n="btn_chat_now">Chat Now</button>
      </div>
+     <div id="supportMessages" class="support-messages hidden" aria-live="polite"></div>
     </div>
    </div>
   </section>
@@ -1192,6 +1181,7 @@
  <script src="language-catalog.js"></script>
  <script src="phone-country-metadata.js"></script>
  <script src="language-translations.js"></script>
+ <script src="language-translation-bundle.js"></script>
  <script src="app.js"></script>
  <script src="firebase-sync.js"></script>
  <script src="app-features.js"></script>
