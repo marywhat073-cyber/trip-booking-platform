@@ -7,6 +7,12 @@ if (!window.firebase.apps.length) {
 }
 
 window.TB_FIREBASE_AUTH = window.firebase.auth();
+window.TB_FIREBASE_AUTH_PERSISTENCE_READY = window.TB_FIREBASE_AUTH
+ .setPersistence("local")
+ .catch((error) => {
+  console.error("Firebase Auth local persistence setup failed:", error?.code || error, error?.message || "");
+  return false;
+ });
 window.TB_FIREBASE_DB = window.firebase.database();
 window.TB_FIREBASE_STORAGE = window.firebase.storage();
 window.TB_FIREBASE_FUNCTIONS = window.firebase.functions();

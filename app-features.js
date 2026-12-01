@@ -229,7 +229,8 @@ window.approveTxRequest = function (reqId) {
     id: `admin-approval:${req.id}`,
     title: req.type === "deposit" ? "Deposit approved" : "Withdrawal approved",
     message: `${user.name} · ${formatMoney(amt)}${demoBonus ? ` · ${demoBonus.toFixed(2)} virtual VIP credits` : ""}`,
-    sound: "approved"
+    sound: "approved",
+    vibrate: true
    });
    if (currentSessionUserId === user.id) {
     window.notifyPlatformEvent({
@@ -316,6 +317,7 @@ if (!okReject) return;
   syncAllUI();
   renderAdminTxRequests();
   showCenterRoundedAlert("တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေသွင်းတောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်။`);
+  window.playPlatformFeedback?.("deposit", [40, 35, 40]);
   return true;
  };
 
@@ -368,6 +370,7 @@ if (!okReject) return;
   syncAllUI();
   renderAdminTxRequests();
   showCenterRoundedAlert("ငွေထုတ်တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေထုတ်တောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုမှ အကောင့်ထဲမှ ဖြတ်ယူပါမည်။`);
+  window.playPlatformFeedback?.("withdraw", [45, 35, 45]);
   return true;
  };
 
@@ -772,10 +775,11 @@ window.syncAllUI = function () {
      if (message.sender !== "user" || previousKeys.has(getNotificationMessageKey(message))) return;
      const messageId = getNotificationMessageKey(message);
      window.notifyPlatformEvent?.({
-      id: `admin-message:${messageId}`,
+      id: `admin-message:${user?.firebaseUid || userId}:${messageId}`,
       title: "New Customer Service message",
-      message: `${user?.name || "User"}: ${String(message.text || "Sent an attachment").slice(0, 100)}`,
+       message: `Account ID: ${user?.accountId || "-"}\nAccount Name: ${user?.name || "User"}\n${String(message.text || "Sent an attachment").slice(0, 100)}`,
       sound: "message",
+       vibrate: true,
       onClick: () => {
        activeAdminCsUserId = userId;
        showPage("adminPage");
@@ -789,17 +793,58 @@ window.syncAllUI = function () {
    const oldLuckyIds = new Set((Array.isArray(previousState.luckyOrderEvents) ? previousState.luckyOrderEvents : []).map((event) => event.id));
    (Array.isArray(remoteState.luckyOrderEvents) ? remoteState.luckyOrderEvents : []).forEach((event) => {
     if (!event.id || oldLuckyIds.has(event.id)) return;
-    window.notifyPlatformEvent?.({
-     id: `admin-lucky:${event.id}`,
-     title: "Lucky Order assigned",
-     message: `${event.userName || "User"} · Order #${event.orderNum}`,
-     sound: "lucky",
-     onClick: () => {
-      activeAdminCsUserId = event.userId;
-      showPage("adminPage");
-      switchAdminTab("cs");
-      renderAdminCsAll();
-     }
+    const user = (Array.isArray(remoteState.users) ? remoteState.users : []).find((item) => item.id === event.userId);
+    if (user && typeof window.notifyAdminUserAction === "function") {
+     window.notifyAdminUserAction(user, { id: event.id, type: "lucky_order", orderNum: event.orderNum });
+    } else {
+     window.notifyPlatformEvent?.({
+      id: `admin-lucky:${event.id}`,
+      title: "Lucky Order assigned",
+      message: `Account ID: ${event.accountId || "-"}\nAccount Name: ${event.userName || "User"}\nOrder #${event.orderNum}`,
+      sound: "lucky",
+      vibrate: true
+     });
+    }
+   });
+
+   const previousRequests = new Map((Array.isArray(previousState.txRequests) ? previousState.txRequests : []).map((request) => [request.id, request]));
+   (Array.isArray(remoteState.txRequests) ? remoteState.txRequests : []).forEach((request) => {
+    if (!request?.id || previousRequests.has(request.id) || request.status !== "pending") return;
+    const user = (Array.isArray(remoteState.users) ? remoteState.users : []).find((item) => item.id === request.userId);
+    if (!user || typeof window.notifyAdminUserAction !== "function") return;
+    window.notifyAdminUserAction(user, {
+     id: request.id,
+     type: request.type === "withdraw" ? "withdrawal_request" : "deposit_request",
+     amount: request.amount
+    });
+   });
+
+   const previousUsers = Array.isArray(previousState.users) ? previousState.users : [];
+   (Array.isArray(remoteState.users) ? remoteState.users : []).forEach((user) => {
+    const previousUser = previousUsers.find((item) => item.firebaseUid === user.firebaseUid || item.id === user.id);
+    const previousOrderIds = new Set((Array.isArray(previousUser?.demoFinanceOrders) ? previousUser.demoFinanceOrders : []).map((order) => order.id));
+    (Array.isArray(user.demoFinanceOrders) ? user.demoFinanceOrders : []).forEach((order) => {
+     if (!order?.id || previousOrderIds.has(order.id)) return;
+     window.notifyAdminUserAction?.(user, {
+      id: order.id,
+      type: "finance_order",
+      asset: order.asset,
+      side: order.side,
+      quantity: order.quantity,
+      price: order.orderPrice
+     });
+    });
+    const previousMarketBetIds = new Set((Array.isArray(previousUser?.demoMarketBets) ? previousUser.demoMarketBets : []).map((bet) => bet.id));
+    (Array.isArray(user.demoMarketBets) ? user.demoMarketBets : []).forEach((bet) => {
+      if (!bet?.id || previousMarketBetIds.has(bet.id)) return;
+      window.notifyAdminUserAction?.(user, {
+       id: bet.id,
+       type: "finance_order",
+       asset: bet.asset,
+       side: bet.prediction,
+       quantity: bet.stake,
+       price: bet.openPrice
+      });
     });
    });
   } else if (currentSessionUserId) {
@@ -823,12 +868,30 @@ window.syncAllUI = function () {
    (Array.isArray(remoteState.txRequests) ? remoteState.txRequests : []).forEach((request) => {
     if (request.userId !== currentSessionUserId || request.status !== "approved" || previousRequests.get(request.id)?.status === "approved") return;
     window.notifyPlatformEvent?.({
-     id: `user-approval:${request.id}`,
+     id: `user-approval:${request.firebaseUid || currentSessionUserId}:${request.id}`,
      title: request.type === "deposit" ? "Deposit approved" : "Withdrawal approved",
      message: `${formatMoney(request.approvedAmount || request.amount)} has been approved.`,
-     sound: "approved"
+     sound: "approved",
+     vibrate: true
     });
    });
+   const previousTotal = (Array.isArray(previousState.txRequests) ? previousState.txRequests : [])
+    .filter((request) => request.userId === currentSessionUserId && request.type === "deposit" && request.status === "approved")
+    .reduce((sum, request) => sum + Math.max(0, Number(request.approvedAmount ?? request.amount) || 0), 0);
+   const nextTotal = (Array.isArray(remoteState.txRequests) ? remoteState.txRequests : [])
+    .filter((request) => request.userId === currentSessionUserId && request.type === "deposit" && request.status === "approved")
+    .reduce((sum, request) => sum + Math.max(0, Number(request.approvedAmount ?? request.amount) || 0), 0);
+   const previousTier = window.getVipTierInfo?.(previousTotal);
+   const nextTier = window.getVipTierInfo?.(nextTotal);
+   if (previousTier && nextTier && nextTier.index > previousTier.index) {
+    window.notifyPlatformEvent?.({
+     id: `vip-level:${currentSessionUserId}:${nextTier.index}`,
+     title: t("vip_level_up"),
+     message: String(nextTier.name || t("vip_level_up")),
+     sound: "vip",
+     vibrate: true
+    });
+   }
   }
  }
 

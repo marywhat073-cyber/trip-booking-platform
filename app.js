@@ -590,6 +590,34 @@ const I18N = {
   cs_chat_prompt: "ဖောက်သည်ဝန်ဆောင်မှုသို့ ဆက်လက်ဝင်ရောက်ရန် နှိပ်ပါ။",
   btn_chat_now: "ယခုပင် စကားပြောမည်",
   cs_welcome_greeting: "မင်္ဂလာပါရှင်။ TripBooking မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။ ဘာများ ကူညီဝန်ဆောင်မှုပေးရမလဲရှင့်။",
+  chat_image_alt: "ဖွင့်ကြည့်ရန် ဓာတ်ပုံ",
+  chat_image_save: "သိမ်းရန်",
+  chat_image_copy: "ကူးယူရန်",
+  chat_image_close: "ပိတ်ရန်",
+  chat_image_saved: "ဓာတ်ပုံကို သိမ်းဆည်းရန် စတင်ပါပြီ",
+  chat_image_saved_message: "သင့်စက်၏ Downloads ကို စစ်ဆေးပါ။",
+  chat_image_copied: "ဓာတ်ပုံကို clipboard သို့ ကူးယူပြီးပါပြီ။",
+  chat_image_copy_failed_title: "ဓာတ်ပုံကို ကူးယူမရပါ",
+  chat_image_copy_fallback: "ဤဘရောက်ဇာတွင် ပုံကို clipboard သို့ ကူးယူမရပါ။ သိမ်းရန် ခလုတ်ကို သုံးပါ။",
+  chat_image_save_failed_title: "ဓာတ်ပုံကို သိမ်းမရပါ",
+  chat_image_save_fallback: "အလိုအလျောက် သိမ်းမရပါ။ ပုံကို ပြန်ဖွင့်ပြီး ဘရောက်ဇာ၏ ပုံသိမ်းဆည်းမှုကို သုံးပါ။",
+  chat_message_edit: "ပြင်ရန်",
+  chat_message_delete: "ဖျက်ရန်",
+  chat_message_edit_prompt: "စာတိုကို ပြင်ဆင်ပါ",
+  chat_message_delete_confirm: "ဤ Customer Service စာတိုကို ဖျက်မှာ သေချာပါသလား?",
+  chat_message_empty: "စာတို သို့မဟုတ် ပူးတွဲထားသော ပုံတစ်ခု လိုအပ်ပါသည်။",
+  chat_message_edited: "ပြင်ဆင်ပြီး",
+  admin_alert_account_id: "အကောင့် ID",
+  admin_alert_account_name: "အကောင့်အမည်",
+  admin_alert_deposit: "ငွေသွင်းတောင်းဆိုမှု",
+  admin_alert_withdrawal: "ငွေထုတ်တောင်းဆိုမှု",
+  admin_alert_lucky: "Lucky အော်ဒါ ရရှိ",
+  admin_alert_finance: "Finance Trend အော်ဒါတင်",
+  admin_alert_deposit_detail: "ငွေသွင်း · {amount}",
+  admin_alert_withdrawal_detail: "ငွေထုတ် · {amount}",
+  admin_alert_lucky_detail: "Lucky အော်ဒါ #{order}",
+  admin_alert_finance_detail: "{side} · {quantity} {asset} · {price}",
+  vip_level_up: "VIP အဆင့် တက်သွားပါပြီ",
   btn_bank_card: "ဘဏ်ကဒ်",
   btn_photo: "ဓာတ်ပုံ",
   support_attach_photo: "ဓာတ်ပုံ ပူးတွဲရန်",
@@ -783,6 +811,34 @@ const I18N = {
   cs_chat_prompt: "Click to continue to customer service",
   btn_chat_now: "Chat Now",
   cs_welcome_greeting: "Hello! Welcome warmly to Trip Booking. How may we help you?",
+  chat_image_alt: "View attached image",
+  chat_image_save: "Save",
+  chat_image_copy: "Copy",
+  chat_image_close: "Close",
+  chat_image_saved: "Image download started",
+  chat_image_saved_message: "Check your device's downloads.",
+  chat_image_copied: "Image copied to the clipboard.",
+  chat_image_copy_failed_title: "Could not copy image",
+  chat_image_copy_fallback: "Image clipboard copy is unavailable here. Use Save to download it.",
+  chat_image_save_failed_title: "Could not save image",
+  chat_image_save_fallback: "Automatic download was unavailable. Reopen the image and use your browser's image save option.",
+  chat_message_edit: "Edit",
+  chat_message_delete: "Delete",
+  chat_message_edit_prompt: "Edit this message",
+  chat_message_delete_confirm: "Delete this Customer Service message?",
+  chat_message_empty: "A message or attached image is required.",
+  chat_message_edited: "edited",
+  admin_alert_account_id: "Account ID",
+  admin_alert_account_name: "Account Name",
+  admin_alert_deposit: "Deposit request",
+  admin_alert_withdrawal: "Withdrawal request",
+  admin_alert_lucky: "Lucky order triggered",
+  admin_alert_finance: "Finance Trend order placed",
+  admin_alert_deposit_detail: "Deposit · {amount}",
+  admin_alert_withdrawal_detail: "Withdrawal · {amount}",
+  admin_alert_lucky_detail: "Lucky order #{order}",
+  admin_alert_finance_detail: "{side} · {quantity} {asset} · {price}",
+  vip_level_up: "VIP level up",
   btn_bank_card: "Bank Card",
   btn_photo: "Photo",
   support_attach_photo: "Attach photo",
@@ -1706,7 +1762,13 @@ function playPlatformSound(kind = "message") {
   approved: [659, 784, 988],
   lucky: [784, 988, 1175],
   message: [659, 784],
-  reward: [587, 740, 880]
+  reward: [587, 740, 880],
+  deposit: [523, 784],
+  withdraw: [440, 523],
+  minus: [392, 330],
+  booking: [587, 740, 880],
+  vip: [659, 880, 1175],
+  finance: [587, 740]
  };
  try {
   const context = getPlatformAudioContext();
@@ -1732,6 +1794,24 @@ function playPlatformSound(kind = "message") {
  }
 }
 window.playPlatformSound = playPlatformSound;
+
+function vibratePlatformDevice(pattern = 40) {
+ const vibrate = window.navigator?.vibrate;
+ if (typeof vibrate !== "function") return false;
+ try {
+  return vibrate.call(window.navigator, pattern);
+ } catch (error) {
+  console.warn("Platform vibration could not be triggered:", error);
+  return false;
+ }
+}
+window.vibratePlatformDevice = vibratePlatformDevice;
+
+function playPlatformFeedback(kind, pattern = [35, 30, 35]) {
+ playPlatformSound(kind);
+ vibratePlatformDevice(pattern);
+}
+window.playPlatformFeedback = playPlatformFeedback;
 
 function togglePlatformSound() {
  platformSoundEnabled = !platformSoundEnabled;
@@ -1784,7 +1864,7 @@ function showPlatformToast(title, message, onClick) {
  platformToastTimer = setTimeout(() => toast.classList.add("hidden"), 6000);
 }
 
-function notifyPlatformEvent({ id = "", title, message, sound = "message", onClick } = {}) {
+function notifyPlatformEvent({ id = "", title, message, sound = "message", vibrate = false, onClick } = {}) {
  if (id) {
   const storageKey = "tb_seen_notifications_v1";
   let seen = [];
@@ -1797,6 +1877,7 @@ function notifyPlatformEvent({ id = "", title, message, sound = "message", onCli
  }
  showPlatformToast(title || "Trip Booking", message || "", onClick);
  playPlatformSound(sound);
+ if (vibrate) vibratePlatformDevice(vibrate === true ? [40, 35, 40] : vibrate);
  if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
   try {
    new Notification(title || "Trip Booking", { body: message || "" });
@@ -1806,6 +1887,64 @@ function notifyPlatformEvent({ id = "", title, message, sound = "message", onCli
  }
 }
 window.notifyPlatformEvent = notifyPlatformEvent;
+
+function notifyAdminUserAction(user, event = {}) {
+ if (!isAdminLoggedIn || !user?.id || !event.id) return;
+ const actionByType = {
+  deposit_request: {
+   title: "admin_alert_deposit",
+   detail: "admin_alert_deposit_detail",
+   sound: "deposit"
+  },
+  withdrawal_request: {
+   title: "admin_alert_withdrawal",
+   detail: "admin_alert_withdrawal_detail",
+   sound: "withdraw"
+  },
+  lucky_order: {
+   title: "admin_alert_lucky",
+   detail: "admin_alert_lucky_detail",
+   sound: "lucky"
+  },
+  finance_order: {
+   title: "admin_alert_finance",
+   detail: "admin_alert_finance_detail",
+   sound: "finance"
+  }
+ };
+ const action = actionByType[event.type];
+ if (!action) return;
+ let detail = t(action.detail);
+ if (event.type === "deposit_request" || event.type === "withdrawal_request") {
+  detail = detail.replace("{amount}", formatMoney(event.amount));
+ } else if (event.type === "lucky_order") {
+  detail = detail.replace("{order}", String(event.orderNum || "-"));
+ } else {
+  detail = detail
+   .replace("{side}", String(event.side || "").toUpperCase())
+   .replace("{quantity}", String(event.quantity ?? "-"))
+   .replace("{asset}", String(event.asset || "-"))
+   .replace("{price}", event.price == null ? "-" : String(event.price));
+ }
+ const message = [
+  `${t("admin_alert_account_id")}: ${user.accountId || "-"}`,
+  `${t("admin_alert_account_name")}: ${user.name || "User"}`,
+  detail
+ ].join("\n");
+ notifyPlatformEvent({
+  id: `admin-user-action:${user.firebaseUid || user.id}:${event.id}`,
+  title: t(action.title),
+  message,
+  sound: action.sound,
+  vibrate: true,
+  onClick: () => {
+   showPage("adminPage");
+   if (typeof switchAdminTab === "function") switchAdminTab("users");
+   if (typeof renderAdminUsers === "function") renderAdminUsers();
+  }
+ });
+}
+window.notifyAdminUserAction = notifyAdminUserAction;
 
 function makePlatformEventId(prefix = "EVENT") {
  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -1884,6 +2023,7 @@ function getVipTierInfo(depositTotal) {
    : 100
  };
 }
+window.getVipTierInfo = getVipTierInfo;
 
 function creditVipDemoBonuses(user, previousTotal, currentTotal) {
  const previousMilestone = Math.floor(Math.max(0, Number(previousTotal) || 0) / 500);
@@ -3140,7 +3280,7 @@ async function setFirebaseUserSession(
  expectedPhone = "",
  allowMappedStaffEmailPhone = false
 ) {
- const token = await firebaseUser.getIdTokenResult(true);
+ const token = await firebaseUser.getIdTokenResult();
  const staffClaim = token.claims.staff === true;
  isAdminLoggedIn = false;
  if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
@@ -3204,7 +3344,9 @@ async function setFirebaseUserSession(
   isAdminLoggedIn = false;
   window.TB_DISCONNECT_SCOPED_USER?.();
   await window.TB_FIREBASE_AUTH.signOut();
-  throw new Error("This account has been banned.");
+  const error = new Error("This account has been banned.");
+  error.code = "auth/user-banned";
+  throw error;
  }
 
  await ensurePublicCodeMigration(firebaseUser.uid);
@@ -3277,6 +3419,7 @@ async function registerUser() {
  if (submitButton) submitButton.disabled = true;
  firebaseRegistrationInProgress = true;
  try {
+  if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const credential = await auth.createUserWithEmailAndPassword(getPhoneLoginEmail(phone), password);
   const phoneRegionDetails = getPhoneRegionDetails(phone, region);
@@ -3607,6 +3750,7 @@ async function loginUser() {
  phoneLoginInProgress = true;
  let credential = null;
  try {
+  if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
@@ -4143,7 +4287,8 @@ const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.p
    id: `local:${event.id}`,
    title: "Lucky Order",
    message: `Order #${nextOrderNum} special allocation`,
-   sound: "lucky"
+   sound: "lucky",
+   vibrate: true
   });
  }
  saveState();
@@ -4186,6 +4331,8 @@ function submitCenterOrder() {
  const draft = pendingOrderDraft;
  pendingOrderDraft = null;
  user.isPlacingOrder = false;
+ const previousCompletedOrders = Number(user.completedOrders) || 0;
+ const previousNegativeAmount = Number(user.negativeAmount) || 0;
 
  if (draft.ruleId && Array.isArray(user.catchRules)) {
   const r = user.catchRules.find((x) => x.id === draft.ruleId);
@@ -4199,6 +4346,7 @@ user.completedOrders = (Number(user.completedOrders) || 0) + 1;
  if (Number(draft.negAmount) > 0) {
   user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + Number(draft.negAmount)).toFixed(2));
   user.profitBox = Number(((Number(user.profitBox) || 0) + Number(draft.profit || 0)).toFixed(2));
+  if (Number(user.negativeAmount) > previousNegativeAmount) playPlatformFeedback("minus", [65, 40, 65]);
  }
 
  if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
@@ -4211,6 +4359,9 @@ user.completedOrders = (Number(user.completedOrders) || 0) + 1;
   ts: nowTimeStr(),
   text: `Completed Order #${draft.orderNum}/30 at ${draft.hotel.name} (+${formatMoney(draft.profit)})`
  });
+ if (previousCompletedOrders < 30 && Number(user.completedOrders) >= 30) {
+  playPlatformFeedback("booking", [35, 30, 35, 30, 50]);
+ }
 
  const box = document.getElementById("lastCompletedOrderBox");
  if (box) {
@@ -4580,8 +4731,8 @@ function renderSupportMessages() {
  const list = appState.messages[user.id] || [];
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "admin" : "user"}">
-   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="Attachment" />` : ""}
-   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
+   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
    <div class="chat-meta">${escapeHtml(m.time || "")}</div>
   </div>
@@ -4589,6 +4740,146 @@ function renderSupportMessages() {
  renderStoredImages(box);
  box.scrollTop = box.scrollHeight;
 }
+
+let activeChatImage = null;
+let chatImageLongPressTimer = 0;
+let ignoreNextChatImageClick = false;
+
+function openChatImageLightbox(image) {
+ const lightbox = document.getElementById("chatImageLightbox");
+ const preview = document.getElementById("chatImageLightboxImage");
+ if (!lightbox || !preview || !image?.src) return;
+ preview.src = image.currentSrc || image.src;
+ lightbox.classList.remove("hidden");
+ document.body.classList.add("chat-image-viewer-open");
+}
+
+function closeChatImageLightbox(event) {
+ event?.stopPropagation();
+ document.getElementById("chatImageLightbox")?.classList.add("hidden");
+ document.getElementById("chatImageLightboxImage")?.removeAttribute("src");
+ document.body.classList.remove("chat-image-viewer-open");
+}
+
+function hideChatImageContextMenu() {
+ document.getElementById("chatImageContextMenu")?.classList.add("hidden");
+ activeChatImage = null;
+}
+
+function showChatImageContextMenu(image, x, y) {
+ const menu = document.getElementById("chatImageContextMenu");
+ if (!menu || !image) return;
+ activeChatImage = image;
+ menu.classList.remove("hidden");
+ const rect = menu.getBoundingClientRect();
+ menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+ menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+}
+
+async function saveChatImage() {
+ const image = activeChatImage;
+ if (!image?.src) return;
+ const src = image.currentSrc || image.src;
+ try {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`Image download returned ${response.status}`);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  const extension = blob.type === "image/png" ? "png" : blob.type === "image/jpeg" ? "jpg" : "webp";
+  link.download = `trip-chat-image-${Date.now()}.${extension}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  showPlatformToast(t("chat_image_save"), t("chat_image_saved_message"));
+ } catch (error) {
+  console.warn("Could not save chat image:", error);
+  window.open(src, "_blank", "noopener");
+  showPlatformToast(t("chat_image_save_failed_title"), t("chat_image_save_fallback"));
+ }
+ hideChatImageContextMenu();
+}
+
+async function copyChatImage() {
+ const image = activeChatImage;
+ if (!image?.src) return;
+ try {
+  if (!navigator.clipboard?.write || typeof ClipboardItem !== "function") {
+   throw new Error("Image clipboard access is not supported in this browser.");
+  }
+  const response = await fetch(image.currentSrc || image.src);
+  if (!response.ok) throw new Error(`Image download returned ${response.status}`);
+  const source = await response.blob();
+  const bitmap = await createImageBitmap(source);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const png = await new Promise((resolve, reject) => {
+   canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not prepare image for clipboard.")), "image/png");
+  });
+  await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+  showPlatformToast(t("chat_image_copy"), t("chat_image_copied"));
+ } catch (error) {
+  console.warn("Could not copy chat image:", error);
+  showPlatformToast(t("chat_image_copy_failed_title"), t("chat_image_copy_fallback"));
+ }
+ hideChatImageContextMenu();
+}
+
+document.addEventListener("click", (event) => {
+ const image = event.target.closest?.(".chat-photo-img");
+ if (image) {
+  if (ignoreNextChatImageClick) {
+   ignoreNextChatImageClick = false;
+   return;
+  }
+  hideChatImageContextMenu();
+  openChatImageLightbox(image);
+  return;
+ }
+ if (!event.target.closest?.("#chatImageContextMenu")) hideChatImageContextMenu();
+});
+document.addEventListener("contextmenu", (event) => {
+ const image = event.target.closest?.(".chat-photo-img");
+ if (!image) return;
+ event.preventDefault();
+ showChatImageContextMenu(image, event.clientX, event.clientY);
+});
+document.addEventListener("pointerdown", (event) => {
+ const image = event.target.closest?.(".chat-photo-img");
+ if (!image || event.pointerType !== "touch") return;
+ clearTimeout(chatImageLongPressTimer);
+ chatImageLongPressTimer = window.setTimeout(() => {
+  ignoreNextChatImageClick = true;
+  showChatImageContextMenu(image, event.clientX, event.clientY);
+  window.setTimeout(() => { ignoreNextChatImageClick = false; }, 1200);
+ }, 600);
+});
+["pointerup", "pointercancel", "pointermove"].forEach((type) => {
+ document.addEventListener(type, () => clearTimeout(chatImageLongPressTimer), { passive: true });
+});
+document.addEventListener("keydown", (event) => {
+ if (event.key === "Escape") {
+  closeChatImageLightbox();
+  hideChatImageContextMenu();
+ }
+ if ((event.key === "Enter" || event.key === " ") && event.target.matches?.(".chat-photo-img")) {
+  event.preventDefault();
+  openChatImageLightbox(event.target);
+ }
+});
+document.addEventListener("click", (event) => {
+ const button = event.target.closest?.("[data-admin-message-action]");
+ if (!button) return;
+ const action = button.dataset.adminMessageAction;
+ const messageId = button.dataset.messageId;
+ if (action === "edit") editAdminCsMessage(messageId);
+ if (action === "delete") deleteAdminCsMessage(messageId);
+});
 
 function openSupportConversation() {
  document.getElementById("supportChatStart")?.classList.add("hidden");
@@ -4664,7 +4955,7 @@ function insertBankCardToChat(role, accId) {
  const msgText = `[Bank Account] ${acc.providerName} (${acc.category}) — ${acc.holderName} | ${acc.accountNumber}`;
  if (role === "admin" && activeAdminCsUserId) {
   appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
-  appState.messages[activeAdminCsUserId].push({ sender: "admin", text: msgText, time: nowTimeStr() });
+  appState.messages[activeAdminCsUserId].push({ id: makePlatformEventId("MSG"), sender: "admin", text: msgText, time: nowTimeStr() });
   document.getElementById("adminBankPickerBox")?.classList.add("hidden");
   saveState();
   renderAdminCsMessages();
@@ -4787,6 +5078,7 @@ async function verifyAdminStep1() {
   return;
  }
  try {
+  if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   const credential = await auth.signInWithEmailAndPassword(email, pass);
   const token = await credential.user.getIdTokenResult(true);
   if (token.claims.staff !== true) {
@@ -5183,14 +5475,47 @@ function renderAdminCsMessages() {
  const list = appState.messages[u.id] || [];
  box.innerHTML = list.map((m) => `
   <div class="chat-msg ${m.sender === "admin" ? "user" : "admin"}">
-   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="Attachment" />` : ""}
-   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="Attachment" />` : ""}
+   ${m.photoDataUrl ? `<img src="${escapeHtml(m.photoDataUrl)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
+   ${m.photoStoragePath ? `<img data-storage-path="${escapeHtml(m.photoStoragePath)}" class="chat-photo-img" alt="${escapeHtml(t("chat_image_alt"))}" tabindex="0" role="button" />` : ""}
    ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+   ${isAdminLoggedIn && m.sender === "admin" && m.id ? `<div class="chat-msg-actions">
+    <button type="button" data-admin-message-action="edit" data-message-id="${escapeHtml(m.id)}">${escapeHtml(t("chat_message_edit"))}</button>
+    <button type="button" data-admin-message-action="delete" data-message-id="${escapeHtml(m.id)}">${escapeHtml(t("chat_message_delete"))}</button>
+   </div>` : ""}
    <div class="chat-meta">${escapeHtml(m.time || "")}</div>
   </div>
  `).join("");
  renderStoredImages(box);
  box.scrollTop = box.scrollHeight;
+}
+
+function editAdminCsMessage(messageId) {
+ if (!isAdminLoggedIn || !activeAdminCsUserId || !messageId) return;
+ const list = appState.messages[activeAdminCsUserId] || [];
+ const message = list.find((item) => item.id === messageId && item.sender === "admin");
+ if (!message) return;
+ const updatedText = window.prompt(t("chat_message_edit_prompt"), message.text || "");
+ if (updatedText === null) return;
+ const text = updatedText.trim();
+ if (!text) {
+  showPlatformToast(t("chat_message_edit"), t("chat_message_empty"));
+  return;
+ }
+ message.text = text;
+ saveState();
+ renderAdminCsMessages();
+ if (currentSessionUserId === activeAdminCsUserId) renderSupportMessages();
+}
+
+function deleteAdminCsMessage(messageId) {
+ if (!isAdminLoggedIn || !activeAdminCsUserId || !messageId) return;
+ const list = appState.messages[activeAdminCsUserId] || [];
+ const index = list.findIndex((item) => item.id === messageId && item.sender === "admin");
+ if (index < 0 || !window.confirm(t("chat_message_delete_confirm"))) return;
+ list.splice(index, 1);
+ saveState();
+ renderAdminCsMessages();
+ if (currentSessionUserId === activeAdminCsUserId) renderSupportMessages();
 }
 
 function sendAdminCsMessage() {
@@ -5708,13 +6033,22 @@ document.addEventListener("DOMContentLoaded", () => {
             console.error("Could not end an unlinked phone session:", signOutError?.code || "unknown");
           }
         }
-        currentSessionUserId = null;
-        isAdminLoggedIn = false;
         window.TB_DISCONNECT_SCOPED_USER?.();
-        localStorage.removeItem(STORAGE_KEYS.session);
-        showCenterRoundedAlert(error?.code === "auth/phone-profile-mismatch"
-          ? SIGNIN_ERROR_MESSAGE
-          : getFirebaseAuthErrorMessage(error));
+        if (error?.code === "auth/phone-profile-mismatch" || error?.code === "auth/user-banned") {
+          currentSessionUserId = null;
+          isAdminLoggedIn = false;
+          localStorage.removeItem(STORAGE_KEYS.session);
+          showCenterRoundedAlert(error?.code === "auth/phone-profile-mismatch"
+            ? SIGNIN_ERROR_MESSAGE
+            : getFirebaseAuthErrorMessage(error));
+        } else {
+          const cachedUser = appState.users.find((user) =>
+            user.firebaseUid === firebaseUser?.uid || user.id === savedSessionId
+          );
+          currentSessionUserId = cachedUser?.id || savedSessionId || null;
+          isAdminLoggedIn = false;
+          showCenterRoundedAlert(t("auth_session_restore_offline"));
+        }
         syncAllUI();
       }
     });

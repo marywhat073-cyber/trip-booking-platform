@@ -519,6 +519,34 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 .chat-meta { font-size: 11px; opacity: 0.75; margin-top: 4px; }
 .chat-photo-img {
  max-width: 220px; max-height: 220px; border-radius: 8px; display: block; margin-top: 4px; object-fit: cover;
+ cursor: zoom-in; touch-action: manipulation;
+}
+.chat-image-lightbox {
+ position: fixed; inset: 0; z-index: 10001; display: grid; place-items: center;
+ padding: 48px 16px 16px; background: rgba(5, 10, 18, 0.94);
+}
+body.chat-image-viewer-open { overflow: hidden; }
+.chat-image-lightbox.hidden { display: none; }
+.chat-image-lightbox img {
+ max-width: min(96vw, 1200px); max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); object-fit: contain;
+}
+.chat-image-lightbox-close {
+ position: absolute; top: 12px; right: 16px; width: 42px; height: 42px; border: 0;
+ border-radius: 50%; background: rgba(255,255,255,0.12); color: #fff; font-size: 30px; cursor: pointer;
+}
+.chat-image-context-menu {
+ position: fixed; z-index: 10002; display: grid; min-width: 150px; overflow: hidden;
+ border: 1px solid var(--fb-border); border-radius: 10px; background: var(--fb-card); box-shadow: var(--fb-shadow);
+}
+.chat-image-context-menu.hidden { display: none; }
+.chat-image-context-menu button {
+ border: 0; padding: 10px 14px; background: transparent; color: var(--fb-text); text-align: left; cursor: pointer;
+}
+.chat-image-context-menu button:hover, .chat-image-context-menu button:focus-visible { background: var(--fb-surface); }
+.chat-msg-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 5px; }
+.chat-msg-actions button {
+ padding: 2px 6px; border: 1px solid currentColor; border-radius: 6px;
+ background: transparent; color: inherit; font-size: 11px; cursor: pointer;
 }
 .admin-cs-composer {
  display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--fb-border);

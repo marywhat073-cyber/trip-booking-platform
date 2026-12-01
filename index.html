@@ -1297,6 +1297,15 @@
  
  
 
+ <div id="chatImageLightbox" class="chat-image-lightbox hidden" role="dialog" aria-modal="true" aria-label="Image preview" onclick="closeChatImageLightbox()">
+  <button type="button" class="chat-image-lightbox-close" onclick="closeChatImageLightbox(event)" data-i18n-aria-label="chat_image_close" aria-label="Close image preview">&times;</button>
+  <img id="chatImageLightboxImage" alt="Chat image preview" onclick="event.stopPropagation()" />
+ </div>
+ <div id="chatImageContextMenu" class="chat-image-context-menu hidden" role="menu">
+  <button type="button" role="menuitem" onclick="saveChatImage()" data-i18n="chat_image_save">Save image</button>
+  <button type="button" role="menuitem" onclick="copyChatImage()" data-i18n="chat_image_copy">Copy image</button>
+ </div>
+
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>

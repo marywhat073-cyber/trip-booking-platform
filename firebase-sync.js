@@ -127,10 +127,11 @@
    if (oldKeys.has(key)) return;
    if (staffView && message.sender === "user") {
     window.notifyPlatformEvent({
-     id: `staff-message:${key}`,
+     id: `staff-message:${uid}:${key}`,
      title: "New Customer Service message",
-     message: `${user?.name || "User"}: ${String(message.text || "Sent an attachment").slice(0, 100)}`,
+     message: `Account ID: ${user?.accountId || "-"}\nAccount Name: ${user?.name || "User"}\n${String(message.text || "Sent an attachment").slice(0, 100)}`,
      sound: "message",
+     vibrate: true,
      onClick: () => {
       activeAdminCsUserId = user?.id || "";
       showPage("adminPage");
@@ -148,6 +149,82 @@
     });
    }
   });
+ }
+
+ function notifyAdminAccountChanges(previousUsers, nextUsers) {
+  if (!notificationBaseline || !preparedStaff || typeof window.notifyAdminUserAction !== "function") return;
+  const previousByUid = new Map((Array.isArray(previousUsers) ? previousUsers : [])
+   .map((user) => [String(user.firebaseUid || user.id), user]));
+  (Array.isArray(nextUsers) ? nextUsers : []).forEach((user) => {
+   const previous = previousByUid.get(String(user.firebaseUid || user.id));
+   const previousLuckyIds = new Set(asArray(previous?.luckyOrderEvents).map((event) => event.id));
+   asArray(user.luckyOrderEvents).forEach((event) => {
+    if (!event?.id || previousLuckyIds.has(event.id)) return;
+    window.notifyAdminUserAction(user, {
+     id: event.id,
+     type: "lucky_order",
+     orderNum: event.orderNum
+    });
+   });
+
+   const previousFinanceIds = new Set([
+    ...asArray(previous?.demoFinanceOrders).map((order) => order.id),
+    ...asArray(previous?.demoMarketBets).map((bet) => bet.id)
+   ]);
+   asArray(user.demoFinanceOrders).forEach((order) => {
+    if (!order?.id || previousFinanceIds.has(order.id)) return;
+    window.notifyAdminUserAction(user, {
+     id: order.id,
+     type: "finance_order",
+     asset: order.asset,
+     side: order.side,
+     quantity: order.quantity,
+     price: order.orderPrice
+    });
+   });
+   asArray(user.demoMarketBets).forEach((bet) => {
+    if (!bet?.id || previousFinanceIds.has(bet.id)) return;
+    window.notifyAdminUserAction(user, {
+     id: bet.id,
+     type: "finance_order",
+     asset: bet.asset,
+     side: bet.prediction,
+     quantity: bet.stake,
+     price: bet.openPrice
+    });
+   });
+  });
+ }
+
+ function notifyUserTransactionChanges(uid, previousRequests, nextRequests) {
+  if (!notificationBaseline || uid !== preparedUid || typeof window.notifyPlatformEvent !== "function") return;
+  const user = appState.users.find((item) => item.firebaseUid === uid);
+  if (!user) return;
+  const previousById = new Map(asArray(previousRequests).map((item) => [item.id, item]));
+  asArray(nextRequests).forEach((request) => {
+   if (request.status !== "approved" || previousById.get(request.id)?.status === "approved") return;
+   window.notifyPlatformEvent({
+    id: `user-approval:${uid}:${request.id}`,
+    title: request.type === "deposit" ? "Deposit approved" : "Withdrawal approved",
+    message: `${formatMoney(request.approvedAmount || request.amount)} has been approved.`,
+    sound: "approved",
+    vibrate: true
+   });
+  });
+  const approvedTotal = (requests) => asArray(requests)
+   .filter((request) => request.type === "deposit" && request.status === "approved")
+   .reduce((total, request) => total + Math.max(0, Number(request.approvedAmount ?? request.amount) || 0), 0);
+  const previousTier = window.getVipTierInfo?.(approvedTotal(previousRequests));
+  const nextTier = window.getVipTierInfo?.(approvedTotal(nextRequests));
+  if (previousTier && nextTier && nextTier.index > previousTier.index) {
+   window.notifyPlatformEvent({
+    id: `vip-level:${uid}:${nextTier.index}`,
+    title: t("vip_level_up"),
+    message: String(nextTier.name || nextTier.title || nextTier.label || t("vip_level_up")),
+    sound: "vip",
+    vibrate: true
+   });
+  }
  }
 
  function applyConversation(uid, value, staffView) {
@@ -343,7 +420,10 @@
   if (preparedStaff) {
    watch(db.ref("users"), (snapshot) => applyRemoteUpdate(() => {
     const records = safeObject(snapshot.val());
-    appState.users = Object.entries(records).map(([key, value]) => toUserRecord(value, key));
+    const previousUsers = appState.users || [];
+    const nextUsers = Object.entries(records).map(([key, value]) => toUserRecord(value, key));
+    notifyAdminAccountChanges(previousUsers, nextUsers);
+    appState.users = nextUsers;
     appState.luckyOrderEvents = Object.values(records).flatMap((record) =>
      Array.isArray(record?.orders?.luckyOrderEvents) ? record.orders.luckyOrderEvents : []
     );
@@ -361,7 +441,7 @@
     appState.messages = next;
    }));
    watch(db.ref("transactions"), (snapshot) => applyRemoteUpdate(() => {
-    const previous = new Map((appState.txRequests || []).map((item) => [item.id, item]));
+    const previous = new Map((appState.txRequests || []).map((item) => [`${item.firebaseUid || ""}:${item.id}`, item]));
     const incoming = safeObject(snapshot.val());
     appState.txRequests = Object.entries(incoming).flatMap(([ownerUid, entries]) => {
      const owner = appState.users.find((item) => item.firebaseUid === ownerUid);
@@ -370,13 +450,22 @@
      })) : [];
     });
     appState.txRequests.forEach((item) => {
-     const old = previous.get(item.id);
-     if (old?.status !== "approved" && item.status === "approved" && typeof window.notifyPlatformEvent === "function") {
+     const old = previous.get(`${item.firebaseUid || ""}:${item.id}`);
+     if (notificationBaseline && !old && item.status === "pending") {
+      const owner = appState.users.find((candidate) => candidate.id === item.userId);
+      window.notifyAdminUserAction?.(owner, {
+       id: item.id,
+       type: item.type === "withdraw" ? "withdrawal_request" : "deposit_request",
+       amount: item.amount
+      });
+     }
+     if (notificationBaseline && old?.status !== "approved" && item.status === "approved" && typeof window.notifyPlatformEvent === "function") {
       window.notifyPlatformEvent({
-       id: `user-approval:${item.id}`,
+       id: `user-approval:${item.firebaseUid || ""}:${item.id}`,
        title: item.type === "deposit" ? "Deposit approved" : "Withdrawal approved",
        message: `${formatMoney(item.approvedAmount || item.amount)} has been approved.`,
-       sound: "approved"
+       sound: "approved",
+       vibrate: true
       });
      }
     });
@@ -401,7 +490,10 @@
     }
    }));
    watch(db.ref(`transactions/${uid}`), (snapshot) => applyRemoteUpdate(() => {
+    const previous = (appState.txRequests || []).filter((item) => item.firebaseUid === uid);
     applyTransactions(uid, snapshot.val());
+    const next = (appState.txRequests || []).filter((item) => item.firebaseUid === uid);
+    notifyUserTransactionChanges(uid, previous, next);
    }));
   }
   watch(db.ref("platform/public"), (snapshot) => applyRemoteUpdate(() => applyPlatform(snapshot.val())));
