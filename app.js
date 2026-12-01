@@ -5579,33 +5579,26 @@ function syncAllUI() {
  }
 }
 
-function startIntroSequence() {
- const overlay = document.getElementById("introSequence");
- const welcome = document.getElementById("introWelcome");
- const loading = document.getElementById("introLoading");
- const clouds = document.getElementById("introClouds");
- if (!overlay || !welcome || !loading || !clouds || overlay.dataset.started === "1") return;
+function startWelcomeSplash() {
+ const splash = document.getElementById("welcomeSplash");
+ const welcome = document.getElementById("welcomeSplashWelcome");
+ const loading = document.getElementById("experienceLoading");
+ if (!splash || !welcome || !loading || splash.dataset.started === "1") return;
 
- overlay.dataset.started = "1";
- overlay.classList.remove("hidden");
+ splash.dataset.started = "1";
  setTimeout(() => {
-  welcome.classList.add("hidden");
-  loading.classList.remove("hidden");
+  splash.classList.add("is-loading");
+  welcome.setAttribute("aria-hidden", "true");
   loading.setAttribute("aria-hidden", "false");
- }, 2500);
+ }, 3000);
  setTimeout(() => {
-  loading.classList.add("hidden");
-  loading.setAttribute("aria-hidden", "true");
-  clouds.classList.remove("hidden");
-  clouds.classList.add("intro-clouds-active");
- }, 4500);
- setTimeout(() => {
-  overlay.classList.add("hidden");
- }, 6000);
+  splash.remove();
+  document.body.classList.remove("welcome-splash-active");
+ }, 7000);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
- startIntroSequence();
+ startWelcomeSplash();
  observePasswordVisibilityInputs();
  const savedTheme = localStorage.getItem("tb_theme_mode");
  if (savedTheme === "dark") document.body.classList.add("dark");

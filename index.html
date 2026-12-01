@@ -3,22 +3,31 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <meta name="description" content="Premium Stay &amp; Travel Booking" />
+ <meta property="og:type" content="website" />
+ <meta property="og:url" content="https://marywhat073-cyber.github.io/trip-booking-platform/" />
+ <meta property="og:title" content="Trip Booking" />
+ <meta property="og:description" content="Premium Stay &amp; Travel Booking" />
+ <meta property="og:image" content="https://marywhat073-cyber.github.io/trip-booking-platform/logo.png" />
+ <meta property="og:image:alt" content="Trip Booking" />
+ <link rel="icon" type="image/png" href="logo.png" />
+ <link rel="apple-touch-icon" href="logo.png" />
  <title data-i18n="app_title">Trip Booking — Real-Time Platform</title>
  <link rel="stylesheet" href="style.css" />
 </head>
-<body>
- <div id="introSequence" class="intro-sequence hidden" aria-live="polite">
-  <section id="introWelcome" class="intro-stage intro-welcome">
-   <div class="intro-frame">
-    <h1 data-i18n="intro_welcome">Welcome to TripBooking</h1>
-    <p data-i18n="intro_platform">International Platform</p>
+<body class="welcome-splash-active">
+ <div id="welcomeSplash" class="welcome-splash" role="status" aria-live="polite">
+  <section id="welcomeSplashWelcome" class="welcome-splash__stage" aria-label="Welcome to the platform">
+   <div class="welcome-splash__card">
+    <p class="welcome-splash__eyebrow">WELCOME TO THE PLATFORM</p>
+    <h1>Trip Booking</h1>
+    <span class="welcome-splash__cta">GET STARTED</span>
    </div>
   </section>
-  <section id="introLoading" class="intro-stage intro-loading hidden" aria-hidden="true">
-   <span class="intro-spinner" aria-hidden="true"></span>
-   <p class="intro-loading-copy"><span data-i18n="intro_loading">loading</span><span class="intro-live-dots" aria-hidden="true">......</span></p>
+  <section id="experienceLoading" class="welcome-splash__stage welcome-splash__loading" aria-hidden="true">
+   <span class="welcome-splash__spinner" aria-hidden="true"></span>
+   <p>Loading your experience...</p>
   </section>
-  <div id="introClouds" class="intro-clouds hidden" aria-hidden="true"></div>
  </div>
 
  <header class="topbar">
