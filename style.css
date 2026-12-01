@@ -969,31 +969,21 @@ body.welcome-splash-active { overflow: hidden; }
  position: relative;
  width: min(560px, 100%);
  padding: clamp(32px, 7vw, 64px) 28px;
- border: 1px solid rgba(151, 205, 255, 0.58);
+ border: 2px solid transparent;
  border-radius: 26px;
- background: rgba(5, 19, 43, 0.78);
+ background:
+  linear-gradient(rgba(5, 19, 43, 0.9), rgba(5, 19, 43, 0.84)) padding-box,
+  conic-gradient(
+   from var(--welcome-border-angle),
+   rgba(151, 205, 255, 0.42) 0deg 245deg,
+   #28cfff 278deg,
+   #e8fbff 294deg,
+   #4b83ff 316deg,
+   rgba(151, 205, 255, 0.42) 345deg 360deg
+  ) border-box;
  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42), 0 0 48px rgba(34, 130, 255, 0.18);
  text-align: center;
  backdrop-filter: blur(12px);
-}
-.welcome-splash__card::before {
- content: "";
- position: absolute;
- inset: -2px;
- padding: 2px;
- border-radius: inherit;
- background: conic-gradient(
-  from var(--welcome-border-angle),
-  transparent 0deg 245deg,
-  #28cfff 278deg,
-  #e8fbff 294deg,
-  #4b83ff 316deg,
-  transparent 345deg 360deg
- );
- -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
- -webkit-mask-composite: xor;
- mask-composite: exclude;
- pointer-events: none;
  animation: welcomeBorderOrbit 2.4s linear infinite;
 }
 .welcome-splash__eyebrow {
@@ -1029,7 +1019,6 @@ body.welcome-splash-active { overflow: hidden; }
 }
 .welcome-splash__loading {
  align-content: center;
- gap: 22px;
  opacity: 0;
  visibility: hidden;
 }
@@ -1041,27 +1030,85 @@ body.welcome-splash-active { overflow: hidden; }
  opacity: 1;
  visibility: visible;
 }
-.welcome-splash__loading p {
- margin: 0;
- color: #e7f2ff;
- font-size: clamp(16px, 3.5vw, 21px);
- font-weight: 700;
- letter-spacing: 0.04em;
+.welcome-splash__loading-content {
+ display: grid;
+ justify-items: center;
+ width: min(420px, 100%);
+ text-align: center;
 }
-.welcome-splash__spinner {
- width: 52px;
- height: 52px;
- border: 3px solid rgba(183, 215, 255, 0.24);
- border-top-color: #5edbff;
- border-right-color: #7d9dff;
+.welcome-splash__flight-loader {
+ display: grid;
+ width: 104px;
+ height: 104px;
+ margin-bottom: 30px;
+ place-items: center;
+}
+.welcome-splash__flight-orbit {
+ position: relative;
+ width: 88px;
+ height: 88px;
+ border: 1px solid rgba(158, 219, 255, 0.42);
+ border-top-color: #54d9ff;
+ border-right-color: rgba(94, 157, 255, 0.8);
  border-radius: 50%;
- box-shadow: 0 0 22px rgba(49, 158, 255, 0.24);
- animation: welcomeSpinner 850ms linear infinite;
+ box-shadow: 0 0 28px rgba(45, 154, 255, 0.18), inset 0 0 20px rgba(45, 154, 255, 0.08);
+ animation: welcomePlaneOrbit 3s linear infinite;
+ will-change: transform;
+}
+.welcome-splash__airplane {
+ position: absolute;
+ top: -10px;
+ left: 50%;
+ width: 21px;
+ height: 21px;
+ overflow: visible;
+ transform: translateX(-50%);
+ fill: #b7eeff;
+ filter: drop-shadow(0 0 7px rgba(68, 208, 255, 0.9));
+}
+.welcome-splash__loading-title,
+.welcome-splash__loading-subtitle {
+ margin: 0;
+ font-weight: 700;
+}
+.welcome-splash__loading-title {
+ color: #f1f7ff;
+ font-size: clamp(18px, 4vw, 23px);
+}
+.welcome-splash__loading-subtitle {
+ margin-top: 9px;
+ color: #9cb6d8;
+ font-size: clamp(13px, 3vw, 15px);
+ font-weight: 500;
+}
+.welcome-splash__progress-track {
+ width: min(320px, 78vw);
+ height: 7px;
+ margin-top: 30px;
+ overflow: hidden;
+ border: 1px solid rgba(162, 199, 242, 0.2);
+ border-radius: 999px;
+ background: rgba(159, 192, 231, 0.14);
+ box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.welcome-splash__progress-fill {
+ width: 0;
+ height: 100%;
+ border-radius: inherit;
+ background: linear-gradient(90deg, #287cf2, #53d9ff);
+ box-shadow: 0 0 14px rgba(69, 188, 255, 0.8);
+}
+.welcome-splash__progress-value {
+ margin-top: 10px;
+ color: #b7d5f7;
+ font-size: 13px;
+ font-variant-numeric: tabular-nums;
+ font-weight: 700;
 }
 @keyframes welcomeBorderOrbit {
  to { --welcome-border-angle: 360deg; }
 }
-@keyframes welcomeSpinner {
+@keyframes welcomePlaneOrbit {
  to { transform: rotate(360deg); }
 }
 @media (max-width: 600px) {
@@ -1069,8 +1116,8 @@ body.welcome-splash-active { overflow: hidden; }
  .welcome-splash__eyebrow { letter-spacing: 0.14em; }
 }
 @media (prefers-reduced-motion: reduce) {
- .welcome-splash__card::before,
- .welcome-splash__spinner { animation: none; }
+ .welcome-splash__card,
+ .welcome-splash__flight-orbit { animation: none; }
  .welcome-splash__stage { transition: none; }
 }
 .finance-chart-asset-picker {

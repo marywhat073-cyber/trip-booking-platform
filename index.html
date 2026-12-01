@@ -25,8 +25,21 @@
    </div>
   </section>
   <section id="experienceLoading" class="welcome-splash__stage welcome-splash__loading" aria-hidden="true">
-   <span class="welcome-splash__spinner" aria-hidden="true"></span>
-   <p>Loading your experience...</p>
+   <div class="welcome-splash__loading-content">
+    <div class="welcome-splash__flight-loader" aria-hidden="true">
+     <div class="welcome-splash__flight-orbit">
+      <svg class="welcome-splash__airplane" viewBox="0 0 24 24" focusable="false">
+       <path d="M12 2.5c.8 0 1.4.6 1.4 1.4v5.5l6.3 3.8v1.7l-6.3-1.6v4.1l2.2 1.7v1.3L12 20l-3.6.4v-1.3l2.2-1.7v-4.1l-6.3 1.6v-1.7l6.3-3.8V3.9c0-.8.6-1.4 1.4-1.4Z" />
+      </svg>
+     </div>
+    </div>
+    <p class="welcome-splash__loading-title">Loading your experience...</p>
+    <p class="welcome-splash__loading-subtitle">Connecting to global destinations...</p>
+    <div class="welcome-splash__progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+     <div id="welcomeProgressFill" class="welcome-splash__progress-fill"></div>
+    </div>
+    <span id="welcomeProgressValue" class="welcome-splash__progress-value">0%</span>
+   </div>
   </section>
  </div>
 
