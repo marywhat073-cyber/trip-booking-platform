@@ -423,7 +423,9 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 
 .support-chat-card {
  background: var(--fb-card); border: 1px solid var(--fb-border); border-radius: 14px;
- box-shadow: var(--fb-shadow); overflow: hidden; display: flex; flex-direction: column; height: 72vh; min-height: 460px;
+ box-shadow: var(--fb-shadow); overflow: hidden; display: flex; flex-direction: column;
+ height: clamp(22rem, 72vh, 48rem); height: clamp(22rem, 72dvh, 48rem);
+ min-height: min(460px, calc(100vh - 170px)); min-height: min(460px, calc(100dvh - 170px));
 }
 .support-chat-header {
  padding: 12px 16px; border-bottom: 1px solid var(--fb-border);
@@ -488,28 +490,28 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
  background: var(--fb-surface);
 }
 .support-composer {
- display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px;
+ display: flex; align-items: flex-end; gap: clamp(6px, 1vw, 10px); padding: clamp(8px, 1.5vw, 14px);
  border-top: 1px solid var(--fb-border); background: var(--fb-card);
 }
 .support-composer textarea {
- flex: 1; min-width: 0; min-height: 40px; max-height: 120px; padding: 9px 12px;
+ flex: 1; min-width: 0; min-height: clamp(42px, 5vh, 50px); max-height: min(24vh, 140px); padding: 9px 12px;
  border: 1px solid var(--fb-border); border-radius: 12px;
- background: var(--fb-surface); color: var(--fb-text); font: inherit; line-height: 1.4;
+ background: var(--fb-surface); color: var(--fb-text); font: inherit; font-size: clamp(13px, 1.2vw, 15px); line-height: 1.4;
  resize: none; overflow-y: auto;
 }
 .support-attach-button {
- display: inline-flex; align-items: center; justify-content: center; gap: 6px;
- min-height: 40px; padding: 8px 10px; border: 1px solid var(--fb-border);
+ display: inline-flex; align-items: center; justify-content: center;
+ width: clamp(44px, 3.8vw, 48px); min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--fb-border);
  border-radius: 10px; background: var(--fb-surface); color: var(--fb-text);
- font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+ font: inherit; cursor: pointer; flex: 0 0 auto;
 }
-.support-attach-button .outline-icon { width: 17px; height: 17px; flex: 0 0 17px; }
+.support-attach-button .outline-icon { width: 19px; height: 19px; flex: 0 0 19px; }
 .support-attach-button:hover { border-color: var(--fb-primary); }
 .support-attach-button:focus-visible,
 .support-send-button:focus-visible { outline: 3px solid rgba(81, 183, 255, 0.55); outline-offset: 2px; }
 .support-file-input { display: none; }
-.support-send-button { min-height: 40px; }
-.cs-messages { height: 390px; flex: none; }
+.support-send-button { min-height: 44px; padding-inline: clamp(12px, 2vw, 20px); }
+.cs-messages { height: clamp(18rem, 50vh, 32rem); height: clamp(18rem, 50dvh, 32rem); flex: none; }
 .chat-msg {
  max-width: 78%; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; word-break: break-word;
 }
@@ -549,19 +551,26 @@ body.chat-image-viewer-open { overflow: hidden; }
  background: transparent; color: inherit; font-size: 11px; cursor: pointer;
 }
 .admin-cs-composer {
- display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--fb-border);
+ display: flex; gap: clamp(6px, 1vw, 10px); padding: clamp(8px, 1.5vw, 14px); border-top: 1px solid var(--fb-border);
  background: var(--fb-card); align-items: flex-end;
 }
 .admin-cs-composer textarea {
- flex: 1; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--fb-border);
- background: var(--fb-surface); color: var(--fb-text); font-size: 13.5px;
+ flex: 1; min-width: 0; min-height: clamp(42px, 5vh, 50px); padding: 9px 12px; border-radius: 12px; border: 1px solid var(--fb-border);
+ background: var(--fb-surface); color: var(--fb-text); font-size: clamp(13px, 1.2vw, 15px);
  font-family: inherit; line-height: 1.4; resize: none; max-height: 120px; overflow-y: auto;
 }
-@media (max-width: 480px) {
- .support-composer { gap: 6px; padding: 8px; }
- .support-attach-button { gap: 4px; padding: 8px; font-size: 12px; }
- .support-composer textarea { padding: 8px; font-size: 13px; }
- .support-send-button { padding: 8px 10px; }
+@media (max-width: 600px) {
+ .support-chat-card { height: clamp(22rem, 68vh, 40rem); height: clamp(22rem, 68dvh, 40rem); }
+ .support-composer textarea, .admin-cs-composer textarea { padding: 8px 10px; }
+ .support-send-button { min-height: 44px; padding-inline: 12px; }
+ .admin-cs-composer > .btn { min-height: 44px; padding-inline: clamp(9px, 2.5vw, 14px); }
+}
+@media (max-width: 420px) {
+ .admin-cs-composer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
+ .admin-cs-composer textarea { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+ .admin-cs-composer > .btn-secondary { grid-column: 1; grid-row: 2; justify-self: start; }
+ .admin-cs-composer .admin-cs-photo-button { grid-column: 2; grid-row: 2; }
+ .admin-cs-composer > .btn-primary { grid-column: 3; grid-row: 2; justify-self: end; }
 }
 .bank-picker-panel {
  position: absolute; bottom: 58px; left: 12px; right: 12px; max-width: 460px;

@@ -42,6 +42,9 @@
    } else {
     Object.assign(user, source);
    }
+   if (Object.prototype.hasOwnProperty.call(source, "csReadState")) {
+    user.csReadState = safeObject(source.csReadState);
+   }
   });
   user.firebaseUid = uid;
   user.id = user.id || `USR-${String(uid).toUpperCase()}`;
@@ -85,6 +88,8 @@
     }
    });
   });
+  result.csReadState = safeObject(rest.csReadState);
+  delete rest.csReadState;
   result.metadata = rest;
   return clean(result);
  }
@@ -93,7 +98,7 @@
   const value = { ...appState };
   [
    "users", "messages", "txRequests", "luckyOrderEvents", "typing",
-   "currentUserId", "publicCodeMigrationVersion"
+   "currentUserId", "publicCodeMigrationVersion", "csReadState"
   ].forEach((key) => delete value[key]);
   return clean(value);
  }
@@ -562,6 +567,7 @@
    updates[`users/${uid}/verification`] = record.verification;
    updates[`users/${uid}/activity`] = record.activity;
    updates[`users/${uid}/metadata`] = record.metadata;
+   updates[`users/${uid}/csReadState`] = record.csReadState;
    updates[`conversations/${uid}`] = appState.messages?.[user.id] || [];
    updates[`transactions/${uid}`] = transactionsFor(user);
   });

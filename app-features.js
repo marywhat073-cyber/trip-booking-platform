@@ -4,9 +4,13 @@
  window.__TB_EXTENSIONS_4DE_LOADED__ = true;
 
  appState.txRequests = Array.isArray(appState.txRequests) ? appState.txRequests : [];
- appState.csReadState = appState.csReadState && typeof appState.csReadState === "object"
+ appState.csReadState = appState.csReadState && typeof appState.csReadState === "object" && !Array.isArray(appState.csReadState)
   ? appState.csReadState
-  : { adminLastRead: {}, userLastRead: {} };
+  : {};
+ appState.csReadState.adminLastRead = appState.csReadState.adminLastRead && typeof appState.csReadState.adminLastRead === "object"
+  && !Array.isArray(appState.csReadState.adminLastRead) ? appState.csReadState.adminLastRead : {};
+ appState.csReadState.userLastRead = appState.csReadState.userLastRead && typeof appState.csReadState.userLastRead === "object"
+  && !Array.isArray(appState.csReadState.userLastRead) ? appState.csReadState.userLastRead : {};
  let pendingTransactionSupportRequest = null;
 
  function ensureTxAdminUI() {
@@ -405,38 +409,94 @@ if (!okReject) return;
   }
  };
 
- function getUnreadForAdminUser(userId) {
-  const list = appState.messages?.[userId] || [];
-  const lastReadIdx = Number(appState.csReadState?.adminLastRead?.[userId] ?? -1);
-  let count = 0;
-  for (let i = lastReadIdx + 1; i < list.length; i++) {
-   if (list[i] && list[i].sender === "user") count += 1;
+ function getMessageReadKey(message, index) {
+  if (message?.id) return `id:${String(message.id)}`;
+  const image = message?.photoStoragePath || message?.photoDataUrl ? "image" : "";
+  return `legacy:${index}:${message?.sender || ""}:${message?.time || ""}:${message?.text || ""}:${image}`;
+ }
+
+ function getLegacyMessageId(message, index) {
+  const key = getMessageReadKey(message, index);
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+   hash ^= key.charCodeAt(i);
+   hash = Math.imul(hash, 16777619);
   }
+  return `LEGACY-${index}-${(hash >>> 0).toString(36)}`;
+ }
+
+ function getUserReadState(userId, create = false) {
+  const user = (appState.users || []).find((item) => item.id === userId);
+  if (!user) return null;
+  if (!user.csReadState || typeof user.csReadState !== "object" || Array.isArray(user.csReadState)) {
+   if (!create) return null;
+   user.csReadState = {};
+  }
+  return user.csReadState;
+ }
+
+ function getUnreadCount(userId, sender, readField, legacyField) {
+  const list = Array.isArray(appState.messages?.[userId]) ? appState.messages[userId] : [];
+  const readIds = getUserReadState(userId)?.[readField];
+  const readSet = new Set(Array.isArray(readIds) ? readIds : []);
+  const hasReadIds = readSet.size > 0;
+  const legacyState = appState.csReadState?.[legacyField];
+  const hasLegacyIndex = Object.prototype.hasOwnProperty.call(legacyState || {}, userId);
+  const lastReadIdx = hasLegacyIndex ? Number(legacyState[userId]) : -1;
+  let count = 0;
+  list.forEach((message, index) => {
+   if (!message || message.sender !== sender) return;
+   if (readSet.has(getMessageReadKey(message, index))) return;
+   if (!hasReadIds && Number.isFinite(lastReadIdx) && index <= lastReadIdx) return;
+   count += 1;
+  });
   return count;
+ }
+
+ function getUnreadForAdminUser(userId) {
+  return getUnreadCount(userId, "user", "adminReadMessageIds", "adminLastRead");
  }
 
  function getUnreadForCurrentUser(userId) {
-  const list = appState.messages?.[userId] || [];
-  const lastReadIdx = Number(appState.csReadState?.userLastRead?.[userId] ?? -1);
-  let count = 0;
-  for (let i = lastReadIdx + 1; i < list.length; i++) {
-   if (list[i] && list[i].sender === "admin") count += 1;
+  return getUnreadCount(userId, "admin", "userReadMessageIds", "userLastRead");
+ }
+
+ function markMessagesRead(userId, sender, readField) {
+  if (!userId) return false;
+  const list = Array.isArray(appState.messages?.[userId]) ? appState.messages[userId] : [];
+  const user = (appState.users || []).find((item) => item.id === userId);
+  if (!user) return false;
+
+  let changed = false;
+  list.forEach((message, index) => {
+   if (message && typeof message === "object" && !message.id) {
+    message.id = getLegacyMessageId(message, index);
+    changed = true;
+   }
+  });
+  const readState = getUserReadState(userId, true);
+  const readIds = new Set(Array.isArray(readState[readField]) ? readState[readField] : []);
+  list.forEach((message, index) => {
+   if (!message || message.sender !== sender) return;
+   const key = getMessageReadKey(message, index);
+   if (!readIds.has(key)) {
+    readIds.add(key);
+    changed = true;
+   }
+  });
+  if (changed) {
+   readState[readField] = Array.from(readIds);
+   saveState();
   }
-  return count;
+  return changed;
  }
 
  function markAdminRead(userId) {
-  if (!userId) return;
-  const len = (appState.messages?.[userId] || []).length;
-  appState.csReadState.adminLastRead[userId] = Math.max(0, len - 1);
-  saveState();
+  return markMessagesRead(userId, "user", "adminReadMessageIds");
  }
 
  function markUserRead(userId) {
-  if (!userId) return;
-  const len = (appState.messages?.[userId] || []).length;
-  appState.csReadState.userLastRead[userId] = Math.max(0, len - 1);
-  saveState();
+  return markMessagesRead(userId, "admin", "userReadMessageIds");
  }
 
  function updateServiceNavBadges() {
@@ -502,7 +562,9 @@ if (!okReject) return;
    const unread = getUnreadForAdminUser(u.id);
    const msgs = appState.messages?.[u.id] || [];
    const lastMsg = msgs[msgs.length - 1];
-   const previewText = lastMsg ? (lastMsg.text || (lastMsg.photoDataUrl ? "[Photo]" : "")) : "";
+   const previewText = lastMsg
+    ? (lastMsg.text || (lastMsg.photoDataUrl || lastMsg.photoStoragePath ? t("chat_photo_message") : ""))
+    : "";
    const phoneRegionDetails = typeof getPhoneRegionDetails === "function"
     ? getPhoneRegionDetails(u.phone, u.phoneRegion)
     : { region: "", callingCode: "" };
@@ -542,6 +604,20 @@ if (!okReject) return;
   markAdminRead(userId);
   renderAdminCsList();
  };
+ const origRenderAdminCsMessages = window.renderAdminCsMessages;
+ window.renderAdminCsMessages = function (...args) {
+  const result = typeof origRenderAdminCsMessages === "function"
+   ? origRenderAdminCsMessages.apply(this, args)
+   : undefined;
+  const adminThreadVisible = isAdminLoggedIn
+   && document.getElementById("adminPage")?.classList.contains("active")
+   && !document.getElementById("adminCsTab")?.classList.contains("hidden");
+  if (adminThreadVisible && activeAdminCsUserId) {
+   if (markAdminRead(activeAdminCsUserId)) renderAdminCsList();
+  }
+  updateServiceNavBadges();
+  return result;
+ };
  const origRenderSupportMessages = window.renderSupportMessages;
  window.renderSupportMessages = function () {
   if (typeof origRenderSupportMessages === "function") {
@@ -553,6 +629,19 @@ if (!okReject) return;
    markUserRead(activeUser.id);
   }
   updateServiceNavBadges();
+ };
+ const origShowPage = window.showPage;
+ window.showPage = function (...args) {
+  const result = typeof origShowPage === "function" ? origShowPage.apply(this, args) : undefined;
+  if (args[0] === "supportPage") {
+   const activeUser = getActiveUser();
+   if (activeUser && !isAdminLoggedIn) {
+    markUserRead(activeUser.id);
+    if (typeof window.renderSupportMessages === "function") window.renderSupportMessages();
+   }
+   updateServiceNavBadges();
+  }
+  return result;
  };
 
  const origSyncAllUI = window.syncAllUI;
