@@ -676,34 +676,13 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 }
 .auth-phone-input input:focus,
 .auth-phone-input .country-code-select:focus { outline: 2px solid var(--fb-primary); outline-offset: -2px; }
-.auth-terms {
- display: flex;
- align-items: flex-start;
- gap: 9px;
- margin: 3px 0 11px;
- padding: 3px;
- border-radius: 8px;
- color: var(--fb-text);
- font-size: 13px;
- line-height: 1.45;
-}
-.auth-terms input {
- flex: 0 0 auto;
- width: 16px;
- height: 16px;
- margin-top: 1px;
- accent-color: var(--fb-primary);
-}
-.auth-terms label { cursor: pointer; }
-.auth-field.auth-invalid,
-.auth-terms.auth-invalid { animation: authShake 0.34s ease; }
+.auth-field.auth-invalid { animation: authShake 0.34s ease; }
 .auth-field.auth-invalid > input,
 .auth-field.auth-invalid .password-input-control input {
  border-color: var(--fb-danger);
  box-shadow: 0 0 0 1px var(--fb-danger);
 }
-.auth-field.auth-invalid .auth-phone-input,
-.auth-terms.auth-invalid {
+.auth-field.auth-invalid .auth-phone-input {
  border: 1px solid var(--fb-danger);
  box-shadow: 0 0 0 1px var(--fb-danger);
 }

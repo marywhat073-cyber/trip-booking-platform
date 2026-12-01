@@ -874,37 +874,21 @@
    </form>
 
    <form id="registerForm" class="hidden" novalidate onsubmit="event.preventDefault();registerUser();">
-    <div id="registerDetailsFields">
-     <div id="regNameField" class="field auth-field">
-      <label for="regName" data-i18n="lbl_fullname">Full Name</label>
-      <input id="regName" type="text" data-i18n-placeholder="name_placeholder" placeholder="Enter full name" autocomplete="name" oninput="clearAuthFieldError('regNameField')" />
-     </div>
-     <div id="regPhoneField" class="field auth-field">
-      <label for="regPhone" data-i18n="lbl_phone">Phone</label>
-      <div class="auth-phone-input">
-       <select id="regCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('register')"></select>
-       <input id="regPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('regPhoneField')" aria-describedby="regErr" />
-      </div>
-     </div>
-     <div id="regPasswordField" class="field auth-field">
-      <label for="regPassword" data-i18n="lbl_pass_create">Password (min 6 chars)</label>
-      <input id="regPassword" type="password" data-i18n-placeholder="password_create_placeholder" placeholder="Create password" autocomplete="new-password" minlength="6" oninput="clearAuthFieldError('regPasswordField')" aria-describedby="regErr" />
-     </div>
-     <div id="regInviteField" class="field auth-field">
-      <label for="regInvite" data-i18n="lbl_invite_opt">Invite code (optional)</label>
-      <input id="regInvite" type="text" data-i18n-placeholder="reg_invite_placeholder" placeholder="Optional — enter an invite code" autocomplete="off" />
-     </div>
-     <div id="regTermsField" class="auth-terms auth-field">
-      <input id="regTerms" type="checkbox" onchange="clearAuthFieldError('regTermsField')" aria-describedby="regErr" />
-      <label for="regTerms" data-i18n="auth_terms_agreement">I agree to the platform's terms and conditions.</label>
-     </div>
+    <div id="regNameField" class="field auth-field">
+     <label for="regName" data-i18n="lbl_fullname">Full Name</label>
+     <input id="regName" type="text" data-i18n-placeholder="name_placeholder" placeholder="Enter full name" autocomplete="name" oninput="clearAuthFieldError('regNameField')" />
     </div>
-    <div id="regVerificationField" class="field auth-field hidden">
-     <label for="regVerificationCode" data-i18n="phone_code_label">SMS verification code</label>
-     <input id="regVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-i18n-placeholder="phone_code_placeholder" placeholder="Enter the 6-digit code" oninput="clearAuthFieldError('regVerificationField')" aria-describedby="regErr" />
+    <div id="regPhoneField" class="field auth-field">
+     <label for="regPhone" data-i18n="lbl_phone">Phone</label>
+     <div class="auth-phone-input">
+      <select id="regCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('register')"></select>
+      <input id="regPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('regPhoneField')" aria-describedby="regErr" />
     </div>
-    <div id="regPhoneStatus" class="small muted" role="status" aria-live="polite"></div>
-    <div id="registerPhoneRecaptcha"></div>
+    </div>
+    <div id="regPasswordField" class="field auth-field">
+     <label for="regPassword" data-i18n="lbl_pass_create">Password (min 6 chars)</label>
+     <input id="regPassword" type="password" data-i18n-placeholder="password_create_placeholder" placeholder="Create password" autocomplete="new-password" minlength="6" oninput="clearAuthFieldError('regPasswordField')" aria-describedby="regErr" />
+    </div>
     <div id="regErr" class="error-text"></div>
     <button type="submit" id="registerSubmitBtn" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </form>
