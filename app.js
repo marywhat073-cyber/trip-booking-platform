@@ -592,6 +592,9 @@ const I18N = {
   cs_welcome_greeting: "မင်္ဂလာပါရှင်။ TripBooking မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။ ဘာများ ကူညီဝန်ဆောင်မှုပေးရမလဲရှင့်။",
   btn_bank_card: "ဘဏ်ကဒ်",
   btn_photo: "ဓာတ်ပုံ",
+  support_attach_photo: "ဓာတ်ပုံ ပူးတွဲရန်",
+  support_message_ph: "စာရေးပါ... (Enter ဖြင့်ပို့ရန်၊ Shift+Enter ဖြင့် လိုင်းခွဲရန်)",
+  support_message_label: "စာတို",
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
   btn_send: "ပို့မည်",
   stat_wallet: "ပိုက်ဆံအိတ် လက်ကျန်ငွေ",
@@ -782,6 +785,9 @@ const I18N = {
   cs_welcome_greeting: "Hello! Welcome warmly to Trip Booking. How may we help you?",
   btn_bank_card: "Bank Card",
   btn_photo: "Photo",
+  support_attach_photo: "Attach photo",
+  support_message_ph: "Type a message... (Enter to send, Shift+Enter for a new line)",
+  support_message_label: "Message",
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
   btn_send: "Send",
   stat_wallet: "Wallet Balance",
@@ -4486,7 +4492,16 @@ function displayImageUploadError(error, fallbackKey = "image_processing_failed")
  const key = ["image_too_large", "image_processing_failed", "image_upload_failed"].includes(error?.message)
   ? error.message
   : fallbackKey;
- showCenterRoundedAlert(t("image_upload_failed"), t(key), true);
+ showCenterRoundedAlert(t("image_upload_title"), t(key), true);
+}
+
+function blobToDataUrl(blob) {
+ return new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result || ""));
+  reader.onerror = () => reject(new Error("image_processing_failed"));
+  reader.readAsDataURL(blob);
+ });
 }
 
 async function handleProfilePhotoUpload(event) {
@@ -4578,6 +4593,7 @@ function renderSupportMessages() {
 function openSupportConversation() {
  document.getElementById("supportChatStart")?.classList.add("hidden");
  document.getElementById("supportMessages")?.classList.remove("hidden");
+ document.getElementById("supportComposer")?.classList.remove("hidden");
 }
 
 function startCustomerServiceChat() {
@@ -4601,11 +4617,10 @@ function startCustomerServiceChat() {
 }
 
 function handleComposerKeydown(e, role) {
- if (e.key === "Enter" && !e.shiftKey) {
-  e.preventDefault();
-  if (role === "user") sendSupportMessage();
-  else sendAdminCsMessage();
- }
+ if (e.isComposing || e.key !== "Enter" || e.shiftKey) return;
+ e.preventDefault();
+ if (role === "user") sendSupportMessage();
+ else sendAdminCsMessage();
 }
 
 function handleComposerTyping(_role, textareaEl) {
@@ -4706,6 +4721,45 @@ async function handleChatPhotoUpload(event, role) {
   if (input) input.value = "";
  }
 }
+
+async function handleSupportPhotoUpload(event) {
+ const input = event?.target;
+ const file = input?.files?.[0];
+ if (!file) return;
+ if (!requireAuthenticatedUser()) {
+  input.value = "";
+  return;
+ }
+ if (document.getElementById("supportComposer")?.classList.contains("hidden")) {
+  input.value = "";
+  return;
+ }
+ const user = getActiveUser();
+ if (!user) {
+  input.value = "";
+  return;
+ }
+ try {
+  const blob = await compressUploadImage(file, 1600);
+  const photoDataUrl = await blobToDataUrl(blob);
+  appState.messages[user.id] = appState.messages[user.id] || [];
+  appState.messages[user.id].push({
+   id: makePlatformEventId("MSG"),
+   sender: "user",
+   text: "",
+   photoDataUrl,
+   time: nowTimeStr()
+  });
+  saveState();
+  renderSupportMessages();
+  if (isAdminLoggedIn) renderAdminCsList();
+ } catch (error) {
+  displayImageUploadError(error, "image_upload_failed");
+ } finally {
+  if (input) input.value = "";
+ }
+}
+
 function syncAdminVisibility() {
  const gate = document.getElementById("adminLoginGate");
  const consoleEl = document.getElementById("adminConsole");

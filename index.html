@@ -372,6 +372,17 @@
       <button type="button" class="chat-now-button" onclick="startCustomerServiceChat()" data-i18n="btn_chat_now">Chat Now</button>
      </div>
      <div id="supportMessages" class="support-messages hidden" aria-live="polite"></div>
+     <form id="supportComposer" class="support-composer hidden" onsubmit="event.preventDefault(); sendSupportMessage();">
+      <button type="button" class="support-attach-button" onclick="document.getElementById('supportPhotoInput').click()" data-i18n-aria-label="support_attach_photo" aria-label="Attach photo">
+       <svg class="outline-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 11.5 12.5 20a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+       </svg>
+       <span data-i18n="support_attach_photo">Attach photo</span>
+      </button>
+      <input id="supportPhotoInput" class="support-file-input" type="file" accept="image/*" aria-label="Attach photo" onchange="handleSupportPhotoUpload(event)" />
+      <textarea id="supportInput" rows="1" data-i18n-placeholder="support_message_ph" data-i18n-aria-label="support_message_label" aria-label="Message" onkeydown="handleComposerKeydown(event, 'user')" oninput="handleComposerTyping('user', this)"></textarea>
+      <button type="submit" class="btn btn-primary support-send-button" data-i18n="btn_send">Send</button>
+     </form>
     </div>
    </div>
   </section>
