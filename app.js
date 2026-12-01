@@ -520,7 +520,8 @@ setInterval(() => {
 ;
 const STORAGE_KEYS = {
  state: "tb_platform_state_v3",
- session: "tb_platform_session_v3"
+ session: "tb_platform_session_v3",
+ loginPhone: "tb_remembered_login_phone"
 };
 
 const DEFAULT_FX_RATE = 4500.0;
@@ -675,7 +676,6 @@ const I18N = {
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
-  lbl_invite_opt: "Invite code (optional — if valid, both accounts receive $18 once per new signup)",
   lbl_pass_create: "Password (min 6 chars)",
   btn_book_now: "Book Now",
   order_modal_title: "Booking Order",
@@ -865,7 +865,6 @@ const I18N = {
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
-  lbl_invite_opt: "Invite code (optional — if valid, both accounts receive $18 once per new signup)",
   lbl_pass_create: "Password (min 6 chars)",
   btn_book_now: "Book Now",
   order_modal_title: "Booking Order",
@@ -931,6 +930,12 @@ const I18N = {
   brand_name: "Trip Booking",
   btn_login: "เข้าสู่ระบบ",
   btn_register: "สมัครสมาชิก",
+  auth_remember_credentials: "จดจำหมายเลขโทรศัพท์และรหัสผ่าน",
+  lbl_invite_code: "รหัสเชิญ",
+  reg_invite_placeholder: "ป้อนรหัสเชิญ",
+  auth_terms_agreement: "ฉันยอมรับข้อกำหนดและเงื่อนไขของแพลตฟอร์ม",
+  image_upload_title: "อัปโหลดรูปภาพไม่สำเร็จ",
+  image_upload_failed: "ไม่สามารถอัปโหลดรูปภาพได้ โปรดลองอีกครั้ง",
   live_badge: "LIVE",
   new_msg_badge: "ข้อความใหม่",
   reg_success_title: "สมัครสมาชิกสำเร็จ",
@@ -2261,7 +2266,7 @@ function requestAccountVerification() {
    "I will only provide identity documents through a secure, approved channel."
   ].join("\n");
  showPage("supportPage");
- openSupportConversation();
+ startCustomerServiceChat();
  sendSupportMessage(message);
 }
 
@@ -3223,9 +3228,10 @@ async function registerUser() {
  const phoneInput = document.getElementById("regPhone")?.value || "";
  const phone = normalizePhoneForCountry(region, phoneInput);
  const password = document.getElementById("regPassword")?.value || "";
- let inviteCode = "";
+ const acceptedTerms = document.getElementById("regTerms")?.checked === true;
+ let inviteCode = (document.getElementById("regInvite")?.value || "").trim();
  try {
-  inviteCode = (sessionStorage.getItem("tb_pending_ref_code") || "").trim();
+  if (!inviteCode) inviteCode = (sessionStorage.getItem("tb_pending_ref_code") || "").trim();
  } catch (error) {
   console.warn("Pending referral code could not be read:", error);
  }
@@ -3233,9 +3239,12 @@ async function registerUser() {
  if (!name) invalidFields.push("regNameField");
  if (!phone) invalidFields.push("regPhoneField");
  if (password.length < 6) invalidFields.push("regPasswordField");
+ if (!acceptedTerms) invalidFields.push("regTermsField");
  invalidFields.forEach(shakeAuthField);
  if (invalidFields.length) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
+  if (errEl) errEl.textContent = !acceptedTerms
+   ? t("auth_terms_required")
+   : t("auth_invalid_credentials");
   document.querySelector(`#${invalidFields[0]} input, #${invalidFields[0]} select`)?.focus();
   return;
  }
@@ -3262,7 +3271,7 @@ async function registerUser() {
    firebaseUid: credential.user.uid,
    accountId: "",
    inviteCode: "",
-   referredBy: "",
+   referredBy: inviteCode.toUpperCase(),
    balance: 0,
    negativeAmount: 0,
    profitBox: 0,
@@ -3301,6 +3310,7 @@ async function registerUser() {
    }
   }
   closeModal("authModal");
+  showPage("profilePage");
   showRegSuccessToast(referralBonusCredited
    ? t("reg_invite_success")
    : inviteCode ? t("reg_referral_pending") : t("reg_success_sub"));
@@ -3516,6 +3526,40 @@ async function completeFirebaseLogin(
  playPlatformSound("login");
 }
 
+function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = false) {
+ const checkbox = document.getElementById("loginRemember");
+ if (!checkbox) return;
+ if (!checkbox.checked && !clearWhenUnchecked) return;
+ try {
+  if (!checkbox.checked) {
+   localStorage.removeItem(STORAGE_KEYS.loginPhone);
+   return;
+  }
+  const phone = normalizedPhone || normalizePhoneForCountry(
+   document.getElementById("loginCountryCode")?.value || "",
+   document.getElementById("loginPhone")?.value || ""
+  );
+  if (phone) localStorage.setItem(STORAGE_KEYS.loginPhone, phone);
+  else localStorage.removeItem(STORAGE_KEYS.loginPhone);
+ } catch (error) {
+  console.warn("Could not update the remembered login phone:", error);
+ }
+}
+
+function initializeRememberedLoginPhone() {
+ try {
+  const phone = localStorage.getItem(STORAGE_KEYS.loginPhone) || "";
+  const phoneInput = document.getElementById("loginPhone");
+  const checkbox = document.getElementById("loginRemember");
+  if (phone && phoneInput && checkbox) {
+   phoneInput.value = phone;
+   checkbox.checked = true;
+  }
+ } catch (error) {
+  console.warn("Could not restore the remembered login phone:", error);
+ }
+}
+
 async function loginUser() {
  const region = document.getElementById("loginCountryCode")?.value || "";
  const phoneInput = document.getElementById("loginPhone")?.value || "";
@@ -3548,6 +3592,7 @@ async function loginUser() {
   const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
   await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
+  updateRememberedLoginPhone(phone, true);
  } catch (error) {
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
    isAdminLoggedIn = false;
@@ -4396,7 +4441,7 @@ function firebaseStorage() {
 
 async function uploadPrivateImage(uid, folder, blob) {
  const storage = firebaseStorage();
- if (!storage || !uid || !blob) throw new Error("verification_upload_failed");
+ if (!storage || !uid || !blob) throw new Error("image_upload_failed");
  const fileName = `${Date.now()}-${makePlatformEventId("IMG").replace(/[^a-zA-Z0-9-]/g, "")}.webp`;
  const path = `users/${uid}/${folder}/${fileName}`;
  await storage.ref(path).put(blob, { contentType: blob.type || "image/webp" });
@@ -4425,10 +4470,10 @@ function renderStoredImages(root = document) {
 }
 
 function displayImageUploadError(error, fallbackKey = "image_processing_failed") {
- const key = ["image_too_large", "image_processing_failed"].includes(error?.message)
+ const key = ["image_too_large", "image_processing_failed", "image_upload_failed"].includes(error?.message)
   ? error.message
   : fallbackKey;
- showCenterRoundedAlert(t("verification_upload_failed"), t(key), true);
+ showCenterRoundedAlert(t("image_upload_failed"), t(key), true);
 }
 
 async function handleProfilePhotoUpload(event) {
@@ -4438,63 +4483,17 @@ async function handleProfilePhotoUpload(event) {
  if (!user || !file) return;
  try {
   const blob = await compressUploadImage(file, 640);
-  if (!user.firebaseUid) throw new Error("verification_upload_failed");
+  if (!user.firebaseUid) throw new Error("image_upload_failed");
   user.avatarStoragePath = await uploadPrivateImage(user.firebaseUid, "profile", blob);
   delete user.avatarDataUrl;
   saveState();
   syncAllUI();
  } catch (error) {
-  displayImageUploadError(error);
+   displayImageUploadError(error, "image_upload_failed");
  } finally {
   if (input) input.value = "";
  }
 }
-
-async function uploadVerificationDocuments() {
- if (!requireAuthenticatedUser()) return;
- const user = getActiveUser();
- const status = document.getElementById("verificationUploadStatus");
- const files = {
-  front: document.getElementById("verificationFrontInput")?.files?.[0],
-  back: document.getElementById("verificationBackInput")?.files?.[0],
-  selfie: document.getElementById("verificationSelfieInput")?.files?.[0]
- };
- if (!user || !files.front || !files.back || !files.selfie) {
-  if (status) status.textContent = t("verification_upload_missing");
-  return;
- }
- if (!user.firebaseUid || !firebaseStorage()) {
-  if (status) status.textContent = t("verification_upload_failed");
-  return;
- }
- const button = document.querySelector(".verification-request-card button[onclick='uploadVerificationDocuments()']");
- if (button) button.disabled = true;
- if (status) status.textContent = t("verification_upload_pending");
- const uploaded = [];
- try {
-  const documents = {};
-  for (const [kind, file] of Object.entries(files)) {
-   const blob = await compressUploadImage(file, 1800);
-   const path = await uploadPrivateImage(user.firebaseUid, `verification/${kind}`, blob);
-   uploaded.push(path);
-   documents[kind] = path;
-  }
-  user.verificationDocuments = documents;
-  user.verificationStatus = "pending";
-  user.verificationUpdatedAt = Date.now();
-  saveState();
-  syncAllUI();
-  if (status) status.textContent = t("verification_upload_success");
- } catch (error) {
-  await Promise.all(uploaded.map((path) => firebaseStorage().ref(path).delete().catch((deleteError) =>
-   console.error("Could not remove a partial verification upload:", deleteError)
-  )));
-  if (status) status.textContent = t(error?.message === "image_too_large" ? "image_too_large" : "verification_upload_failed");
- } finally {
-  if (button) button.disabled = false;
- }
-}
-window.uploadVerificationDocuments = uploadVerificationDocuments;
 
 function copyInviteCode() {
  const user = getActiveUser();
@@ -4670,7 +4669,7 @@ async function handleChatPhotoUpload(event, role) {
   : getActiveUser();
  if (!user?.firebaseUid || !firebaseStorage()) {
   input.value = "";
-  displayImageUploadError(new Error("verification_upload_failed"), "verification_upload_failed");
+  displayImageUploadError(new Error("image_upload_failed"), "image_upload_failed");
   return;
  }
  try {
@@ -4689,7 +4688,7 @@ async function handleChatPhotoUpload(event, role) {
   if (role === "admin") renderAdminCsMessages();
   else renderSupportMessages();
  } catch (error) {
-  displayImageUploadError(error, "verification_upload_failed");
+  displayImageUploadError(error, "image_upload_failed");
  } finally {
   if (input) input.value = "";
  }
@@ -5576,6 +5575,7 @@ document.addEventListener("DOMContentLoaded", () => {
  if (languageSelect) languageSelect.value = initialLang;
  setLanguageDirection(initialLang);
  initializePhoneCountrySelectors();
+ initializeRememberedLoginPhone();
 
  refreshFxSeriesCache();
  bindFxChartScrubEvents();

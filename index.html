@@ -395,23 +395,14 @@
        </div>
       </div>
       <button type="button" class="verification-request-button" onclick="requestAccountVerification()" data-i18n="verification_contact_button">Contact Customer Service about verification</button>
-      <div class="verification-upload-grid">
-       <label class="field">
-        <span data-i18n="verification_front_label">ID document front</span>
-        <input id="verificationFrontInput" type="file" accept="image/jpeg,image/png,image/webp" />
-       </label>
-       <label class="field">
-        <span data-i18n="verification_back_label">ID document back</span>
-        <input id="verificationBackInput" type="file" accept="image/jpeg,image/png,image/webp" />
-       </label>
-       <label class="field">
-        <span data-i18n="verification_selfie_label">Selfie</span>
-        <input id="verificationSelfieInput" type="file" accept="image/jpeg,image/png,image/webp" />
-       </label>
-      </div>
-      <div id="verificationUploadStatus" class="small muted" role="status" aria-live="polite"></div>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="uploadVerificationDocuments()" data-i18n="verification_upload_button">Upload verification images securely</button>
      </section>
+
+     <div class="profile-actions" aria-label="Account actions">
+      <button type="button" class="btn btn-secondary" onclick="openBindBankModal()" data-i18n="btn_bind_bank">Bind Bank</button>
+      <button type="button" class="btn btn-success" onclick="handleDepositAction()" data-i18n="btn_deposit">Deposit</button>
+      <button type="button" class="btn btn-secondary" onclick="handleWithdrawAction()" data-i18n="btn_withdraw">Withdraw</button>
+      <button type="button" id="profileLogoutBtn" class="btn btn-danger" onclick="logoutUser()" data-i18n="btn_logout">Logout</button>
+     </div>
 
      <div class="share-link-box" style="margin-top:14px">
       <div style="min-width:0;flex:1">
@@ -451,12 +442,6 @@
        </div>
       </section>
 
-     <div class="profile-actions">
-      <button type="button" class="btn btn-secondary" onclick="openBindBankModal()" data-i18n="btn_bind_bank">Bind Bank</button>
-      <button type="button" class="btn btn-success" onclick="handleDepositAction()" data-i18n="btn_deposit">Deposit</button>
-      <button type="button" class="btn btn-secondary" onclick="handleWithdrawAction()" data-i18n="btn_withdraw">Withdraw</button>
-      <button type="button" id="profileLogoutBtn" class="btn btn-danger" onclick="logoutUser()" data-i18n="btn_logout">Logout</button>
-     </div>
     </div>
    </div>
   </section>
@@ -862,13 +847,17 @@
      <label for="loginPhone" data-i18n="lbl_phone">Phone</label>
      <div class="auth-phone-input">
       <select id="loginCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('login')"></select>
-      <input id="loginPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('loginPhoneField')" aria-describedby="loginErr" />
+      <input id="loginPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="username" oninput="clearAuthFieldError('loginPhoneField');updateRememberedLoginPhone()" aria-describedby="loginErr" />
      </div>
     </div>
     <div id="loginPasswordField" class="field auth-field">
      <label for="loginPassword" data-i18n="lbl_password">Password</label>
      <input id="loginPassword" type="password" data-i18n-placeholder="password_placeholder" placeholder="Enter password" autocomplete="current-password" oninput="clearAuthFieldError('loginPasswordField')" aria-describedby="loginErr" />
     </div>
+    <label class="auth-remember-row" for="loginRemember">
+     <input id="loginRemember" type="checkbox" onchange="updateRememberedLoginPhone('', true)" />
+     <span data-i18n="auth_remember_credentials">Remember phone and password</span>
+    </label>
     <div id="loginErr" class="error-text"></div>
     <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
    </form>
@@ -886,9 +875,17 @@
     </div>
     </div>
     <div id="regPasswordField" class="field auth-field">
-     <label for="regPassword" data-i18n="lbl_pass_create">Password (min 6 chars)</label>
+     <label for="regPassword" data-i18n="lbl_password">Password</label>
      <input id="regPassword" type="password" data-i18n-placeholder="password_create_placeholder" placeholder="Create password" autocomplete="new-password" minlength="6" oninput="clearAuthFieldError('regPasswordField')" aria-describedby="regErr" />
     </div>
+    <div id="regInviteField" class="field auth-field">
+     <label for="regInvite" data-i18n="lbl_invite_code">Invite Code</label>
+     <input id="regInvite" type="text" data-i18n-placeholder="reg_invite_placeholder" placeholder="Enter invite code" autocomplete="off" oninput="clearAuthFieldError('regInviteField')" aria-describedby="regErr" />
+    </div>
+    <label id="regTermsField" class="auth-terms auth-field" for="regTerms">
+     <input id="regTerms" type="checkbox" onchange="clearAuthFieldError('regTermsField')" aria-describedby="regErr" />
+     <span data-i18n="auth_terms_agreement">ပလက်ဖောင်းစည်းမျဉ်းစည်းကမ်းကို လက်ခံသဘောတူသည်။</span>
+    </label>
     <div id="regErr" class="error-text"></div>
     <button type="submit" id="registerSubmitBtn" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </form>

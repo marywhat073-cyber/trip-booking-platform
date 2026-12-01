@@ -379,7 +379,13 @@ body {
  font-size: 12.5px; font-weight: 700; color: var(--fb-text);
  word-break: break-all; margin-top: 2px;
 }
-.profile-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.profile-actions {
+ display: grid;
+ grid-template-columns: repeat(4, minmax(0, 1fr));
+ gap: 10px;
+ margin: 16px 0 6px;
+}
+.profile-actions .btn { min-width: 0; min-height: 44px; white-space: normal; }
 
 .suspended-banner {
  background: #cf222e; color: #fff; padding: 10px 16px;
@@ -688,6 +694,30 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 }
 .auth-field.auth-invalid .auth-phone-input input,
 .auth-field.auth-invalid .auth-phone-input select { box-shadow: none; }
+.auth-terms,
+.auth-remember-row {
+ display: flex;
+ align-items: flex-start;
+ gap: 9px;
+ color: var(--fb-text);
+ font-size: 13px;
+ line-height: 1.45;
+}
+.auth-terms { margin: 4px 0 11px; padding: 3px; border-radius: 8px; }
+.auth-remember-row { margin: 4px 0 12px; cursor: pointer; }
+.auth-terms input,
+.auth-remember-row input {
+ flex: 0 0 auto;
+ width: 16px;
+ height: 16px;
+ margin: 1px 0 0;
+ accent-color: var(--fb-primary);
+}
+.auth-terms.auth-invalid {
+ border: 1px solid var(--fb-danger);
+ box-shadow: 0 0 0 1px var(--fb-danger);
+ animation: authShake 0.34s ease;
+}
 @keyframes authShake {
  0%, 100% { transform: translateX(0); }
  20%, 60% { transform: translateX(-5px); }
@@ -924,13 +954,6 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
  color: #0876e8;
  box-shadow: 0 0 0 3px rgba(22, 135, 255, 0.1);
 }
-.verification-upload-grid {
- display: grid;
- grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
- gap: 10px;
-}
-.verification-upload-grid .field { margin: 0; min-width: 0; }
-.verification-upload-grid input[type="file"] { width: 100%; font-size: 12px; }
 .verification-request-button {
  width: fit-content;
  max-width: 100%;
@@ -956,6 +979,7 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 @media (max-width: 600px) {
  .bottom-nav button { min-width: 0; padding: 5px 1px; font-size: 9px; }
  .bottom-nav button .outline-icon { width: 19px; height: 19px; }
+ .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
  .lang-select { width: 112px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }
