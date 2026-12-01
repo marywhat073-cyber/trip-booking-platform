@@ -713,7 +713,7 @@ const I18N = {
   home_no_results: "ကိုက်ညီသော ဟိုတယ် မတွေ့ပါ။",
   home_account_open: "မိမိ Profile ကိုဖွင့်ရန်",
   finance_simulation_notice: "ပုံဖော်ထားသော ဈေးနှုန်းနှင့် virtual points သာဖြစ်သည်။ တကယ့်ငွေလဲနှုန်း၊ USD လောင်းကြေး သို့မဟုတ် ငွေလက်ကျန် မဟုတ်ပါ။",
-  finance_market_title: "BTC / Gold / USD-MMK အတက်အကျ",
+  finance_market_title: "BTC / Gold မှတ်တမ်းရလဒ်များ",
   finance_market_notice: "Platform မှသတ်မှတ်ထားသော simulation · virtual points သာ · တကယ့်ဈေးကွက်မဟုတ်ပါ",
   finance_btc: "Bitcoin (BTC)",
   finance_gold: "Gold",
@@ -902,7 +902,7 @@ const I18N = {
   home_no_results: "No matching hotels found.",
   home_account_open: "Open my profile",
   finance_simulation_notice: "Simulated prices and virtual points only. This is not a real exchange feed, USD wager, or cash balance.",
-  finance_market_title: "BTC / Gold / USD-MMK Trend",
+  finance_market_title: "BTC / Gold Previous Rounds",
   finance_market_notice: "Platform-configured simulation · virtual points only · not real market prices",
   finance_btc: "Bitcoin (BTC)",
   finance_gold: "Gold",
@@ -1571,6 +1571,7 @@ function getActiveFxPoints() {
 }
 
 function getFinanceChartAsset() {
+ if (window.TB_FINANCE_TERMINAL) return window.TB_FINANCE_TERMINAL.asset();
  const value = document.getElementById("demoMarketAsset")?.value;
  return ["BTC", "GOLD", "USD"].includes(value) ? value : "BTC";
 }
@@ -1613,6 +1614,10 @@ function formatFinanceQuote(rate, asset = getFinanceChartAsset()) {
 }
 
 function setFxTimeframe(tf) {
+ if (window.TB_FINANCE_TERMINAL) {
+  window.TB_FINANCE_TERMINAL.setTimeframe(tf);
+  return;
+ }
  if (!["1D", "1W", "1M", "6M", "1Y"].includes(tf)) return;
  activeFxTimeframe = tf;
  fxScrubIndex = null;
@@ -1832,6 +1837,10 @@ function ensureDemoMarketState() {
 }
 
 function getDemoMarketPrice(round, timestamp = Date.now()) {
+ const asset = String(round?.symbol || "");
+ if (["BTC", "GOLD"].includes(asset) && typeof window.TB_FINANCE_TERMINAL?.getPriceAt === "function") {
+  return window.TB_FINANCE_TERMINAL.getPriceAt(asset, timestamp);
+ }
  const startPrice = Number(round?.startPrice) || 0;
  const duration = Math.max(1, Number(round?.endsAt) - Number(round?.startedAt));
  const progress = round?.startedAt
@@ -2030,6 +2039,7 @@ function renderDemoMarket() {
  updateAdminDemoMarketStatus(now);
  updateFxDisplay();
  drawFxChart();
+ window.TB_FINANCE_TERMINAL?.render();
 }
 window.renderDemoMarket = renderDemoMarket;
 
@@ -2072,6 +2082,7 @@ function startDemoMarketRound() {
   endsAt: now + DEMO_ROUND_DURATION_MS,
   roundId: `ROUND-${asset}-${now}`
  };
+ window.TB_FINANCE_TERMINAL?.startVirtualRound(asset, direction, requestedPercent, now + DEMO_ROUND_DURATION_MS);
  saveState();
  syncAllUI();
  notifyPlatformEvent({
@@ -2453,6 +2464,10 @@ function pushFxTick() {
 }
 
 function updateFxDisplay() {
+ if (window.TB_FINANCE_TERMINAL) {
+  window.TB_FINANCE_TERMINAL.update();
+  return;
+ }
  const asset = getFinanceChartAsset();
  const round = asset === "USD" ? null : ensureDemoMarketState()[asset];
  const points = getFinanceTrendPoints();
@@ -2519,6 +2534,10 @@ function updateScrubReadout(points, idx) {
 }
 
 function drawFxChart() {
+ if (window.TB_FINANCE_TERMINAL) {
+  window.TB_FINANCE_TERMINAL.draw();
+  return;
+ }
  const financePage = document.getElementById("financeTrendPage");
  if (financePage && !financePage.classList.contains("active")) return;
  const canvas = document.getElementById("fxLiveCanvas");
@@ -2644,6 +2663,10 @@ function drawFxChart() {
 }
 
 function bindFxChartScrubEvents() {
+ if (window.TB_FINANCE_TERMINAL) {
+  window.TB_FINANCE_TERMINAL.bind();
+  return;
+ }
  const canvas = document.getElementById("fxLiveCanvas");
  if (!canvas || canvas.dataset.scrubBound === "1") return;
  canvas.dataset.scrubBound = "1";
@@ -5584,6 +5607,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
  setInterval(pushFxTick, 2000);
  setInterval(() => {
+  window.TB_FINANCE_TERMINAL?.tick();
   renderDemoMarket();
   updateProfileRewardUI(getActiveUser());
   settleExpiredDemoBets();
