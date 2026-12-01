@@ -3135,7 +3135,6 @@ async function setFirebaseUserSession(
       error.code = "auth/phone-profile-mismatch";
       throw error;
     }
-  }
  }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
  if (user.banned) {
