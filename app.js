@@ -3050,7 +3050,9 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
   user = {
    id: "USR-" + String(firebaseUser.uid || Date.now().toString(36)).toUpperCase(),
    name: (firebaseUser.displayName || email.split("@")[0] || "Traveler").trim(),
-   phone: "",
+   phone: normalizePhoneForAuth(firebaseUser.phoneNumber),
+   phoneRegion: "",
+   phoneCountryCode: "",
    email,
    firebaseUid: firebaseUser.uid,
    accountId: "",
@@ -3137,6 +3139,17 @@ async function setFirebaseUserSession(
     }
  }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
+ const profilePhone = user.phone || expectedPhone || firebaseUser.phoneNumber || "";
+ if (!user.phone && profilePhone) {
+  user.phone = normalizePhoneForAuth(profilePhone) || String(profilePhone).trim();
+ }
+ const phoneRegionDetails = getPhoneRegionDetails(profilePhone, user.phoneRegion);
+ if (!window.TB_PHONE_COUNTRIES?.[user.phoneRegion]) {
+  user.phoneRegion = phoneRegionDetails.region;
+ }
+ if (!/^\+\d+$/.test(String(user.phoneCountryCode || ""))) {
+  user.phoneCountryCode = phoneRegionDetails.callingCode;
+ }
  if (user.banned) {
   isAdminLoggedIn = false;
   window.TB_DISCONNECT_SCOPED_USER?.();
@@ -3208,7 +3221,7 @@ async function registerUser() {
   firebaseRegistrationInProgress = true;
   try {
    registerPhoneConfirmation = await auth.signInWithPhoneNumber(phone, getRegisterPhoneRecaptcha());
-   pendingPhoneRegistration = { name, phone, password, invite };
+   pendingPhoneRegistration = { name, phone, password, invite, region };
    document.getElementById("registerDetailsFields")?.classList.add("auth-details-locked");
    document.querySelectorAll("#registerDetailsFields input, #registerDetailsFields select")
     .forEach((input) => { input.disabled = true; });
@@ -3254,10 +3267,16 @@ async function registerUser() {
   const emailCredential = emailProvider.credential(alias, pendingPhoneRegistration.password);
   const linkedCredential = await verifiedPhoneUser.linkWithCredential(emailCredential);
   const hasBonus = Boolean(pendingPhoneRegistration.invite);
+  const phoneRegionDetails = getPhoneRegionDetails(
+   pendingPhoneRegistration.phone,
+   pendingPhoneRegistration.region
+  );
   const user = {
    id: "USR-" + String(linkedCredential.user.uid).toUpperCase(),
    name: pendingPhoneRegistration.name,
    phone: pendingPhoneRegistration.phone,
+   phoneRegion: phoneRegionDetails.region,
+   phoneCountryCode: phoneRegionDetails.callingCode,
    email: "",
    firebaseUid: linkedCredential.user.uid,
    accountId: "",
@@ -3440,6 +3459,32 @@ function normalizePhoneForAuth(value, defaultCountryDial = "") {
   digits = `95${digits.slice(3)}`;
  }
  return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : "";
+}
+
+function getPhoneRegionDetails(phone, preferredRegion = "") {
+ const countries = window.TB_PHONE_COUNTRIES || {};
+ const preferredCode = String(preferredRegion || "").trim().toUpperCase();
+ const preferredCountry = countries[preferredCode];
+ const normalizedPhone = normalizePhoneForAuth(phone, preferredCountry?.dial || "");
+ if (!normalizedPhone) return { region: "", callingCode: "" };
+
+ const digits = normalizedPhone.slice(1);
+ const matches = Object.entries(countries).filter(([, country]) => {
+  const dial = String(country.dial || "");
+  const nationalDigits = digits.slice(dial.length);
+  return dial && digits.startsWith(dial) &&
+   Array.isArray(country.lengths) && country.lengths.includes(nationalDigits.length);
+ });
+ const preferredMatch = matches.find(([region]) => region === preferredCode);
+ const longestDialLength = Math.max(0, ...matches.map(([, country]) => String(country.dial).length));
+ const bestMatches = matches.filter(([, country]) => String(country.dial).length === longestDialLength);
+ const matchedCountry = preferredMatch || bestMatches[0];
+ if (!matchedCountry) return { region: "", callingCode: "" };
+
+ return {
+  region: preferredMatch ? preferredCode : bestMatches.length === 1 ? bestMatches[0][0] : "",
+  callingCode: `+${matchedCountry[1].dial}`
+ };
 }
 
 function shakeAuthField(fieldId) {

@@ -470,7 +470,9 @@ if (!okReject) return;
   const q = (document.getElementById("csUserSearch")?.value || "").trim().toLowerCase();
 
   const sortedUsers = (appState.users || [])
-   .filter((u) => !q || (u.name || "").toLowerCase().includes(q) || (u.phone || "").toLowerCase().includes(q))
+   .filter((u) => !q || [
+    u.name, u.phone, u.email, u.accountId, u.phoneRegion, u.phoneCountryCode
+   ].some((value) => String(value || "").toLowerCase().includes(q)))
    .slice()
    .sort((a, b) => {
     const aMsgs = appState.messages?.[a.id] || [];
@@ -496,14 +498,29 @@ if (!okReject) return;
    const msgs = appState.messages?.[u.id] || [];
    const lastMsg = msgs[msgs.length - 1];
    const previewText = lastMsg ? (lastMsg.text || (lastMsg.photoDataUrl ? "[Photo]" : "")) : "";
+   const phoneRegionDetails = typeof getPhoneRegionDetails === "function"
+    ? getPhoneRegionDetails(u.phone, u.phoneRegion)
+    : { region: "", callingCode: "" };
+   const regionCode = String(u.phoneRegion || phoneRegionDetails.region || "").trim().toUpperCase();
+   const regionName = regionCode && typeof getLocalizedRegionName === "function"
+    ? getLocalizedRegionName(regionCode)
+    : "";
+   const callingCode = String(u.phoneCountryCode || phoneRegionDetails.callingCode || "").trim();
+   const profileDetails = [
+    u.phone,
+    u.email,
+    u.accountId ? `ID: ${u.accountId}` : "",
+    regionName ? `${regionName}${callingCode ? ` (${callingCode})` : ""}` : callingCode
+   ].map((value) => String(value || "").trim()).filter(Boolean);
    return `
     <div class="cs-thread-item ${u.id === activeAdminCsUserId ? "active" : ""}" onclick="selectAdminCsUser('${u.id}')">
      <div style="min-width:0;flex:1">
       <div style="display:flex;align-items:center;gap:6px">
-       <strong>${escapeHtml(u.name)}</strong>
+       <strong>${escapeHtml(u.name || u.phone || u.email || "Traveler")}</strong>
        ${unread > 0 ? `<span class="count-badge">${unread}</span>` : ""}
       </div>
-      <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(previewText || u.phone || u.email || "")}</div>
+      ${previewText ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(previewText)}</div>` : ""}
+      ${profileDetails.length ? `<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(profileDetails.join(" · "))}</div>` : ""}
      </div>
      <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
     </div>

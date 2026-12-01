@@ -50,7 +50,7 @@
 
  const USER_FIELDS = {
   profile: [
-   "id", "firebaseUid", "name", "phone", "email", "accountId", "inviteCode",
+   "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
    "legacyInviteCodes", "referredBy", "avatarDataUrl", "avatarStoragePath", "boundBank", "online",
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
