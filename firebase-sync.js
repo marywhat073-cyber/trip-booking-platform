@@ -647,6 +647,44 @@
   return conversationArray(result.snapshot.val());
  }
 
+ async function deleteStorageFolder(ref) {
+  const listing = await ref.listAll();
+  await Promise.all(listing.items.map((item) => item.delete()));
+  await Promise.all(listing.prefixes.map(deleteStorageFolder));
+ }
+
+ async function deleteScopedUser(uid) {
+  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+  const storage = window.TB_FIREBASE_STORAGE;
+  if (!db || !storage || typeof uid !== "string" || !uid || /[.#$\[\]\/]/.test(uid) || !preparedUid || !authUser
+   || authUser.uid !== preparedUid || !preparedStaff) {
+   throw new Error("User deletion is unavailable for this account.");
+  }
+
+  clearTimeout(writeTimer);
+  writeTimer = null;
+  writeQueue = writeQueue.catch(() => {}).then(async () => {
+   try {
+    const root = storage.ref(`users/${uid}`);
+    await Promise.all(["chat", "profile", "verification"].map((folder) =>
+     deleteStorageFolder(root.child(folder))
+    ));
+    await db.ref().update({
+     [`users/${uid}`]: null,
+     [`platform/users/${uid}`]: null,
+     [`conversations/${uid}`]: null,
+     [`transactions/${uid}`]: null
+    });
+    lastWrites.delete(uid);
+    setStatus("connected");
+   } catch (error) {
+    setStatus("error");
+    throw error;
+   }
+  });
+  await writeQueue;
+ }
+
  function installSaveHook() {
   const original = window.saveState;
   if (typeof original !== "function" || original.__tbScopedFirebaseHooked) return;
@@ -664,6 +702,7 @@
  window.TB_DISCONNECT_SCOPED_USER = disconnect;
  window.TB_FLUSH_SCOPED_FIREBASE_WRITES = flushWrites;
  window.TB_APPEND_SCOPED_CHAT_MESSAGE = appendChatMessage;
+ window.TB_DELETE_SCOPED_USER = deleteScopedUser;
  window.TB_SCOPED_FIREBASE_READY = Boolean(db);
 
  installSaveHook();

@@ -678,6 +678,20 @@ const I18N = {
   flt_negative: "အနှုတ် / ပိတ်ထားသူ",
   flt_has_rules: "အော်ဒါဖမ်းထားသူ",
   flt_banned: "ပိတ်ပင်ထားသူ",
+  flt_verification_all: "အကောင့်အားလုံး",
+  flt_verified_accounts: "အတည်ပြုပြီး",
+  flt_no_verified_accounts: "အတည်မပြုရသေး",
+  btn_verified_filter: "အတည်ပြုပြီး",
+  btn_verify_user: "အတည်ပြု",
+  btn_revoke_verification: "ရပ်နား",
+  btn_delete_user: "ဖျက်",
+  admin_verified_badge: "အတည်ပြုပြီး",
+  admin_user_delete_title: "အကောင့်ကို ဖျက်ရန်",
+  admin_user_delete_confirm: "{name} ၏ အကောင့်၊ ဒေတာနှင့် တင်ထားသောဖိုင်များကို အပြီးဖျက်မည်လား? ပြန်ပြင်၍မရပါ။",
+  admin_user_delete_button: "ဖျက်ရန်",
+  admin_user_deleted: "အကောင့်နှင့် ဆက်စပ်ဒေတာကို ဖျက်ပြီးပါပြီ။",
+  admin_user_delete_failed: "အကောင့်ကို အပြီးဖျက်၍ မရပါ။",
+  admin_verification_update_failed: "အတည်ပြုမှု အခြေအနေကို သိမ်း၍ မရပါ။",
   th_user: "အသုံးပြုသူ",
   th_balance: "လက်ကျန်ငွေ ($)",
   th_negative: "အနှုတ် ($)",
@@ -899,6 +913,20 @@ const I18N = {
   flt_negative: "Negative / Suspended",
   flt_has_rules: "Has Catch Rules",
   flt_banned: "Banned",
+  flt_verification_all: "All Accounts",
+  flt_verified_accounts: "Verified",
+  flt_no_verified_accounts: "No Verified",
+  btn_verified_filter: "Verified",
+  btn_verify_user: "Verified",
+  btn_revoke_verification: "Stop / Revoke",
+  btn_delete_user: "Del",
+  admin_verified_badge: "Verified",
+  admin_user_delete_title: "Delete account",
+  admin_user_delete_confirm: "Permanently delete {name}'s account, data, and uploaded files? This cannot be undone.",
+  admin_user_delete_button: "Delete",
+  admin_user_deleted: "The account and its related data were deleted.",
+  admin_user_delete_failed: "The account could not be completely deleted.",
+  admin_verification_update_failed: "Could not save the verification status.",
   th_user: "User",
   th_balance: "Balance ($)",
   th_negative: "Negative ($)",
@@ -6083,12 +6111,32 @@ function renderAdminStats() {
  }
 }
 
+function isUserVerified(user) {
+ const status = String(user?.verificationStatus || "").toLowerCase();
+ return status ? status === "verified" : user?.verified === true;
+}
+
+function setAdminUserVerificationFilter(value) {
+ const filter = document.getElementById("adminUserVerificationFilter");
+ if (!filter) return;
+ filter.value = value === "verified" ? "verified" : "all";
+ renderAdminUsers();
+}
+
 function renderAdminUsers() {
  const tbody = document.getElementById("adminUsersRows");
  if (!tbody) return;
 
  const q = (document.getElementById("adminUserSearch")?.value || "").trim().toLowerCase();
  const flt = document.getElementById("adminUserFilter")?.value || "all";
+ const verificationFilter = document.getElementById("adminUserVerificationFilter")?.value || "all";
+ const verifiedQuickFilter = document.getElementById("adminUsersVerifiedQuickFilter");
+ if (verifiedQuickFilter) {
+  const active = verificationFilter === "verified";
+  verifiedQuickFilter.classList.toggle("btn-primary", active);
+  verifiedQuickFilter.classList.toggle("btn-secondary", !active);
+  verifiedQuickFilter.setAttribute("aria-pressed", String(active));
+ }
 
  let users = (appState.users || []).slice();
  if (q) {
@@ -6103,6 +6151,8 @@ function renderAdminUsers() {
  if (flt === "negative") users = users.filter((u) => (Number(u.negativeAmount) || 0) > 0 || !!u.suspended);
  if (flt === "has_rules") users = users.filter((u) => Array.isArray(u.catchRules) && u.catchRules.some((r) => !r.used));
  if (flt === "banned") users = users.filter((u) => !!u.banned);
+ if (verificationFilter === "verified") users = users.filter(isUserVerified);
+ if (verificationFilter === "unverified") users = users.filter((u) => !isUserVerified(u));
 
  if (!users.length) {
   tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center">No matching users.</td></tr>`;
@@ -6114,10 +6164,12 @@ function renderAdminUsers() {
   const rulesSummary = activeRules.length
    ? activeRules.map((r) => `#${r.orderNum} (-$${r.negAmount || 0}, +$${r.profit || 0})`).join(", ")
    : "-";
+  const verified = isUserVerified(u);
   return `
    <tr>
     <td>
-     <strong>${escapeHtml(u.name)}</strong><br/>
+     <strong>${escapeHtml(u.name)}</strong>
+     ${verified ? `<span class="status-pill admin-verified-pill">${escapeHtml(t("admin_verified_badge"))}</span>` : ""}<br/>
      <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span><br/>
     </td>
     <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
@@ -6133,11 +6185,14 @@ function renderAdminUsers() {
      ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
     </td>
     <td>
-     <div style="display:flex;gap:5px;flex-wrap:wrap">
+     <div class="admin-user-actions">
       <button type="button" class="btn btn-primary btn-xs" onclick="adminSaveUserRow('${u.id}')">Save</button>
       <button type="button" class="btn btn-secondary btn-xs" onclick="openAutoCatchModal('${u.id}')">Control</button>
       <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
       <button type="button" class="btn btn-warning btn-xs" onclick="adminResetUserOrders('${u.id}')">${escapeHtml(t("admin_booking_rest"))}</button>
+      <button type="button" class="btn btn-success btn-xs" onclick="adminSetUserVerified('${u.id}', true)">${escapeHtml(t("btn_verify_user"))}</button>
+      <button type="button" class="btn btn-warning btn-xs" onclick="adminSetUserVerified('${u.id}', false)">${escapeHtml(t("btn_revoke_verification"))}</button>
+      <button type="button" class="btn btn-danger btn-xs" onclick="adminDeleteUser('${u.id}')">${escapeHtml(t("btn_delete_user"))}</button>
      </div>
     </td>
    </tr>
@@ -6157,6 +6212,80 @@ function adminSaveUserRow(userId) {
  saveState();
  renderAdminAll();
  showCenterRoundedAlert("Saved", `Updated ${u.name}.`);
+}
+
+async function adminSetUserVerified(userId, verified) {
+ if (!isAdminLoggedIn) return;
+ const user = (appState.users || []).find((item) => item.id === userId);
+ if (!user) return;
+
+ const previous = {
+  verified: user.verified,
+  verificationStatus: user.verificationStatus,
+  verificationUpdatedAt: user.verificationUpdatedAt
+ };
+ user.verified = Boolean(verified);
+ user.verificationStatus = verified ? "verified" : "unverified";
+ user.verificationUpdatedAt = new Date().toISOString();
+
+ try {
+  if (saveState() === false) throw new Error(t("admin_verification_update_failed"));
+  syncAllUI();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  Object.keys(previous).forEach((key) => {
+   if (Object.prototype.hasOwnProperty.call(previous, key)) {
+    if (previous[key] === undefined) delete user[key];
+    else user[key] = previous[key];
+   }
+  });
+  saveState();
+  syncAllUI();
+  showCenterRoundedAlert(t("admin_verification_update_failed"), error?.message || t("admin_verification_update_failed"), true);
+ }
+}
+
+async function adminDeleteUser(userId) {
+ if (!isAdminLoggedIn) return;
+ const user = (appState.users || []).find((item) => item.id === userId);
+ if (!user) return;
+
+ const confirmed = await showPlatformDialog({
+  type: "confirm",
+  title: t("admin_user_delete_title"),
+  message: t("admin_user_delete_confirm").replace("{name}", () => String(user.name || user.accountId || user.id)),
+  confirmLabel: t("admin_user_delete_button"),
+  variant: "danger"
+ });
+ if (!confirmed) return;
+
+ try {
+  if (user.firebaseUid) {
+   if (typeof window.TB_DELETE_SCOPED_USER !== "function") {
+    throw new Error(t("admin_user_delete_failed"));
+   }
+   await window.TB_DELETE_SCOPED_USER(user.firebaseUid);
+  }
+
+  appState.users = (appState.users || []).filter((item) => item.id !== userId);
+  if (appState.messages) delete appState.messages[userId];
+  appState.txRequests = (appState.txRequests || []).filter((item) =>
+   item.userId !== userId && (!user.firebaseUid || item.firebaseUid !== user.firebaseUid)
+  );
+  appState.luckyOrderEvents = (appState.luckyOrderEvents || []).filter((item) =>
+   item.userId !== userId && (!user.firebaseUid || item.firebaseUid !== user.firebaseUid)
+  );
+  if (appState.typing) delete appState.typing[userId];
+  if (appState.currentUserId === userId) appState.currentUserId = null;
+  if (activeAdminCsUserId === userId) activeAdminCsUserId = "";
+  saveState();
+  syncAllUI();
+  showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
+ } catch (error) {
+  showCenterRoundedAlert(t("admin_user_delete_title"), error?.message || t("admin_user_delete_failed"), true);
+ }
 }
 
 async function adminResetUserOrders(userId) {
@@ -6897,7 +7026,7 @@ function syncUserUI() {
   }
   const verificationMark = document.getElementById("profileVerificationMark");
   const verificationLabel = document.querySelector(".verification-status-row strong");
-  const verified = user.verified === true || user.verificationStatus === "verified";
+  const verified = isUserVerified(user);
   if (verificationMark) {
    verificationMark.classList.toggle("is-verified", verified);
    verificationMark.classList.toggle("is-unverified", !verified);

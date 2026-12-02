@@ -769,7 +769,7 @@
 
      <!-- USERS TAB -->
      <div id="adminUsersTab">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="admin-user-filters">
        <input id="adminUserSearch" type="text" class="search-input" data-i18n-placeholder="adm_search_user_ph" placeholder="အမည်၊ ဖုန်း၊ အီးမေးလ် ရှာရန်..." oninput="renderAdminUsers()" />
        <select id="adminUserFilter" class="filter-select" onchange="renderAdminUsers()">
         <option value="all" data-i18n="flt_all_users">အသုံးပြုသူအားလုံး</option>
@@ -779,6 +779,12 @@
         <option value="has_rules" data-i18n="flt_has_rules">အော်ဒါဖမ်းထားသူ</option>
         <option value="banned" data-i18n="flt_banned">ပိတ်ပင်ထားသူ</option>
        </select>
+       <select id="adminUserVerificationFilter" class="filter-select" onchange="renderAdminUsers()" data-i18n-aria-label="flt_verification_all" aria-label="Verification filter">
+        <option value="all" data-i18n="flt_verification_all">All Accounts</option>
+        <option value="verified" data-i18n="flt_verified_accounts">Verified</option>
+        <option value="unverified" data-i18n="flt_no_verified_accounts">No Verified</option>
+       </select>
+       <button type="button" id="adminUsersVerifiedQuickFilter" class="btn btn-secondary btn-sm" onclick="setAdminUserVerificationFilter('verified')" data-i18n="btn_verified_filter" aria-pressed="false">Verified</button>
       </div>
 
       <div class="table-wrap">
