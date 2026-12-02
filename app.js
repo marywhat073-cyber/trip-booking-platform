@@ -693,8 +693,8 @@ const I18N = {
   adm_tiers_sub: "Staff-only table. Add or edit Principal (>= $100) and 30-Order Total Profit.",
   lbl_principal: "Principal ($)",
   lbl_profit30: "30-Order Profit ($)",
-  btn_confirm: "Confirm",
-  btn_cancel: "Cancel",
+  btn_confirm: "အတည်ပြုပါ",
+  btn_cancel: "ပယ်ဖျက်ရန်",
   th_action: "Action",
   adm_hotels_title: "Hotels Catalog (Europe & Asia · 489 Entries)",
   th_name: "Name",
@@ -1022,6 +1022,15 @@ const I18N = {
   nav_history: "ประวัติ",
   nav_account: "บัญชี",
   nav_finance: "แนวโน้มการเงิน",
+  btn_confirm: "ยืนยัน",
+  btn_cancel: "ยกเลิก",
+  booking_confirm_button: "ยืนยันการจอง",
+  booking_progress_label: "ความคืบหน้าการจอง",
+  booking_hold_confirm_button: "ยืนยัน",
+  booking_hold_status: "พักรายการ",
+  booking_lucky_status: "คำสั่งซื้อพิเศษ",
+  booking_lucky_order: "คำสั่งซื้อพิเศษ",
+  admin_booking_rest: "เริ่มรอบการจองใหม่",
   adm_tab_hotels: "โรงแรม (489)",
   adm_hotels_title: "รายชื่อโรงแรม (ยุโรปและเอเชีย · 489 แห่ง)"
  },
@@ -1768,10 +1777,45 @@ function getActiveUser() {
 
 function requireAuthenticatedUser() {
  const user = getActiveUser();
- if (user && !user.banned) return true;
+ if (user?.banned) {
+  enforceBannedAccountLock(user);
+  return false;
+ }
+ if (user) return true;
  openAuth("login");
  return false;
 }
+
+function enforceBannedAccountLock(user = getActiveUser()) {
+ const locked = Boolean(user?.banned && !isAdminLoggedIn);
+ document.body.classList.toggle("account-banned", locked);
+ if (!locked) return false;
+
+ document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((modal) => {
+  modal.classList.add("hidden");
+  modal.classList.remove("is-closing");
+ });
+ if (!document.getElementById("supportPage")?.classList.contains("active")) {
+  showPage("supportPage");
+ }
+ openSupportConversation();
+ renderSupportMessages();
+ return true;
+}
+
+document.addEventListener("click", (event) => {
+ if (!getActiveUser()?.banned || isAdminLoggedIn) return;
+ if (event.target.closest?.("#supportPage, .bottom-nav button:nth-child(3)")) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+}, true);
+
+document.addEventListener("submit", (event) => {
+ if (!getActiveUser()?.banned || isAdminLoggedIn) return;
+ if (event.target.closest?.("#supportPage")) return;
+ event.preventDefault();
+ event.stopImmediatePropagation();
+}, true);
 
 const CHECKIN_REWARDS = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5];
 const VIP_LEVELS = [
@@ -2906,6 +2950,10 @@ function closeModal(id) {
 }
 
 function showPage(pageId, navBtnEl) {
+ if (getActiveUser()?.banned && !isAdminLoggedIn) {
+  pageId = "supportPage";
+  navBtnEl = null;
+ }
  document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
  const target = document.getElementById(pageId);
  if (target) target.classList.add("active");
@@ -3559,13 +3607,20 @@ async function setFirebaseUserSession(
  if (!/^\+\d+$/.test(String(user.phoneCountryCode || ""))) {
   user.phoneCountryCode = phoneRegionDetails.callingCode;
  }
- if (user.banned) {
+ if (user.banned && !staffClaim) {
   isAdminLoggedIn = false;
-  window.TB_DISCONNECT_SCOPED_USER?.();
-  await window.TB_FIREBASE_AUTH.signOut();
-  const error = new Error("This account has been banned.");
-  error.code = "auth/user-banned";
-  throw error;
+  user.online = false;
+  currentSessionUserId = user.id;
+  localStorage.setItem(STORAGE_KEYS.session, user.id);
+  appState.messages[user.id] = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
+  saveState();
+  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
+   window.TB_CONNECT_SCOPED_USER(firebaseUser);
+  }
+  syncAdminVisibility();
+  syncAllUI();
+  showPage("supportPage");
+  return user;
  }
 
  await ensurePublicCodeMigration(firebaseUser.uid);
@@ -4273,6 +4328,7 @@ function resetBookingReviewSelection() {
 }
 
 function updateBookingReviewValidation() {
+  const isHeldOrder = Boolean(pendingOrderDraft?.luckyOrder);
   const ratingMissing = !Number.isInteger(bookingCycle.selectedStar)
     || bookingCycle.selectedStar < 1
     || bookingCycle.selectedStar > 5;
@@ -4293,7 +4349,7 @@ function updateBookingReviewValidation() {
       : commentMissing ? t("booking_validation_comment")
       : "";
   }
-  if (confirmButton) confirmButton.disabled = ratingMissing || commentMissing || bookingSubmissionInProgress;
+  if (confirmButton) confirmButton.disabled = (!isHeldOrder && (ratingMissing || commentMissing)) || bookingSubmissionInProgress;
   return !ratingMissing && !commentMissing;
 }
 
@@ -4440,13 +4496,41 @@ function syncBookingCycleUI() {
   const ordersText = document.getElementById("taskOrdersText");
   const user = getActiveUser();
   const completedOrders = Math.min(30, Math.max(0, Number(user?.completedOrders) || 0));
-  const hotel = user ? getBookingHotelForOrder(user, completedOrders >= 30 ? 1 : completedOrders + 1) : null;
-  const eligibilityKey = getBookingEligibilityMessageKey(user, hotel);
+  const cycleComplete = completedOrders >= 30;
+  const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
+  const hotel = user && !cycleComplete ? getBookingHotelForOrder(user, completedOrders + 1) : null;
+  const eligibilityKey = cycleComplete || hasPendingLuckyOrder
+    ? ""
+    : getBookingEligibilityMessageKey(user, hotel);
+  if (pendingOrderDraft?.luckyOrder && !hasPendingLuckyOrder) {
+    pendingOrderDraft = null;
+    resetBookingReviewSelection();
+    document.getElementById("bookingReviewFields")?.classList.remove("hidden");
+    const confirmButton = document.getElementById("bookingConfirmButton");
+    if (confirmButton) {
+      confirmButton.setAttribute("data-i18n", "booking_confirm_button");
+      confirmButton.textContent = t("booking_confirm_button");
+    }
+    closeBookingModal("centerOrderModal");
+  }
   if (ordersText) ordersText.textContent = `${completedOrders}/30`;
+  updateBookingProgressUI(completedOrders);
   if (startBtn) {
-    startBtn.disabled = Boolean(eligibilityKey) || bookingSubmissionInProgress;
+    startBtn.disabled = cycleComplete || hasPendingLuckyOrder || Boolean(eligibilityKey) || bookingSubmissionInProgress;
   }
   if (lockMsg) lockMsg.style.display = "none";
+  const holdPanel = document.getElementById("pendingLuckyOrderPanel");
+  const holdSummary = document.getElementById("pendingLuckyOrderSummary");
+  if (holdPanel) {
+    holdPanel.classList.toggle("hidden", !hasPendingLuckyOrder);
+  }
+  if (holdSummary && hasPendingLuckyOrder) {
+    const heldOrder = user.pendingLuckyOrder;
+    const heldOrderNum = Number(heldOrder.orderNum) || completedOrders + 1;
+    const heldHotel = HOTELS_CATALOG.find((item) => String(item.id) === String(heldOrder.hotelId))
+      || getBookingHotelForOrder(user, heldOrderNum);
+    holdSummary.textContent = `#${heldOrderNum}/30 · ${heldOrder.hotelName || heldHotel.name}`;
+  }
   if (eligibilityMsg) {
     eligibilityMsg.style.display = eligibilityKey ? "block" : "none";
     eligibilityMsg.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
@@ -4482,6 +4566,12 @@ function syncBookingCycleUI() {
       if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
       renderBookingPresetList();
       syncBookingCycleUI();
+      const confirmButton = document.getElementById("bookingConfirmButton");
+      if (confirmButton) {
+        confirmButton.textContent = pendingOrderDraft?.luckyOrder
+          ? t("booking_hold_confirm_button")
+          : t("booking_confirm_button");
+      }
       persistBookingCycleState();
       return res;
     };
@@ -4492,22 +4582,27 @@ function syncBookingCycleUI() {
   }
 })();
  
-function triggerGetOrder() {
+async function triggerGetOrder() {
+ if (pendingOrderDraft || bookingSubmissionInProgress) return;
  const user = getActiveUser();
  if (!user) {
   openAuth("login");
   return;
  }
  if (user.banned) {
-  showCenterRoundedAlert("Account Banned", "Your account has been banned.", true);
+  enforceBannedAccountLock(user);
   return;
  }
  if (user.suspended) {
   showCenterRoundedAlert("Account Suspended", user.suspendReason || "Please contact support.", true);
   return;
  }
- const completedOrders = Math.max(0, Number(user.completedOrders) || 0);
- const nextOrderNum = completedOrders >= 30 ? 1 : completedOrders + 1;
+ const completedOrders = Math.min(30, Math.max(0, Number(user.completedOrders) || 0));
+ if (completedOrders >= 30 || user.pendingLuckyOrder) {
+  syncBookingCycleUI();
+  return;
+ }
+ const nextOrderNum = completedOrders + 1;
  const hotel = getBookingHotelForOrder(user, nextOrderNum);
  const eligibilityKey = getBookingEligibilityMessageKey(user, hotel);
  syncBookingCycleUI();
@@ -4532,6 +4627,18 @@ function triggerGetOrder() {
   luckyOrder: Boolean(rule),
   reviewCount: 1294 + ((hotelIndex * 317 + nextOrderNum * 173) % 7000)
  };
+ if (rule) {
+  user.pendingLuckyOrder = {
+   orderNum: nextOrderNum,
+   hotelId: hotel.id,
+   hotelName: hotel.name,
+   amount: Number(hotel.price) || 0,
+   profit: orderProfit,
+   negAmount: orderNeg,
+   ruleId: rule.id,
+   createdAt: Date.now()
+  };
+ }
 
  const titleEl = document.getElementById("centerOrderTitle");
  const errEl = document.getElementById("centerOrderErr");
@@ -4567,15 +4674,35 @@ function triggerGetOrder() {
  }
  const processingEl = document.getElementById("bookingProcessingState");
  if (processingEl) processingEl.style.display = "none";
+ document.getElementById("bookingReviewFields")?.classList.toggle("hidden", Boolean(rule));
+ const confirmButton = document.getElementById("bookingConfirmButton");
+ if (confirmButton) {
+  confirmButton.setAttribute("data-i18n", rule ? "booking_hold_confirm_button" : "booking_confirm_button");
+  confirmButton.textContent = t(rule ? "booking_hold_confirm_button" : "booking_confirm_button");
+  confirmButton.disabled = false;
+ }
  resetBookingReviewSelection();
  updateBookingReviewValidation();
  openBookingModal("centerOrderModal");
+ if (rule) {
+  syncUserUI();
+  syncBookingCycleUI();
+  if (confirmButton) confirmButton.textContent = t("booking_hold_confirm_button");
+  await persistLuckyOrderHoldWithFeedback();
+ }
 }
 
 function cancelCenterOrderModal() {
  if (bookingSubmissionInProgress) return;
+ const wasHeldOrder = Boolean(pendingOrderDraft?.luckyOrder);
  pendingOrderDraft = null;
  resetBookingReviewSelection();
+ document.getElementById("bookingReviewFields")?.classList.remove("hidden");
+ const confirmButton = document.getElementById("bookingConfirmButton");
+ if (confirmButton) {
+  confirmButton.setAttribute("data-i18n", "booking_confirm_button");
+  confirmButton.textContent = t("booking_confirm_button");
+ }
  persistBookingCycleState();
  const errEl = document.getElementById("centerOrderErr");
  if (errEl) errEl.textContent = "";
@@ -4587,17 +4714,49 @@ function cancelCenterOrderModal() {
  bookingSubmissionInProgress = false;
  closeBookingModal("centerOrderModal");
  syncBookingCycleUI();
+ if (wasHeldOrder) syncUserUI();
+}
+
+function cancelPendingLuckyOrder() {
+ if (bookingSubmissionInProgress) return;
+ if (document.getElementById("centerOrderModal")?.classList.contains("hidden") === false) {
+  cancelCenterOrderModal();
+  return;
+ }
+ resetBookingReviewSelection();
+ syncBookingCycleUI();
+}
+
+function confirmPendingLuckyOrder() {
+ const user = getActiveUser();
+ if (!user?.pendingLuckyOrder) return;
+ cancelCenterOrderModal();
+ showPage("supportPage");
+ openSupportConversation();
+ renderSupportMessages();
 }
 
 async function submitCenterOrder() {
  if (bookingSubmissionInProgress) return;
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
+ if (pendingOrderDraft?.luckyOrder && user.pendingLuckyOrder) {
+  confirmPendingLuckyOrder();
+  return;
+ }
+ if (user.pendingLuckyOrder || Number(user.completedOrders) >= 30) {
+  syncBookingCycleUI();
+  return;
+ }
  if (!pendingOrderDraft) {
   closeModal("centerOrderModal");
   return;
  }
  const draft = pendingOrderDraft;
+ if (draft.luckyOrder) {
+  confirmPendingLuckyOrder();
+  return;
+ }
  const errEl = document.getElementById("centerOrderErr");
  if (!updateBookingReviewValidation()) {
   if (errEl) errEl.textContent = document.getElementById("bookingValidationWarning")?.textContent || "";
@@ -4638,14 +4797,6 @@ async function submitCenterOrder() {
  const previousNegativeAmount = Number(user.negativeAmount) || 0;
  const earnedProfit = Number(draft.profit) || 0;
  try {
-  if (previousCompletedOrders >= 30) {
-   user.completedOrders = 0;
-   user.cycleProfit = 0;
-  }
-  if (draft.ruleId && Array.isArray(user.catchRules)) {
-   const rule = user.catchRules.find((item) => item.id === draft.ruleId);
-   if (rule) rule.used = true;
-  }
   user.balance = Number((Number(user.balance || 0) + earnedProfit).toFixed(2));
   user.cycleProfit = Number((Number(user.cycleProfit || 0) + earnedProfit).toFixed(2));
   user.completedOrders = (Number(user.completedOrders) || 0) + 1;
@@ -4789,8 +4940,60 @@ async function submitCenterOrder() {
  }
 }
 
-function retryBookingCommit() {
+async function persistLuckyOrderHoldWithFeedback() {
+ const processingEl = document.getElementById("bookingProcessingState");
+ const errReason = document.getElementById("bookingErrorReason");
+ const errDetails = document.getElementById("bookingErrorDetails");
+ bookingSubmissionInProgress = true;
+ if (processingEl) {
+  processingEl.textContent = t("booking_processing");
+  processingEl.style.display = "block";
+ }
+ document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+  button.disabled = true;
+ });
+ syncBookingCycleUI();
+ try {
+  if (!getActiveUser()?.pendingLuckyOrder) throw new Error(t("booking_save_failed"));
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  bookingSubmissionInProgress = false;
+  if (processingEl) {
+   processingEl.style.display = "none";
+   processingEl.textContent = "";
+  }
+  document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+   button.disabled = false;
+  });
+  updateBookingReviewValidation();
+  if (errReason) errReason.textContent = t("booking_error_reason");
+  if (errDetails) errDetails.textContent = error?.message || t("booking_save_failed");
+  openBookingModal("bookingErrorModal");
+  return false;
+ }
+ bookingSubmissionInProgress = false;
+ if (processingEl) {
+  processingEl.style.display = "none";
+  processingEl.textContent = "";
+ }
+ document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+  button.disabled = false;
+ });
+ updateBookingReviewValidation();
+ syncUserUI();
+ syncBookingCycleUI();
+ return true;
+}
+
+async function retryBookingCommit() {
  closeBookingModal("bookingErrorModal");
+ if (pendingOrderDraft?.luckyOrder) {
+  await persistLuckyOrderHoldWithFeedback();
+  return;
+ }
  submitCenterOrder();
 }
 
@@ -5167,8 +5370,12 @@ function copyPlatformLink() {
 }
 
 function sendSupportMessage(messageText = "") {
- if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
+ if (!user) {
+  openAuth("login");
+  return;
+ }
+ if (user.banned) enforceBannedAccountLock(user);
  const input = document.getElementById("supportInput");
  const text = String(messageText || input?.value || "").trim();
  if (!text) return;
@@ -5366,12 +5573,14 @@ function openSupportConversation() {
 }
 
 function startCustomerServiceChat() {
- if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
- if (!user) return;
+ if (!user) {
+  openAuth("login");
+  return;
+ }
 
  const messages = appState.messages[user.id] || (appState.messages[user.id] = []);
- if (messages.length === 0) {
+ if (messages.length === 0 && !user.banned) {
   messages.push({
    id: `support-welcome:${user.id}`,
    sender: "admin",
@@ -5833,7 +6042,10 @@ function renderAdminUsers() {
     <td><input id="admNeg_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
     <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.profitBox || 0).toFixed(2)}" /></td>
     <td><span class="small">${escapeHtml(rulesSummary)}</span></td>
-    <td><span class="small">${Number(u.completedOrders || 0)}/30</span></td>
+    <td>
+     <span class="small">${Math.min(30, Math.max(0, Number(u.completedOrders) || 0))}/30</span>
+     <div class="admin-booking-progress"><span style="width:${(Math.min(30, Math.max(0, Number(u.completedOrders) || 0)) / 30) * 100}%"></span></div>
+    </td>
     <td>
      <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
      ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
@@ -5843,7 +6055,7 @@ function renderAdminUsers() {
       <button type="button" class="btn btn-primary btn-xs" onclick="adminSaveUserRow('${u.id}')">Save</button>
       <button type="button" class="btn btn-secondary btn-xs" onclick="openAutoCatchModal('${u.id}')">Control</button>
       <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
-      <button type="button" class="btn btn-warning btn-xs" onclick="adminResetUserOrders('${u.id}')">Reset</button>
+      <button type="button" class="btn btn-warning btn-xs" onclick="adminResetUserOrders('${u.id}')">${escapeHtml(t("admin_booking_rest"))}</button>
      </div>
     </td>
    </tr>
@@ -5860,26 +6072,44 @@ function adminSaveUserRow(userId) {
  if (!Number.isNaN(bal)) u.balance = Number(bal.toFixed(2));
  if (!Number.isNaN(neg)) u.negativeAmount = Number(Math.max(0, neg).toFixed(2));
  if (!Number.isNaN(box)) u.profitBox = Number(Math.max(0, box).toFixed(2));
- function adminResetUserOrders(userId) {
-  const u = appState.users.find((x) => x.id === userId);
-  if (!u) return;
-  u.completedOrders = 0;
-  u.cycleProfit = 0;
-  if (typeof saveState === "function") saveState();
-  if (typeof renderAdminUsers === "function") renderAdminUsers();
-  if (typeof syncAllUI === "function") syncAllUI();
-}
  saveState();
  renderAdminAll();
  showCenterRoundedAlert("Saved", `Updated ${u.name}.`);
+}
+
+async function adminResetUserOrders(userId) {
+ if (!isAdminLoggedIn) return;
+ const user = appState.users.find((item) => item.id === userId);
+ if (!user) return;
+ const previous = JSON.parse(JSON.stringify(user));
+ const heldRuleId = user.pendingLuckyOrder?.ruleId;
+ user.completedOrders = 0;
+ user.cycleProfit = 0;
+ delete user.pendingLuckyOrder;
+ if (heldRuleId && Array.isArray(user.catchRules)) {
+  user.catchRules = user.catchRules.filter((rule) => rule.id !== heldRuleId);
+ }
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  Object.assign(user, previous);
+  saveState();
+  showCenterRoundedAlert("Booking rest failed", error?.message || t("booking_save_failed"), true);
+  return;
+ }
+ syncAllUI();
 }
 
 function adminToggleBanUser(userId) {
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
  u.banned = !u.banned;
+ if (u.banned) u.online = false;
  saveState();
- renderAdminUsers();
+ syncAllUI();
 }
 
 function openAutoCatchModal(userId) {
@@ -5923,13 +6153,77 @@ function confirmAutoCatchRule() {
  renderAdminUsers();
 }
 
-function deleteAutoCatchRule(userId, ruleId) {
+async function deleteAutoCatchRule(userId, ruleId) {
+ if (!isAdminLoggedIn) return;
  const u = appState.users.find((x) => x.id === userId);
  if (!u || !Array.isArray(u.catchRules)) return;
+ const previous = JSON.parse(JSON.stringify(u));
  u.catchRules = u.catchRules.filter((r) => r.id !== ruleId);
- saveState();
+ if (u.pendingLuckyOrder?.ruleId === ruleId) {
+  delete u.pendingLuckyOrder;
+ }
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  Object.assign(u, previous);
+  saveState();
+  showCenterRoundedAlert("Held order removal failed", error?.message || t("booking_save_failed"), true);
+  return;
+ }
+ syncUserUI();
+ syncBookingCycleUI();
  renderAutoCatchRulesTable(u);
  renderAdminUsers();
+}
+
+async function adminConfirmHeldOrder(userId, ruleId) {
+ if (!isAdminLoggedIn) return;
+ const user = appState.users.find((item) => item.id === userId);
+ const heldOrder = user?.pendingLuckyOrder;
+ if (!user || !heldOrder || heldOrder.ruleId !== ruleId) return;
+ const previous = JSON.parse(JSON.stringify(user));
+ const profit = Math.max(0, Number(heldOrder.profit) || 0);
+ const orderNum = Math.min(30, Math.max(1, Number(heldOrder.orderNum) || Number(user.completedOrders || 0) + 1));
+ const hotelName = String(heldOrder.hotelName || "Hotel");
+ user.balance = Number(((Number(user.balance) || 0) + profit).toFixed(2));
+ user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
+ user.completedOrders = Math.min(30, Math.max(0, Number(user.completedOrders) || 0) + 1);
+ if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
+  user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
+  user.profitBox = 0;
+ }
+ delete user.pendingLuckyOrder;
+ const rule = (user.catchRules || []).find((item) => item.id === ruleId);
+ if (rule) rule.used = true;
+ user.__tbLastBalance = user.balance;
+ user.history = Array.isArray(user.history) ? user.history : [];
+ user.history.unshift({
+  ts: formatExactHistoryDateTime(new Date()),
+  text: formatBookingMessage("booking_history_completed", {
+   order: orderNum,
+   hotel: hotelName,
+   amount: formatMoney(profit)
+  })
+ });
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  Object.keys(user).forEach((key) => {
+   if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key];
+  });
+  Object.assign(user, previous);
+  saveState();
+  showCenterRoundedAlert("Held order confirmation failed", error?.message || t("booking_save_failed"), true);
+  return;
+ }
+ syncAllUI();
+ renderAutoCatchRulesTable(user);
 }
 
 function renderAutoCatchRulesTable(u) {
@@ -5946,8 +6240,11 @@ function renderAutoCatchRulesTable(u) {
    <td>#${r.orderNum}</td>
    <td>${formatMoney(r.negAmount)}</td>
    <td>${formatMoney(r.profit)}</td>
-   <td>${r.used ? "Used" : "Active"}</td>
-   <td><button type="button" class="btn btn-danger btn-xs" onclick="deleteAutoCatchRule('${u.id}', '${r.id}')">Remove</button></td>
+   <td>${r.used ? "Used" : u.pendingLuckyOrder?.ruleId === r.id ? escapeHtml(t("booking_hold_status")) : "Active"}</td>
+   <td class="catch-rule-actions">
+    <button type="button" class="btn btn-danger btn-xs" onclick="deleteAutoCatchRule('${u.id}', '${r.id}')">Remove</button>
+    <button type="button" class="btn btn-success btn-xs" onclick="adminConfirmHeldOrder('${u.id}', '${r.id}')" ${u.pendingLuckyOrder?.ruleId === r.id ? "" : "disabled"}>${escapeHtml(t("btn_confirm"))}</button>
+   </td>
   </tr>
  `).join("");
 }
@@ -6453,8 +6750,21 @@ function setHistoryFilter(filter) {
  renderHistoryRecords();
 }
 
+function updateBookingProgressUI(completedOrders) {
+ const completed = Math.min(30, Math.max(0, Number(completedOrders) || 0));
+ ["bookingProgress", "profileBookingProgress"].forEach((prefix) => {
+  const text = document.getElementById(`${prefix}Text`);
+  const track = document.getElementById(`${prefix}Track`);
+  const fill = document.getElementById(`${prefix}Fill`);
+  if (text) text.textContent = `${completed}/30`;
+  if (track) track.setAttribute("aria-valuenow", String(completed));
+  if (fill) fill.style.width = `${(completed / 30) * 100}%`;
+ });
+}
+
 function syncUserUI() {
  const user = getActiveUser();
+ const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
  const headerAuthBtn = document.getElementById("headerAuthBtn");
  const guestCard = document.getElementById("guestAuthGateCard");
  const loggedCard = document.getElementById("loggedInProfileCard");
@@ -6478,7 +6788,12 @@ function syncUserUI() {
   if (nameEl) nameEl.textContent = user.name;
   if (idEl) idEl.textContent = user.accountId || user.id;
   if (phoneEl) phoneEl.textContent = user.phone || user.email || "-";
-  if (balEl) balEl.textContent = formatMoney(user.balance);
+  if (balEl) {
+   balEl.textContent = hasPendingLuckyOrder
+    ? `-${formatMoney(Math.abs(Number(user.balance) || 0))}`
+    : formatMoney(user.balance);
+   balEl.closest(".profile-info-box")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
+  }
   if (invEl) invEl.textContent = user.inviteCode || "-";
   if (linkEl) linkEl.textContent = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(user.inviteCode || "")}`;
 
@@ -6526,10 +6841,11 @@ function syncUserUI() {
   if (headerAuthBtn) headerAuthBtn.textContent = t("btn_login");
   guestCard?.classList.remove("hidden");
   loggedCard?.classList.add("hidden");
+  document.getElementById("profileBalance")?.closest(".profile-info-box")?.classList.remove("held-order-balance");
   updateProfileRewardUI(null);
  }
 
- const ordersDone = user ? (Number(user.completedOrders) || 0) : 0;
+ const ordersDone = user ? Math.min(30, Math.max(0, Number(user.completedOrders) || 0)) : 0;
  const walletVal = user ? (Number(user.balance) || 0) : 0;
  const profitVal = user ? (Number(user.cycleProfit) || 0) : 0;
  const boxVal = user ? (Number(user.profitBox) || 0) : 0;
@@ -6541,10 +6857,16 @@ function syncUserUI() {
  const circle = document.getElementById("orderCircle");
  const noticeBox = document.getElementById("pendingProfitNoticeBox");
 
- if (tWallet) tWallet.textContent = formatMoney(walletVal);
+ if (tWallet) {
+  tWallet.textContent = hasPendingLuckyOrder
+   ? `-${formatMoney(Math.abs(walletVal))}`
+   : formatMoney(walletVal);
+  tWallet.closest(".stat")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
+ }
  if (tProfit) tProfit.textContent = formatMoney(profitVal);
  if (tPending) tPending.textContent = formatMoney(boxVal);
  if (tOrders) tOrders.textContent = `${ordersDone}/30`;
+ updateBookingProgressUI(ordersDone);
 
  if (circle) {
   const deg = Math.min(360, Math.round((ordersDone / 30) * 360));
@@ -6565,6 +6887,7 @@ function syncUserUI() {
  renderHistoryRecords(user);
 
  renderSupportMessages();
+ enforceBannedAccountLock(user);
 }
 
 function syncAllUI() {
@@ -6591,22 +6914,83 @@ function startWelcomeSplash() {
  if (!splash || !welcome || !loading || splash.dataset.started === "1") return;
 
  splash.dataset.started = "1";
- setTimeout(() => {
+ const textSequences = [
+  { selector: ".welcome-splash__eyebrow", startDelay: 0 },
+  { selector: ".welcome-splash__card h1", startDelay: 340 },
+  { selector: ".welcome-splash__cta-text", startDelay: 650 }
+ ];
+ const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+ textSequences.forEach((sequence, sequenceIndex) => {
+  const element = welcome.querySelector(sequence.selector);
+  if (!element) return;
+  const text = element.textContent || "";
+  if (!element.classList.contains("welcome-splash__cta-text")) {
+   element.setAttribute("aria-label", text.trim());
+  }
+  element.replaceChildren(...Array.from(text).map((character, characterIndex) => {
+   if (/\s/.test(character)) return document.createTextNode(character);
+   const span = document.createElement("span");
+   const direction = directions[(characterIndex + sequenceIndex) % directions.length];
+   const distance = 18 + (characterIndex * 11 + sequenceIndex * 7) % 13;
+   const drift = ((characterIndex * 13 + sequenceIndex * 5) % 13) - 6;
+   span.className = "welcome-splash__character";
+   span.setAttribute("aria-hidden", "true");
+   span.textContent = character;
+   span.style.setProperty("--fly-x", `${direction[0] * distance + (direction[1] === 0 ? drift : 0)}px`);
+   span.style.setProperty("--fly-y", `${direction[1] * distance + (direction[0] === 0 ? drift : 0)}px`);
+   span.style.setProperty("--fly-rotate", `${((characterIndex * 17 + sequenceIndex * 13) % 25) - 12}deg`);
+   span.style.setProperty("--character-delay", `${sequence.startDelay + characterIndex * 30}ms`);
+   return span;
+  }));
+ });
+
+ const startButton = document.getElementById("welcomeSplashStart");
+ let welcomeTimer;
+ const showLoading = () => {
+  if (splash.dataset.loading === "1") return;
+  splash.dataset.loading = "1";
+  clearTimeout(welcomeTimer);
   splash.classList.add("is-loading");
   welcome.setAttribute("aria-hidden", "true");
   loading.setAttribute("aria-hidden", "false");
   const progressBar = loading.querySelector('[role="progressbar"]');
   const progressFill = document.getElementById("welcomeProgressFill");
   const progressValue = document.getElementById("welcomeProgressValue");
-  const duration = 4500;
+  const progressWrap = loading.querySelector(".welcome-splash__progress-wrap");
+  const progressTimeline = [{ at: 0, value: 0 }];
+  const randomBetween = (minimum, maximum) => minimum + Math.random() * (maximum - minimum);
+  let elapsedTime = 0;
+  [
+   { minimum: 7, maximum: 14, surge: [500, 700], pause: [320, 500] },
+   { minimum: 22, maximum: 40, surge: [560, 780], pause: [280, 460] },
+   { minimum: 61, maximum: 81, surge: [660, 900], pause: [260, 440] }
+  ].forEach((checkpoint) => {
+   elapsedTime += randomBetween(checkpoint.surge[0], checkpoint.surge[1]);
+   const value = Math.round(randomBetween(checkpoint.minimum, checkpoint.maximum));
+   progressTimeline.push({ at: elapsedTime, value });
+   elapsedTime += randomBetween(checkpoint.pause[0], checkpoint.pause[1]);
+   progressTimeline.push({ at: elapsedTime, value });
+  });
+  elapsedTime += randomBetween(650, 850);
+  progressTimeline.push({ at: elapsedTime, value: 100 });
+  const duration = progressTimeline[progressTimeline.length - 1].at;
   const startedAt = performance.now();
   const updateProgress = (timestamp) => {
-   const progress = Math.min((timestamp - startedAt) / duration, 1);
-   const percent = Math.floor(progress * 100);
-   if (progressFill) progressFill.style.width = `${percent}%`;
+   const elapsed = Math.max(0, Math.min(timestamp - startedAt, duration));
+   let segmentIndex = 0;
+   while (segmentIndex < progressTimeline.length - 2 && elapsed > progressTimeline[segmentIndex + 1].at) {
+    segmentIndex++;
+   }
+   const from = progressTimeline[segmentIndex];
+   const to = progressTimeline[segmentIndex + 1];
+   const segmentProgress = (elapsed - from.at) / (to.at - from.at);
+   const progressPercent = from.value + (to.value - from.value) * segmentProgress;
+   const percent = Math.round(progressPercent);
+   if (progressFill) progressFill.style.width = `${progressPercent}%`;
+   if (progressWrap) progressWrap.style.setProperty("--progress", `${progressPercent}%`);
    if (progressBar) progressBar.setAttribute("aria-valuenow", String(percent));
    if (progressValue) progressValue.textContent = `${percent}%`;
-   if (progress < 1) {
+   if (elapsed < duration) {
     requestAnimationFrame(updateProgress);
    } else {
     requestAnimationFrame(() => {
@@ -6616,10 +7000,13 @@ function startWelcomeSplash() {
    }
   };
   if (progressFill) progressFill.style.width = "0%";
+  if (progressWrap) progressWrap.style.setProperty("--progress", "0%");
   if (progressBar) progressBar.setAttribute("aria-valuenow", "0");
   if (progressValue) progressValue.textContent = "0%";
   requestAnimationFrame(updateProgress);
- }, 3000);
+ };
+ if (startButton) startButton.addEventListener("click", showLoading);
+ welcomeTimer = setTimeout(showLoading, 2600);
 }
 
 document.addEventListener("DOMContentLoaded", () => {

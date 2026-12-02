@@ -5,6 +5,7 @@
  const statePath = "tb_platform_state_v3";
  let preparedUid = "";
  let preparedStaff = false;
+ let preparedBanned = false;
  let syncingRemote = false;
  let writeTimer = null;
  let writeQueue = Promise.resolve();
@@ -71,7 +72,7 @@
   ],
   orders: [
    "completedOrders", "isPlacingOrder", "catchRules", "demoMarketBets",
-   "bookingCycle", "lastCompletedOrder", "orderDraft"
+   "bookingCycle", "lastCompletedOrder", "orderDraft", "pendingLuckyOrder"
   ],
   verification: [
    "verificationStatus", "verificationDocuments", "verificationUpdatedAt",
@@ -489,6 +490,7 @@
     const previous = appState.users.find((item) => item.firebaseUid === uid);
     const next = toUserRecord(record, uid);
     appState.users = [next];
+    preparedBanned = Boolean(next.banned);
     appState.messages = { [next.id]: appState.messages[next.id] || [] };
     if (previous?.id !== next.id) appState.messages = { [next.id]: [] };
    }));
@@ -521,6 +523,7 @@
   else await loadOwnData(firebaseUser);
   const user = appState.users.find((item) => item.firebaseUid === firebaseUser.uid);
   if (user) user.firebaseUid = firebaseUser.uid;
+  preparedBanned = Boolean(user?.banned && !preparedStaff);
   persistLocalState();
   setStatus("connected");
   notificationBaseline = false;
@@ -529,7 +532,7 @@
 
  function connect(firebaseUser) {
   connectListeners(firebaseUser);
-  if (!preparedStaff) {
+  if (!preparedStaff && !preparedBanned) {
    db.ref(`users/${firebaseUser.uid}/profile/online`).onDisconnect().set(false)
     .catch((error) => console.error("Could not register online presence cleanup:", error));
   }
@@ -540,6 +543,7 @@
   detachListeners();
   preparedUid = "";
   preparedStaff = false;
+  preparedBanned = false;
   notificationBaseline = false;
  }
 
@@ -547,6 +551,17 @@
   if (!db || !preparedUid || !window.TB_FIREBASE_AUTH?.currentUser || syncingRemote) return;
   const authUser = window.TB_FIREBASE_AUTH.currentUser;
   if (authUser.uid !== preparedUid) return;
+  if (preparedBanned && !preparedStaff) {
+   const user = (appState.users || []).find((item) => item.firebaseUid === preparedUid);
+   if (!user) return;
+   const conversation = conversationArray(appState.messages?.[user.id] || []);
+   const changedSnapshot = JSON.stringify(conversation);
+   if (lastWrites.get(preparedUid) === changedSnapshot) return;
+   await db.ref(`conversations/${preparedUid}`).set(conversation);
+   lastWrites.set(preparedUid, changedSnapshot);
+   setStatus("connected");
+   return;
+  }
 
   const updates = {};
   const snapshots = new Map();

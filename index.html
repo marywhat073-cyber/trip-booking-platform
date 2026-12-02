@@ -17,26 +17,41 @@
 </head>
 <body class="welcome-splash-active">
  <div id="welcomeSplash" class="welcome-splash" role="status" aria-live="polite">
+  <div class="welcome-splash__artwork" aria-hidden="true">
+   <div class="welcome-splash__artwork-wordmark">
+    <img src="logo.png" alt="" />
+    <span>TRIP BOOKING</span>
+   </div>
+   <svg class="welcome-splash__artwork-route" viewBox="0 0 900 180">
+    <path d="M95 132C222 20 335 164 464 85S668 28 800 78" />
+    <circle cx="95" cy="132" r="4" />
+    <circle cx="464" cy="85" r="4" />
+    <circle cx="800" cy="78" r="4" />
+   </svg>
+  </div>
   <section id="welcomeSplashWelcome" class="welcome-splash__stage" aria-label="Welcome to the platform">
    <div class="welcome-splash__card">
-    <p class="welcome-splash__eyebrow">WELCOME TO THE PLATFORM</p>
-    <h1>Trip Booking</h1>
-    <span class="welcome-splash__cta">GET STARTED</span>
+    <div class="welcome-splash__brand-badge" aria-hidden="true">
+     <img src="logo.png" alt="" />
+    </div>
+    <p class="welcome-splash__eyebrow" data-splash-text>WELCOME TO THE PLATFORM</p>
+    <h1 data-splash-text>Trip Booking</h1>
+    <button id="welcomeSplashStart" class="welcome-splash__cta" type="button" aria-label="GET STARTED">
+     <span class="welcome-splash__cta-text" data-splash-text aria-hidden="true">GET STARTED</span>
+    </button>
    </div>
   </section>
   <section id="experienceLoading" class="welcome-splash__stage welcome-splash__loading" aria-hidden="true">
    <div class="welcome-splash__loading-content">
-    <div class="welcome-splash__flight-loader" aria-hidden="true">
-     <div class="welcome-splash__flight-orbit">
-      <svg class="welcome-splash__airplane" viewBox="0 0 24 24" focusable="false">
-       <path d="M12 2.5c.8 0 1.4.6 1.4 1.4v5.5l6.3 3.8v1.7l-6.3-1.6v4.1l2.2 1.7v1.3L12 20l-3.6.4v-1.3l2.2-1.7v-4.1l-6.3 1.6v-1.7l6.3-3.8V3.9c0-.8.6-1.4 1.4-1.4Z" />
-      </svg>
-     </div>
+    <div class="welcome-splash__brand-loader" aria-hidden="true">
+     <img class="welcome-splash__brand-mark" src="logo.png" alt="" />
     </div>
     <p class="welcome-splash__loading-title">Loading.....</p>
     <p class="welcome-splash__loading-subtitle">Please wait a moment..Connecting to TripBooking.....</p>
-    <div class="welcome-splash__progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-     <div id="welcomeProgressFill" class="welcome-splash__progress-fill"></div>
+    <div class="welcome-splash__progress-wrap">
+     <div class="welcome-splash__progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="welcomeProgressFill" class="welcome-splash__progress-fill"></div>
+     </div>
     </div>
     <span id="welcomeProgressValue" class="welcome-splash__progress-value">0%</span>
    </div>
@@ -410,6 +425,22 @@
     <h3 data-i18n="booking_center_title">Booking Order</h3>
 
     <div id="orderCircle" class="order-circle"><span>0/30</span></div>
+    <div class="booking-progress-block">
+     <div class="booking-progress-heading">
+      <span data-i18n="booking_progress_label">Booking progress</span>
+      <span id="bookingProgressText">0/30</span>
+     </div>
+     <div id="bookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+      <div id="bookingProgressFill" class="booking-progress-fill"></div>
+     </div>
+    </div>
+    <div id="pendingLuckyOrderPanel" class="pending-lucky-order-panel hidden">
+     <span id="pendingLuckyOrderSummary"></span>
+     <div class="pending-lucky-order-actions">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="cancelPendingLuckyOrder()" data-i18n="btn_cancel">Cancel</button>
+      <button type="button" class="btn btn-success btn-sm" onclick="confirmPendingLuckyOrder()" data-i18n="booking_hold_confirm_button">Confirm</button>
+     </div>
+    </div>
     <div id="pendingProfitNoticeBox" class="pending-profit-banner hidden"></div>
 
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
@@ -487,6 +518,13 @@
          <div class="small muted" data-i18n="lbl_balance_status">Balance &amp; Status</div>
          <div class="profile-info-val">
           <span id="profileBalance">$0.00</span> · <span id="profileAccountStatus" data-i18n="status_active">Active</span>
+         </div>
+        </div>
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="booking_progress_label">Booking progress</div>
+         <div class="booking-progress-heading"><span id="profileBookingProgressText">0/30</span></div>
+         <div id="profileBookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+          <div id="profileBookingProgressFill" class="booking-progress-fill"></div>
          </div>
         </div>
         <div class="profile-info-box">
@@ -1071,19 +1109,21 @@
     <div id="bookingHotelPrice" class="small" style="margin-bottom:4px;"></div>
     <div id="bookingHotelCommission" class="small" style="margin-bottom:10px;"></div>
     <div id="bookingLuckyStatus" class="small" role="status" style="display:none;margin-bottom:10px;"></div>
-    <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
-    <div id="bookingStarGroup" role="radiogroup" aria-label="Star rating" aria-describedby="bookingValidationWarning" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
-     <button type="button" class="btn btn-sm" onclick="setBookingStar(1)" aria-label="1 star" aria-pressed="false">★</button>
-     <button type="button" class="btn btn-sm" onclick="setBookingStar(2)" aria-label="2 stars" aria-pressed="false">★</button>
-     <button type="button" class="btn btn-sm" onclick="setBookingStar(3)" aria-label="3 stars" aria-pressed="false">★</button>
-     <button type="button" class="btn btn-sm" onclick="setBookingStar(4)" aria-label="4 stars" aria-pressed="false">★</button>
-     <button type="button" class="btn btn-sm" onclick="setBookingStar(5)" aria-label="5 stars" aria-pressed="false">★</button>
+    <div id="bookingReviewFields">
+     <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
+     <div id="bookingStarGroup" role="radiogroup" aria-label="Star rating" aria-describedby="bookingValidationWarning" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(1)" aria-label="1 star" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(2)" aria-label="2 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(3)" aria-label="3 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(4)" aria-label="4 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(5)" aria-label="5 stars" aria-pressed="false">★</button>
+     </div>
+     <button id="bookingReviewToggle" type="button" class="btn btn-secondary" onclick="toggleBookingPresetList()" data-i18n="booking_good_reviews">Good reviews</button>
+     <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
+     <label for="bookingCommentInput" data-i18n="booking_comment_label" style="display:block;margin-top:10px;font-weight:700;">Review comment</label>
+     <textarea id="bookingCommentInput" rows="3" required data-i18n-placeholder="booking_comment_placeholder" placeholder="Choose a review or write your own" oninput="updateBookingComment(this.value)" aria-describedby="bookingValidationWarning"></textarea>
+     <div id="bookingValidationWarning" class="error-text" role="status" aria-live="polite"></div>
     </div>
-    <button id="bookingReviewToggle" type="button" class="btn btn-secondary" onclick="toggleBookingPresetList()" data-i18n="booking_good_reviews">Good reviews</button>
-    <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
-    <label for="bookingCommentInput" data-i18n="booking_comment_label" style="display:block;margin-top:10px;font-weight:700;">Review comment</label>
-    <textarea id="bookingCommentInput" rows="3" required data-i18n-placeholder="booking_comment_placeholder" placeholder="Choose a review or write your own" oninput="updateBookingComment(this.value)" aria-describedby="bookingValidationWarning"></textarea>
-    <div id="bookingValidationWarning" class="error-text" role="status" aria-live="polite"></div>
    </div>
    <div id="centerOrderErr" class="error-text"></div>
    <div id="bookingProcessingState" class="small muted" role="status" aria-live="polite" style="display:none;margin-top:10px;"></div>
