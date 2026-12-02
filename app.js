@@ -1239,6 +1239,12 @@ function changeLanguage(lang) {
  localStorage.setItem("tb_preferred_lang", safeLang);
  setLanguageDirection(safeLang);
  refreshPhoneCountrySelectors();
+ if (typeof bookingCycle !== "undefined" && bookingCycle.selectedStar) {
+  bookingCycle.selectedComment = "";
+  const toggleEl = document.getElementById("bookingReviewToggle");
+  if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
+  renderBookingPresetList();
+ }
  syncAllUI();
  applyTranslations();
 }
@@ -1705,8 +1711,10 @@ function saveState() {
       }
       localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(appState));
     }
+    return true;
   } catch (err) {
     console.warn("saveState error:", err);
+    return false;
   }
 }
 
@@ -2874,6 +2882,7 @@ function showPage(pageId, navBtnEl) {
 }
 ;
 let pendingOrderDraft = null;
+let bookingSubmissionInProgress = false;
 let pendingNegContext = null;
 let activeAdminCsUserId = null;
 let selectedAdminBankProviderId = null;
@@ -4085,19 +4094,40 @@ function setBookingStar(starNum) {
 }
  
 function getBookingLang() {
-  const raw =
-    window.currentLang ||
-    document.documentElement.getAttribute("lang") ||
-    localStorage.getItem("lang") ||
-    localStorage.getItem("tb_lang") ||
-    "";
-  return String(raw).toLowerCase().startsWith("my") ? "my" : "en";
+  return getCurrentLang();
 }
 
 function getStarComments(starNum, lang = getBookingLang()) {
-  const s = Math.min(5, Math.max(1, Number(starNum) || 5));
-  const bank = STAR_COMMENT_BANK[lang] || STAR_COMMENT_BANK.en;
-  return bank[s] || bank[5];
+  return Array.from({ length: 5 }, (_, index) => {
+    const key = `booking_review_${index + 1}`;
+    const source = I18N.en?.[key] || key;
+    const translated = I18N[lang]?.[key];
+    return translated || getTranslatedText(source, lang);
+  });
+}
+
+function getBookingHotelForOrder(user, orderNum) {
+  const nameLength = String(user?.name || "").length;
+  return HOTELS_CATALOG[(orderNum * 7 + nameLength) % HOTELS_CATALOG.length] || HOTELS_CATALOG[0];
+}
+
+function formatBookingMessage(key, values = {}) {
+  return Object.entries(values).reduce(
+    (message, [name, value]) => message.split(`{${name}}`).join(String(value)),
+    t(key)
+  );
+}
+
+function getBookingEligibilityMessageKey(user, hotel) {
+  if (!user) return "booking_start_login";
+  const balance = Number(user.balance);
+  if ((Number(user.negativeAmount) || 0) > 0 || (Number.isFinite(balance) && balance < 0)) {
+    return "booking_start_negative";
+  }
+  if (!Number.isFinite(balance) || balance <= 0) return "booking_start_zero";
+  const amount = Number(hotel?.price) || 0;
+  if (balance < amount) return "booking_start_insufficient";
+  return "";
 }
 
 function persistBookingCycleState() {
@@ -4180,34 +4210,58 @@ function highlightSelectedStarOnly(starNum) {
     btn.style.color = isPicked ? "#111827" : "";
     btn.style.borderColor = isPicked ? "#eab308" : "";
     btn.style.fontWeight = isPicked ? "700" : "";
+    btn.setAttribute("aria-label", formatBookingMessage("booking_star_aria", { count: idx + 1 }));
+    btn.setAttribute("aria-pressed", String(isPicked));
   });
 }
 
 function setBookingStar(starNum) {
-  const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 5));
-  const comments = getStarComments(cleanStar);
+  const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 1));
   bookingCycle.selectedStar = cleanStar;
-  bookingCycle.selectedComment = comments[0];
-  const inputEl = document.getElementById("bookingCommentInput");
-  if (inputEl) inputEl.value = bookingCycle.selectedComment;
+  bookingCycle.selectedComment = "";
   highlightSelectedStarOnly(cleanStar);
   renderBookingPresetList();
   persistBookingCycleState();
 }
 
+function resetBookingReviewSelection() {
+  bookingCycle.selectedStar = 0;
+  bookingCycle.selectedComment = "";
+  highlightSelectedStarOnly(0);
+  const listEl = document.getElementById("bookingPresetList");
+  if (listEl) {
+    listEl.replaceChildren();
+    listEl.style.display = "none";
+  }
+  const toggleEl = document.getElementById("bookingReviewToggle");
+  if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
+}
+
+function getCurrentBookingComments() {
+  return getStarComments(bookingCycle.selectedStar || 5).map((comment) =>
+    comment
+      .split("{hotel}").join(String(pendingOrderDraft?.hotel?.name || ""))
+      .split("{location}").join(
+        [pendingOrderDraft?.hotel?.city, pendingOrderDraft?.hotel?.country].filter(Boolean).join(", ")
+      )
+  );
+}
+
 function renderBookingPresetList() {
   const listEl = document.getElementById("bookingPresetList");
   if (!listEl) return;
-  const presets = getStarComments(bookingCycle.selectedStar);
-  listEl.innerHTML = presets
-    .map((txt, idx) => {
-      const active = bookingCycle.selectedComment === txt;
-      const activeStyle = active
-        ? 'style="background:#fef08a;color:#111827;border-color:#eab308;font-weight:600;"'
-        : "";
-      return `<button type="button" class="btn btn-sm" ${activeStyle} onclick="selectPresetComment(${idx})">${idx + 1}. ${txt}</button>`;
-    })
-    .join("");
+  const presets = getCurrentBookingComments();
+  listEl.replaceChildren();
+  presets.forEach((text, index) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "btn btn-sm";
+    option.textContent = text;
+    option.setAttribute("aria-pressed", String(bookingCycle.selectedComment === text));
+    if (bookingCycle.selectedComment === text) option.classList.add("active");
+    option.addEventListener("click", () => selectPresetComment(index));
+    listEl.appendChild(option);
+  });
 }
 
 function toggleBookingPresetList() {
@@ -4218,11 +4272,11 @@ function toggleBookingPresetList() {
 }
 
 function selectPresetComment(index) {
-  const presets = getStarComments(bookingCycle.selectedStar);
+  const presets = getCurrentBookingComments();
   const chosen = presets[index] || presets[0];
   bookingCycle.selectedComment = chosen;
-  const inputEl = document.getElementById("bookingCommentInput");
-  if (inputEl) inputEl.value = chosen;
+  const toggleEl = document.getElementById("bookingReviewToggle");
+  if (toggleEl) toggleEl.textContent = chosen;
   renderBookingPresetList();
   persistBookingCycleState();
   const listEl = document.getElementById("bookingPresetList");
@@ -4230,11 +4284,12 @@ function selectPresetComment(index) {
 }
 
 function appendBookingHistoryRecord(orderObj) {
+  if (!Array.isArray(bookingCycle.historyRecords)) bookingCycle.historyRecords = [];
   const record = {
     orderNum: orderObj.orderNum,
     profit: orderObj.profit,
     star: bookingCycle.selectedStar,
-    comment: bookingCycle.selectedComment || getStarComments(bookingCycle.selectedStar)[0],
+    comment: bookingCycle.selectedComment || getCurrentBookingComments()[0],
     time: new Date().toLocaleTimeString()
   };
   bookingCycle.historyRecords.unshift(record);
@@ -4249,32 +4304,7 @@ function appendBookingHistoryRecord(orderObj) {
 }
 
 function openBookingOrderModal() {
-  if (!requireAuthenticatedUser()) return;
-  if (bookingCycle.isLocked || bookingCycle.orderCount >= bookingCycle.maxOrders) {
-    bookingCycle.isLocked = true;
-    persistBookingCycleState();
-    syncBookingCycleUI();
-    return;
-  }
-  const photoIdx = pickUniquePhotoIndex();
-  const nextOrderNum = bookingCycle.orderCount + 1;
-  const profit = pickUniqueProfit(nextOrderNum);
-  bookingCycle.currentOrder = {
-    orderNum: nextOrderNum,
-    photoUrl: BOOKING_EXTERNAL_PHOTOS[photoIdx],
-    profit
-  };
-  const imgEl = document.getElementById("bookingModalHotelImg");
-  if (imgEl) {
-    imgEl.onerror = function () {
-      imgEl.onerror = null;
-      imgEl.src = BOOKING_FALLBACK_PHOTO;
-    };
-    imgEl.src = bookingCycle.currentOrder.photoUrl;
-  }
-  setBookingStar(bookingCycle.selectedStar || 5);
-  persistBookingCycleState();
-  document.getElementById("centerOrderModal")?.classList.remove("hidden");
+  triggerGetOrder();
 }
 
 function completeBookingOrder() {
@@ -4314,19 +4344,25 @@ function adminResetBookingCycle() {
 function syncBookingCycleUI() {
   const startBtn = document.getElementById("startBookingOrderBtn");
   const lockMsg = document.getElementById("bookingCycleLockMsg");
+  const eligibilityMsg = document.getElementById("bookingEligibilityMsg");
   const ordersText = document.getElementById("taskOrdersText");
-  if (ordersText) ordersText.textContent = `${bookingCycle.orderCount}/${bookingCycle.maxOrders}`;
+  const user = getActiveUser();
+  const completedOrders = Math.min(30, Math.max(0, Number(user?.completedOrders) || 0));
+  const hotel = user ? getBookingHotelForOrder(user, completedOrders >= 30 ? 1 : completedOrders + 1) : null;
+  const eligibilityKey = getBookingEligibilityMessageKey(user, hotel);
+  if (ordersText) ordersText.textContent = `${completedOrders}/30`;
   if (startBtn) {
-    startBtn.disabled = bookingCycle.isLocked;
-    if (bookingCycle.isLocked) {
-      startBtn.textContent = t("booking_cycle_completed");
-    }
+    startBtn.disabled = Boolean(eligibilityKey) || bookingSubmissionInProgress;
   }
-  if (lockMsg) {
-    lockMsg.style.display = bookingCycle.isLocked ? "block" : "none";
-    if (bookingCycle.isLocked) {
-      lockMsg.textContent = t("booking_cycle_waiting");
-    }
+  if (lockMsg) lockMsg.style.display = "none";
+  if (eligibilityMsg) {
+    eligibilityMsg.style.display = eligibilityKey ? "block" : "none";
+    eligibilityMsg.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
+      ? formatBookingMessage(eligibilityKey, {
+        amount: formatMoney(hotel?.price),
+        balance: formatMoney(user?.balance)
+      })
+      : eligibilityKey ? t(eligibilityKey) : "";
   }
   document.getElementById("bookingCenterDepositBtn")?.remove();
   document.getElementById("bookingCenterWithdrawBtn")?.remove();
@@ -4342,25 +4378,6 @@ function syncBookingCycleUI() {
     };
     window.saveState.__tbCycleHooked = true;
   }
-  const origSubmit = window.submitCenterOrder;
-  if (typeof origSubmit === "function" && !origSubmit.__tbCycleHooked) {
-    window.submitCenterOrder = function (...args) {
-      if (bookingCycle.isLocked || bookingCycle.orderCount >= bookingCycle.maxOrders) {
-        bookingCycle.isLocked = true;
-        persistBookingCycleState();
-        syncBookingCycleUI();
-        return;
-      }
-      const res = origSubmit.apply(this, args);
-      const errEl = document.getElementById("centerOrderErr");
-      const hasErr = errEl && errEl.textContent && errEl.textContent.trim().length > 0;
-      if (!hasErr) {
-        completeBookingOrder();
-      }
-      return res;
-    };
-    window.submitCenterOrder.__tbCycleHooked = true;
-  }
   syncBookingCycleUI();
 })();
  (function hookBookingLangSwitch() {
@@ -4368,12 +4385,9 @@ function syncBookingCycleUI() {
   if (typeof origSetLang === "function" && !origSetLang.__tbLangHooked) {
     const wrapped = function (...args) {
       const res = origSetLang.apply(this, args);
-      const inputEl = document.getElementById("bookingCommentInput");
-      const comments = getStarComments(bookingCycle.selectedStar);
-      if (!comments.includes(bookingCycle.selectedComment)) {
-        bookingCycle.selectedComment = comments[0];
-        if (inputEl) inputEl.value = bookingCycle.selectedComment;
-      }
+      bookingCycle.selectedComment = "";
+      const toggleEl = document.getElementById("bookingReviewToggle");
+      if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
       renderBookingPresetList();
       syncBookingCycleUI();
       persistBookingCycleState();
@@ -4400,152 +4414,278 @@ function triggerGetOrder() {
   showCenterRoundedAlert("Account Suspended", user.suspendReason || "Please contact support.", true);
   return;
  }
- if ((Number(user.negativeAmount) || 0) > 0) {
-  pendingNegContext = {
-   amount: Number(user.negativeAmount),
-   reason: "Negative balance must be cleared before continuing orders."
-  };
-  const det = document.getElementById("negLockDetails");
-  if (det) {
-   det.textContent = `Current negative balance: ${formatMoney(user.negativeAmount)}. Please deposit or contact support to clear.`;
-  }
-  openModal("negativeLockModal");
-  return;
- }
- if ((Number(user.completedOrders) || 0) >= 30) {
-  user.completedOrders = 0;
-  user.cycleProfit = 0;
- }
+ const completedOrders = Math.max(0, Number(user.completedOrders) || 0);
+ const nextOrderNum = completedOrders >= 30 ? 1 : completedOrders + 1;
+ const hotel = getBookingHotelForOrder(user, nextOrderNum);
+ const eligibilityKey = getBookingEligibilityMessageKey(user, hotel);
+ syncBookingCycleUI();
+ if (eligibilityKey) return;
 
- const nextOrderNum = (Number(user.completedOrders) || 0) + 1;
- const hotel = HOTELS_CATALOG[(nextOrderNum * 7 + user.name.length) % HOTELS_CATALOG.length] || HOTELS_CATALOG[0];
  const rule = Array.isArray(user.catchRules)
   ? user.catchRules.find((r) => !r.used && Number(r.orderNum) === nextOrderNum)
   : null;
 
  const tierInfo = getTierProfitForBalance(user.balance, nextOrderNum, user.cycleProfit || 0);
-const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
+ const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
  const orderNeg = rule ? Number(rule.negAmount || 0) : 0;
+ const hotelIndex = Math.max(0, Number(String(hotel.id || "").replace(/\D/g, "")) - 1);
 
  pendingOrderDraft = {
   orderNum: nextOrderNum,
   hotel,
+  amount: Number(hotel.price) || 0,
   profit: orderProfit,
   negAmount: orderNeg,
   ruleId: rule ? rule.id : null,
-  luckyOrder: Boolean(rule)
+  luckyOrder: Boolean(rule),
+  reviewCount: 1294 + ((hotelIndex * 317 + nextOrderNum * 173) % 7000)
  };
- user.isPlacingOrder = true;
- if (rule) {
-  const event = {
-   id: `LUCKY-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-   userId: user.id,
-   userName: user.name,
-   accountId: user.accountId || "",
-   orderNum: nextOrderNum,
-   createdAt: Date.now()
-  };
-  appState.luckyOrderEvents = Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents : [];
-  appState.luckyOrderEvents.unshift(event);
-  appState.luckyOrderEvents = appState.luckyOrderEvents.slice(0, 100);
-  notifyPlatformEvent({
-   id: `local:${event.id}`,
-   title: "Lucky Order",
-   message: `Order #${nextOrderNum} special allocation`,
-   sound: "lucky",
-   vibrate: true
-  });
- }
- saveState();
- syncAllUI();
 
  const titleEl = document.getElementById("centerOrderTitle");
- const bodyEl = document.getElementById("centerOrderBody");
  const errEl = document.getElementById("centerOrderErr");
  if (errEl) errEl.textContent = "";
- if (titleEl) titleEl.textContent = `Order #${nextOrderNum}/30 — ${hotel.name}`;
- if (bodyEl) {
-  bodyEl.innerHTML = `
-   <div><strong>Hotel:</strong> ${escapeHtml(hotel.name)} (${escapeHtml(hotel.city)}, ${escapeHtml(hotel.country)})</div>
-   <div><strong>Room Rate:</strong> $${hotel.price} / night</div>
-   <div><strong>Estimated Order Profit:</strong> <span style="color:var(--fb-success);font-weight:800">+${formatMoney(orderProfit)}</span></div>
-   ${rule ? `<div class="demo-market-status" style="margin-top:8px">Lucky Order · Special allocation</div>` : ""}
-   ${orderNeg > 0 ? `<div style="color:var(--fb-danger);font-weight:700;margin-top:4px">Special Allocation Neg Trigger: ${formatMoney(orderNeg)}</div>` : ""}
-  `;
+ if (titleEl) titleEl.textContent = `#${nextOrderNum}/30 · ${hotel.name}`;
+ const imgEl = document.getElementById("bookingModalHotelImg");
+ if (imgEl) {
+  imgEl.alt = hotel.name;
+  configureHotelImageSource(imgEl, hotel.img, [getHotelPhotoFallbackUrl(hotel)]);
  }
+ const hotelNameEl = document.getElementById("bookingHotelName");
+ if (hotelNameEl) hotelNameEl.textContent = hotel.name;
+ const locationEl = document.getElementById("bookingHotelLocation");
+ if (locationEl) {
+  locationEl.textContent = `${t("booking_location_label")}: ${[hotel.city, hotel.country].filter(Boolean).join(", ")}`;
+ }
+ const reviewCountEl = document.getElementById("bookingReviewCount");
+ if (reviewCountEl) {
+  reviewCountEl.textContent = formatBookingMessage("booking_reviews_count", { count: pendingOrderDraft.reviewCount.toLocaleString() });
+ }
+ const amountEl = document.getElementById("bookingHotelPrice");
+ if (amountEl) amountEl.textContent = formatBookingMessage("booking_amount_label", { amount: formatMoney(pendingOrderDraft.amount) });
+ const commissionEl = document.getElementById("bookingHotelCommission");
+ if (commissionEl) commissionEl.textContent = formatBookingMessage("booking_commission_label", { amount: formatMoney(orderProfit) });
+ const luckyStatusEl = document.getElementById("bookingLuckyStatus");
+ if (luckyStatusEl) {
+  luckyStatusEl.style.display = rule ? "block" : "none";
+  luckyStatusEl.textContent = rule
+   ? orderNeg > 0
+    ? formatBookingMessage("booking_lucky_status", { amount: formatMoney(orderNeg) })
+    : t("booking_lucky_order")
+   : "";
+ }
+ const processingEl = document.getElementById("bookingProcessingState");
+ if (processingEl) processingEl.style.display = "none";
+ resetBookingReviewSelection();
+ renderBookingPresetList();
  openModal("centerOrderModal");
 }
 
 function cancelCenterOrderModal() {
- const user = getActiveUser();
- if (user) user.isPlacingOrder = false;
+ if (bookingSubmissionInProgress) return;
  pendingOrderDraft = null;
- saveState();
+ resetBookingReviewSelection();
+ const errEl = document.getElementById("centerOrderErr");
+ if (errEl) errEl.textContent = "";
+ const processingEl = document.getElementById("bookingProcessingState");
+ if (processingEl) processingEl.style.display = "none";
  closeModal("centerOrderModal");
- syncAllUI();
+ syncBookingCycleUI();
 }
 
-function submitCenterOrder() {
+async function submitCenterOrder() {
+ if (bookingSubmissionInProgress) return;
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
  if (!pendingOrderDraft) {
   closeModal("centerOrderModal");
   return;
  }
-
  const draft = pendingOrderDraft;
- pendingOrderDraft = null;
- user.isPlacingOrder = false;
+ const errEl = document.getElementById("centerOrderErr");
+ if (!bookingCycle.selectedStar) {
+  if (errEl) errEl.textContent = t("booking_star_required");
+  return;
+ }
+ if (!bookingCycle.selectedComment) {
+  if (errEl) errEl.textContent = t("booking_review_required");
+  return;
+ }
+ const eligibilityKey = getBookingEligibilityMessageKey(user, draft.hotel);
+ if (eligibilityKey) {
+  if (errEl) {
+   errEl.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
+    ? formatBookingMessage(eligibilityKey, {
+      amount: formatMoney(draft.amount),
+      balance: formatMoney(user.balance)
+    })
+    : t(eligibilityKey);
+  }
+  syncBookingCycleUI();
+  return;
+ }
+
+ bookingSubmissionInProgress = true;
+ const processingEl = document.getElementById("bookingProcessingState");
+ if (processingEl) {
+  processingEl.textContent = t("booking_processing");
+  processingEl.style.display = "block";
+ }
+ document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+  button.disabled = true;
+ });
+ if (errEl) errEl.textContent = "";
+ syncBookingCycleUI();
+
+ await new Promise((resolve) => setTimeout(resolve, 900));
+ const userSnapshot = JSON.parse(JSON.stringify(user));
+ const luckyEventsSnapshot = Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents.slice() : [];
+ const bookingHistorySnapshot = Array.isArray(bookingCycle.historyRecords) ? bookingCycle.historyRecords.slice() : [];
  const previousCompletedOrders = Number(user.completedOrders) || 0;
  const previousNegativeAmount = Number(user.negativeAmount) || 0;
+ const earnedProfit = Number(draft.profit) || 0;
+ try {
+  if (previousCompletedOrders >= 30) {
+   user.completedOrders = 0;
+   user.cycleProfit = 0;
+  }
+  if (draft.ruleId && Array.isArray(user.catchRules)) {
+   const rule = user.catchRules.find((item) => item.id === draft.ruleId);
+   if (rule) rule.used = true;
+  }
+  user.balance = Number((Number(user.balance || 0) + earnedProfit).toFixed(2));
+  user.cycleProfit = Number((Number(user.cycleProfit || 0) + earnedProfit).toFixed(2));
+  user.completedOrders = (Number(user.completedOrders) || 0) + 1;
+  user.isPlacingOrder = false;
 
- if (draft.ruleId && Array.isArray(user.catchRules)) {
-  const r = user.catchRules.find((x) => x.id === draft.ruleId);
-  if (r) r.used = true;
+  if (Number(draft.negAmount) > 0) {
+   user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + Number(draft.negAmount)).toFixed(2));
+   user.profitBox = Number(((Number(user.profitBox) || 0) + earnedProfit).toFixed(2));
+   if (Number(user.negativeAmount) > previousNegativeAmount) playPlatformFeedback("minus", [65, 40, 65]);
+  }
+  if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
+   user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
+   user.profitBox = 0;
+  }
+
+  user.__tbLastBalance = user.balance;
+  if (!Array.isArray(user.history)) user.history = [];
+  user.history.unshift({
+   ts: nowTimeStr(),
+   text: formatBookingMessage("booking_history_completed", {
+    order: draft.orderNum,
+    hotel: draft.hotel.name,
+    amount: formatMoney(earnedProfit)
+   })
+  });
+  appendBookingHistoryRecord(draft);
+
+  if (draft.luckyOrder) {
+   const event = {
+    id: `LUCKY-${user.id}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    userId: user.id,
+    userName: user.name,
+    accountId: user.accountId || "",
+    orderNum: draft.orderNum,
+    createdAt: Date.now()
+   };
+   appState.luckyOrderEvents = Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents : [];
+   appState.luckyOrderEvents.unshift(event);
+   appState.luckyOrderEvents = appState.luckyOrderEvents.slice(0, 100);
+  }
+
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  Object.keys(user).forEach((key) => {
+   if (!Object.prototype.hasOwnProperty.call(userSnapshot, key)) delete user[key];
+  });
+  Object.assign(user, userSnapshot);
+  appState.luckyOrderEvents = luckyEventsSnapshot;
+  bookingCycle.historyRecords = bookingHistorySnapshot;
+  saveState();
+  pendingOrderDraft = draft;
+  bookingSubmissionInProgress = false;
+  document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+   button.disabled = false;
+  });
+  syncAllUI();
+  syncBookingCycleUI();
+  const reasonEl = document.getElementById("bookingErrorReason");
+  if (reasonEl) reasonEl.textContent = t("booking_error_reason");
+  const detailsEl = document.getElementById("bookingErrorDetails");
+  if (detailsEl) detailsEl.textContent = error?.message || t("booking_save_failed");
+  openModal("bookingErrorModal");
+  return;
  }
 
-const earnedProfit = Number(draft.profit || 0);
-user.balance = Number((Number(user.balance || 0) + earnedProfit).toFixed(2));
-user.cycleProfit = Number((Number(user.cycleProfit || 0) + earnedProfit).toFixed(2));
-user.completedOrders = (Number(user.completedOrders) || 0) + 1;
- if (Number(draft.negAmount) > 0) {
-  user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + Number(draft.negAmount)).toFixed(2));
-  user.profitBox = Number(((Number(user.profitBox) || 0) + Number(draft.profit || 0)).toFixed(2));
-  if (Number(user.negativeAmount) > previousNegativeAmount) playPlatformFeedback("minus", [65, 40, 65]);
- }
-
- if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
-  user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
-  user.profitBox = 0;
- }
-
- user.history = user.history || [];
- user.history.unshift({
-  ts: nowTimeStr(),
-  text: `Completed Order #${draft.orderNum}/30 at ${draft.hotel.name} (+${formatMoney(draft.profit)})`
- });
- if (previousCompletedOrders < 30 && Number(user.completedOrders) >= 30) {
-  playPlatformFeedback("booking", [35, 30, 35, 30, 50]);
- }
-
+ bookingCycle.orderCount = Number(user.completedOrders) || 0;
+ bookingCycle.currentOrder = null;
+ persistBookingCycleState();
+ pendingOrderDraft = null;
  const box = document.getElementById("lastCompletedOrderBox");
  if (box) {
   box.classList.remove("hidden");
-  box.innerHTML = `<strong>Last Order #${draft.orderNum}/30:</strong> ${escapeHtml(draft.hotel.name)} · Profit: <strong style="color:var(--fb-success)">+${formatMoney(draft.profit)}</strong>`;
+  box.textContent = `${t("booking_success_title")} · ${draft.hotel.name} · +${formatMoney(earnedProfit)}`;
  }
-
- saveState();
  closeModal("centerOrderModal");
+ document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+  button.disabled = false;
+ });
+ bookingSubmissionInProgress = false;
  syncAllUI();
+ syncBookingCycleUI();
 
- if ((Number(user.negativeAmount) || 0) > 0) {
-  pendingNegContext = { amount: Number(user.negativeAmount), reason: "Order triggered negative balance." };
-  const det = document.getElementById("negLockDetails");
-  if (det) {
-   det.textContent = `Negative balance triggered: ${formatMoney(user.negativeAmount)}. Please deposit or contact support.`;
-  }
-  openModal("negativeLockModal");
+ const successHotel = document.getElementById("bookingSuccessHotel");
+ if (successHotel) successHotel.textContent = draft.hotel.name;
+ const successOrder = document.getElementById("bookingSuccessOrder");
+ if (successOrder) {
+  successOrder.textContent = formatBookingMessage("booking_success_order", {
+   order: draft.orderNum,
+   progress: user.completedOrders
+  });
  }
+ const successAmount = document.getElementById("bookingSuccessAmount");
+ if (successAmount) {
+  successAmount.textContent = formatBookingMessage("booking_success_amount", { amount: formatMoney(earnedProfit) });
+ }
+ const guidanceEl = document.getElementById("bookingSuccessGuidance");
+ if (guidanceEl) {
+  const hasNegativeBalance = (Number(user.negativeAmount) || 0) > 0;
+  const showLuckyGuidance = hasNegativeBalance || draft.luckyOrder;
+  guidanceEl.style.display = showLuckyGuidance ? "block" : "none";
+  guidanceEl.textContent = hasNegativeBalance
+   ? formatBookingMessage("booking_success_negative", { amount: formatMoney(user.negativeAmount) })
+   : draft.luckyOrder ? t("booking_success_lucky")
+   : "";
+ }
+ openModal("bookingSuccessModal");
+ if (draft.luckyOrder) {
+  notifyPlatformEvent({
+   id: `local:LUCKY-${user.id}-${Date.now()}`,
+   title: t("admin_alert_lucky"),
+   message: formatBookingMessage("booking_success_order", {
+    order: draft.orderNum,
+    progress: user.completedOrders
+   }),
+   sound: "lucky",
+   vibrate: true
+  });
+ }
+ if (previousCompletedOrders < 30 && Number(user.completedOrders) >= 30) {
+  playPlatformFeedback("booking", [35, 30, 35, 30, 50]);
+ }
+}
+
+function retryBookingCommit() {
+ closeModal("bookingErrorModal");
+ submitCenterOrder();
+}
+
+function continueToNextBooking() {
+ closeModal("bookingSuccessModal");
+ triggerGetOrder();
 }
 
 function handleNegLockUnderstand() {
@@ -6200,6 +6340,7 @@ function syncAllUI() {
  syncUserUI();
  renderDemoMarket();
  syncAdminVisibility();
+ syncBookingCycleUI();
  if (isAdminLoggedIn) {
   renderAdminAll();
  }

@@ -590,6 +590,7 @@
   if (!preparedUid || syncingRemote || !window.TB_FIREBASE_AUTH?.currentUser) return;
   clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
+   writeTimer = null;
    writeQueue = writeQueue
     .catch(() => {})
     .then(persistSnapshot)
@@ -598,6 +599,19 @@
      console.error("Scoped Firebase save failed:", error);
     });
   }, 400);
+ }
+
+ async function flushWrites() {
+  if (!preparedUid || syncingRemote || !window.TB_FIREBASE_AUTH?.currentUser) return;
+  clearTimeout(writeTimer);
+  writeTimer = null;
+  try {
+   writeQueue = writeQueue.catch(() => {}).then(persistSnapshot);
+   await writeQueue;
+  } catch (error) {
+   setStatus("error");
+   throw error;
+  }
  }
 
  function installSaveHook() {
@@ -615,6 +629,7 @@
  window.TB_PREPARE_SCOPED_USER = prepareUser;
  window.TB_CONNECT_SCOPED_USER = connect;
  window.TB_DISCONNECT_SCOPED_USER = disconnect;
+ window.TB_FLUSH_SCOPED_FIREBASE_WRITES = flushWrites;
  window.TB_SCOPED_FIREBASE_READY = Boolean(db);
 
  installSaveHook();

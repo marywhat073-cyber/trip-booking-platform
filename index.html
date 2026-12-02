@@ -415,9 +415,10 @@
     <div id="pendingProfitNoticeBox" class="pending-profit-banner hidden"></div>
 
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
-     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="openBookingOrderModal()" data-i18n="btn_start_order">Get Booking </button>
+     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking </button>
      <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed</div>
     </div>
+    <div id="bookingEligibilityMsg" class="small muted" role="status" aria-live="polite" style="margin-top:8px;display:none;"></div>
 
     <div id="lastCompletedOrderBox" class="last-order-box hidden"></div>
    </div>
@@ -1058,24 +1059,60 @@
     <h3 id="centerOrderTitle" data-i18n="order_modal_title">Booking Order</h3>
     <button type="button" class="close-x" onclick="cancelCenterOrderModal()">✕</button>
    </div>
- <div id="centerOrderBody" style="line-height:1.55;font-size:14.5px;">
-  <img id="bookingModalHotelImg" src="" alt="Hotel" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />
-  <div style="margin-bottom:6px;font-weight:700;">Star Rating (1 - 5)</div>
-  <div id="bookingStarGroup" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
-    <button type="button" class="btn btn-sm" onclick="setBookingStar(1)">1★</button>
-    <button type="button" class="btn btn-sm" onclick="setBookingStar(2)">2★</button>
-    <button type="button" class="btn btn-sm" onclick="setBookingStar(3)">3★</button>
-    <button type="button" class="btn btn-sm" onclick="setBookingStar(4)">4★</button>
-    <button type="button" class="btn btn-sm" onclick="setBookingStar(5)">5★</button>
-  </div>
-  <div style="margin-bottom:6px;font-weight:700;">Comment</div>
-  <input id="bookingCommentInput" type="text" readonly onclick="toggleBookingPresetList()" style="width:100%;padding:9px 10px;border-radius:8px;" />
-  <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
-</div>
+   <div id="centerOrderBody" style="line-height:1.55;font-size:14.5px;">
+    <img id="bookingModalHotelImg" src="" alt="Hotel" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />
+    <h4 id="bookingHotelName" style="margin:0 0 4px;"></h4>
+    <div id="bookingHotelLocation" class="small muted"></div>
+    <div id="bookingReviewCount" class="small muted" style="margin:4px 0 10px;"></div>
+    <div id="bookingHotelPrice" class="small" style="margin-bottom:4px;"></div>
+    <div id="bookingHotelCommission" class="small" style="margin-bottom:10px;"></div>
+    <div id="bookingLuckyStatus" class="small" role="status" style="display:none;margin-bottom:10px;"></div>
+    <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
+    <div id="bookingStarGroup" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
+     <button type="button" class="btn btn-sm" onclick="setBookingStar(1)" aria-label="1 star" aria-pressed="false">★</button>
+     <button type="button" class="btn btn-sm" onclick="setBookingStar(2)" aria-label="2 stars" aria-pressed="false">★</button>
+     <button type="button" class="btn btn-sm" onclick="setBookingStar(3)" aria-label="3 stars" aria-pressed="false">★</button>
+     <button type="button" class="btn btn-sm" onclick="setBookingStar(4)" aria-label="4 stars" aria-pressed="false">★</button>
+     <button type="button" class="btn btn-sm" onclick="setBookingStar(5)" aria-label="5 stars" aria-pressed="false">★</button>
+    </div>
+    <button id="bookingReviewToggle" type="button" class="btn btn-secondary" onclick="toggleBookingPresetList()" data-i18n="booking_good_reviews">Good reviews</button>
+    <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
+   </div>
    <div id="centerOrderErr" class="error-text"></div>
+   <div id="bookingProcessingState" class="small muted" role="status" aria-live="polite" style="display:none;margin-top:10px;"></div>
    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
     <button type="button" class="btn btn-secondary" onclick="cancelCenterOrderModal()" data-i18n="btn_cancel">Cancel</button>
     <button type="button" class="btn btn-success" onclick="submitCenterOrder()" data-i18n="btn_confirm_booking">Confirm Booking</button>
+   </div>
+  </div>
+ </div>
+
+ <div id="bookingSuccessModal" class="modal-backdrop hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bookingSuccessTitle">
+   <div class="modal-header">
+    <h3 id="bookingSuccessTitle" data-i18n="booking_success_title">Congratulations!</h3>
+    <button type="button" class="close-x" onclick="closeModal('bookingSuccessModal')">✕</button>
+   </div>
+   <div id="bookingSuccessHotel" style="font-weight:700;margin-bottom:8px;"></div>
+   <div id="bookingSuccessOrder" class="small muted" style="margin-bottom:4px;"></div>
+   <div id="bookingSuccessAmount" class="small" style="margin-bottom:10px;"></div>
+   <div id="bookingSuccessGuidance" class="small" role="status" style="display:none;margin-bottom:12px;"></div>
+   <div style="display:flex;gap:10px;justify-content:flex-end;">
+    <button type="button" class="btn btn-secondary" onclick="closeModal('bookingSuccessModal')" data-i18n="booking_done">Done</button>
+    <button type="button" class="btn btn-success" onclick="continueToNextBooking()" data-i18n="booking_next">Next booking</button>
+   </div>
+  </div>
+ </div>
+
+ <div id="bookingErrorModal" class="modal-backdrop hidden">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bookingErrorTitle">
+   <div class="modal-header">
+    <h3 id="bookingErrorTitle" data-i18n="booking_error_title">Booking could not be saved</h3>
+   </div>
+   <p id="bookingErrorReason" class="small" role="alert"></p>
+   <p id="bookingErrorDetails" class="small muted" style="overflow-wrap:anywhere;"></p>
+   <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+    <button type="button" class="btn btn-success" onclick="retryBookingCommit()" data-i18n="booking_retry">Retry</button>
    </div>
   </div>
  </div>

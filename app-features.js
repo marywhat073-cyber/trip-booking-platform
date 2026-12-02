@@ -1094,52 +1094,12 @@ document.addEventListener("DOMContentLoaded", () => {
 })();
 ;
 // Part 4G Complete Update: Withdraw Name/Amount Order, Bound/Temp Bank,
-// Line-by-Line CS Auto-Send, 4-Button Clean History & Booking Order Modal
+// Line-by-Line CS Auto-Send and 4-Button Clean History
 (function () {
  if (window.__TB_EXT_4G_COMPLETE_LOADED__) return;
  window.__TB_EXT_4G_COMPLETE_LOADED__ = true;
 
  document.getElementById("tb4gUserDualHistory")?.remove();
-
- const HOTEL_ITEMS = [
-  {
-   name: "Grand Horizon Sky Hotel",
-   price: "$420.00",
-   commission: "$18.50",
-   img: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80"
-  },
-  {
-   name: "Azure Bay Resort & Spa",
-   price: "$680.00",
-   commission: "$29.00",
-   img: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80"
-  },
-  {
-   name: "Imperial Heritage Palace",
-   price: "$540.00",
-   commission: "$23.40",
-   img: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=900&q=80"
-  },
-  {
-   name: "Emerald Garden Suites",
-   price: "$310.00",
-   commission: "$13.20",
-   img: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=900&q=80"
-  },
-  {
-   name: "Royal Orchid Panorama",
-   price: "$790.00",
-   commission: "$34.80",
-   img: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80"
-  }
- ];
- const GOOD_REVIEWS = [
-  "အခန်းသန့်ရှင်းသပ်ရပ်ပြီး ဝန်ဆောင်မှု အလွန်ကောင်းမွန်ပါသည်။",
-  "တည်နေရာကောင်းမွန်ပြီး ခရီးသွားရန် အလွန်အဆင်ပြေပါသည်။",
-  "ဝန်ထမ်းများ ဖော်ရွေပြီး ဘွတ်ကင်အတွေ့အကြုံ စိတ်ကျေနပ်ဖွယ် ကောင်းပါသည်။",
-  "အေးချမ်းတိတ်ဆိတ်ပြီး အနားယူရန် အကောင်းဆုံး ဟိုတယ်တစ်ခု ဖြစ်ပါသည်။",
-  "ဈေးနှုန်းနှင့် ဝန်ဆောင်မှု မျှတပြီး နောက်ထပ်လည်း ထပ်မံရွေးချယ်ပါမည်။"
- ];
 
  const style = document.createElement("style");
  style.textContent = `
@@ -1162,21 +1122,6 @@ document.addEventListener("DOMContentLoaded", () => {
   .tb-4g-temp-fields { display:none; flex-direction:column; gap:8px; margin:8px 0; padding:10px; border-radius:8px; border:1px solid #374151; background:rgba(17,24,39,0.55); }
   .tb-4g-temp-fields.show { display:flex; }
   .tb-4g-temp-fields input, .tb-4g-temp-fields select { width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid #4b5563; background:#111827; color:#fff; font-size:13px; }
-  #tb4gBookingModalBackdrop { position:fixed; inset:0; z-index:9998; background:rgba(2,6,23,0.78); display:none; align-items:center; justify-content:center; padding:14px; overflow-y:auto; }
-  #tb4gBookingModalBackdrop.open { display:flex; }
-  .tb-4g-booking-card { width:100%; max-width:460px; border-radius:16px; background:linear-gradient(160deg,#0f172a 0%,#1e293b 55%,#172554 100%); color:#f8fafc; border:1px solid rgba(251,191,36,0.35); box-shadow:0 24px 60px rgba(0,0,0,0.65); padding:16px; }
-  .tb-4g-hotel-img { width:100%; height:180px; object-fit:cover; border-radius:12px; border:1px solid rgba(255,255,255,0.14); }
-  .tb-4g-hotel-meta { display:flex; justify-content:space-between; gap:10px; margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(15,23,42,0.72); border:1px solid rgba(148,163,184,0.2); font-size:13px; }
-  .tb-4g-stars { display:flex; gap:8px; margin:8px 0 4px; align-items:center; }
-  .tb-4g-star-btn { font-size:28px; line-height:1; background:none; border:none; cursor:pointer; color:#64748b; padding:2px 4px; transition:transform 0.12s ease, color 0.12s ease; }
-  .tb-4g-star-btn.active { color:#fbbf24; transform:scale(1.08); }
-  .tb-4g-reviews-box { margin-top:10px; display:flex; flex-direction:column; gap:6px; }
-  .tb-4g-review-opt { text-align:left; padding:8px 10px; border-radius:9px; border:1px solid rgba(148,163,184,0.28); background:rgba(15,23,42,0.65); color:#e2e8f0; font-size:12px; cursor:pointer; }
-  .tb-4g-review-opt.selected { border-color:#fbbf24; background:rgba(251,191,36,0.18); color:#fef08a; font-weight:600; }
-  .tb-4g-booking-warn { margin-top:8px; font-size:12px; color:#fca5a5; min-height:18px; }
-  .tb-4g-booking-actions { display:flex; gap:10px; margin-top:12px; }
-  .tb-4g-btn-reject { flex:1; padding:10px 12px; border-radius:10px; border:1px solid rgba(248,113,113,0.45); background:#7f1d1d; color:#fef2f2; font-weight:700; cursor:pointer; }
-  .tb-4g-btn-approve { flex:1; padding:10px 12px; border-radius:10px; border:none; background:linear-gradient(135deg,#f59e0b,#eab308); color:#0f172a; font-weight:800; cursor:pointer; }
   @media (max-width: 768px) {
    .tb-4g-toolbar, .tb-4g-tabs { flex-direction: column; align-items: stretch; }
    .tb-4g-input, .tb-4g-select, .tb-4g-tab-btn { width: 100%; box-sizing: border-box; }
@@ -1591,184 +1536,6 @@ document.addEventListener("DOMContentLoaded", () => {
   return true;
  };
 
- // Booking Order Modal (Hotel Image + 1-5 Gold Stars + 5 Goode Reviews + Reject/Approve)
- function ensureBookingOrderModal() {
-  if (document.getElementById("tb4gBookingModalBackdrop")) return;
-
-  const backdrop = document.createElement("div");
-  backdrop.id = "tb4gBookingModalBackdrop";
-  backdrop.innerHTML = `
-   <div class="tb-4g-booking-card" role="dialog" aria-modal="true">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-     <strong style="font-size:15px;">Booking Order</strong>
-     <span id="tb4gBookingStepBadge" style="font-size:12px;color:#fbbf24;font-weight:700;"></span>
-    </div>
-    <img id="tb4gHotelImg" class="tb-4g-hotel-img" alt="Hotel" />
-    <div style="margin-top:10px;font-weight:700;font-size:15px;" id="tb4gHotelName"></div>
-    <div class="tb-4g-hotel-meta">
-     <span>ဈေးနှုန်း: <strong id="tb4gHotelPrice"></strong></span>
-     <span>ကော်မရှင်: <strong id="tb4gHotelComm" style="color:#4ade80;"></strong></span>
-    </div>
-
-    <div style="margin-top:12px;font-size:13px;font-weight:600;">ကြယ်သတ်မှတ်ချက် (၁ - ၅ ပွင့်)</div>
-    <div class="tb-4g-stars" id="tb4gStarRow">
-     <button type="button" class="tb-4g-star-btn" data-star="1">★</button>
-     <button type="button" class="tb-4g-star-btn" data-star="2">★</button>
-     <button type="button" class="tb-4g-star-btn" data-star="3">★</button>
-     <button type="button" class="tb-4g-star-btn" data-star="4">★</button>
-     <button type="button" class="tb-4g-star-btn" data-star="5">★</button>
-    </div>
-
-    <div style="margin-top:10px;font-size:13px;font-weight:600;">Goode Reviews (မှတ်ချက် ၅ ခုထဲမှ တစ်ခု ရွေးချယ်ပါ)</div>
-    <div class="tb-4g-reviews-box" id="tb4gReviewsList"></div>
-
-    <div class="tb-4g-booking-warn" id="tb4gBookingWarn"></div>
-    <div class="tb-4g-booking-actions">
-     <button type="button" id="tb4gRejectBookingBtn" class="tb-4g-btn-reject">ငြင်းပယ်မည်</button>
-     <button type="button" id="tb4gApproveBookingBtn" class="tb-4g-btn-approve">အတည်ပြုပါ</button>
-    </div>
-   </div>
-  `;
-  document.body.appendChild(backdrop);
-
-  let selectedStar = 0;
-  let selectedReview = "";
-  let hotelIndex = 0;
-
-  function paintStars() {
-   backdrop.querySelectorAll(".tb-4g-star-btn").forEach((b) => {
-    const val = Number(b.dataset.star || 0);
-    b.classList.toggle("active", selectedStar > 0 && val <= selectedStar);
-   });
-  }
-
-  function populateModalContent() {
-   const user = getActiveUserSafe();
-   const curOrders = Number(user?.completedOrders ?? user?.ordersCompleted ?? 1);
-   const targetOrders = Number(user?.totalOrders ?? 30);
-   const item = HOTEL_ITEMS[hotelIndex % HOTEL_ITEMS.length];
-
-   selectedStar = 0;
-   selectedReview = "";
-   paintStars();
-
-   const badge = document.getElementById("tb4gBookingStepBadge");
-   const img = document.getElementById("tb4gHotelImg");
-   const nameEl = document.getElementById("tb4gHotelName");
-   const priceEl = document.getElementById("tb4gHotelPrice");
-   const commEl = document.getElementById("tb4gHotelComm");
-   const revBox = document.getElementById("tb4gReviewsList");
-   const warnEl = document.getElementById("tb4gBookingWarn");
-
-   if (badge) badge.textContent = `${curOrders}/${targetOrders}`;
-   if (img) {
-    const fallbackHotel = HOTEL_ITEMS[(hotelIndex + 1) % HOTEL_ITEMS.length];
-    if (typeof window.TB_SET_HOTEL_IMAGE === "function") {
-     window.TB_SET_HOTEL_IMAGE(img, item.img, fallbackHotel.img);
-    } else {
-     img.src = item.img;
-    }
-   }
-   if (nameEl) nameEl.textContent = item.name;
-   if (priceEl) priceEl.textContent = item.price;
-   if (commEl) commEl.textContent = item.commission;
-   if (warnEl) warnEl.textContent = "";
-
-   if (revBox) {
-    revBox.innerHTML = GOOD_REVIEWS.map((txt, idx) =>
-     `<button type="button" class="tb-4g-review-opt" data-rev-idx="${idx}">${esc(txt)}</button>`
-    ).join("");
-
-    revBox.querySelectorAll(".tb-4g-review-opt").forEach((optBtn) => {
-     optBtn.addEventListener("click", () => {
-      const idx = Number(optBtn.dataset.revIdx || 0);
-      selectedReview = GOOD_REVIEWS[idx] || "";
-      revBox.querySelectorAll(".tb-4g-review-opt").forEach((x) => x.classList.toggle("selected", x === optBtn));
-      if (warnEl) warnEl.textContent = "";
-     });
-    });
-   }
-  }
-
-  backdrop.querySelectorAll(".tb-4g-star-btn").forEach((btn) => {
-   btn.addEventListener("click", () => {
-    selectedStar = Number(btn.dataset.star || 0);
-    paintStars();
-    const warnEl = document.getElementById("tb4gBookingWarn");
-    if (warnEl) warnEl.textContent = "";
-   });
-  });
-
-  document.getElementById("tb4gRejectBookingBtn")?.addEventListener("click", () => {
-   hotelIndex = (hotelIndex + 1) % HOTEL_ITEMS.length;
-   backdrop.classList.remove("open");
-  });
-
-  document.getElementById("tb4gApproveBookingBtn")?.addEventListener("click", () => {
-   const warnEl = document.getElementById("tb4gBookingWarn");
-   if (!requireAuthenticatedUser()) return;
-   if (!selectedStar) {
-    if (warnEl) warnEl.textContent = "ကြယ် ၁ ပွင့်မှ ၅ ပွင့်အထိ ကြိုက်နှစ်သက်ရာ တစ်ခုကို ရွေးချယ်ပါ။";
-    return;
-   }
-   if (!selectedReview) {
-    if (warnEl) warnEl.textContent = "Goode Reviews မှတ်ချက် ၅ ခုထဲမှ တစ်ခုကို မဖြစ်မနေ ရွေးချယ်ပါ။";
-    return;
-   }
-
-   const user = window.getActiveUser();
-   const item = HOTEL_ITEMS[hotelIndex % HOTEL_ITEMS.length];
-   const profitNum = Number(String(item.commission).replace(/[^0-9.]/g, "")) || 15;
-
-   if (user) {
-    const prevOrders = Number(user.completedOrders ?? user.ordersCompleted ?? 1);
-    const maxOrders = Number(user.totalOrders ?? 30);
-    const nextOrders = Math.min(maxOrders, prevOrders + 1);
-    user.completedOrders = nextOrders;
-    if (user.ordersCompleted !== undefined) user.ordersCompleted = nextOrders;
-
-    const prevBal = Number(user.balance) || 0;
-    const nextBal = Number((prevBal + profitNum).toFixed(2));
-    user.balance = nextBal;
-    user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profitNum).toFixed(2));
-    user.__tbLastBalance = nextBal;
-
-    pushCategorizedLog(user, "profit", {
-     ts: formatDateTimeNow(),
-     amount: profitNum,
-     status: "approved",
-     text: `အော်ဒါအမြတ် (${item.name} - ${selectedStar}★): +${safeMoney(profitNum)}`
-    });
-    if (typeof window.saveState === "function") window.saveState();
-   }
-
-   hotelIndex = (hotelIndex + 1) % HOTEL_ITEMS.length;
-   backdrop.classList.remove("open");
-   if (typeof window.syncAllUI === "function") window.syncAllUI();
-   renderDedicatedHistoryPage();
-  });
-
-  window.openTb4gBookingModal = function () {
-   if (!requireAuthenticatedUser()) return;
-   populateModalContent();
-   backdrop.classList.add("open");
-  };
- }
-
- document.addEventListener("click", (e) => {
-  const btn = e.target.closest("button, [role='button'], a");
-  if (!btn) return;
-  const txt = (btn.textContent || "").trim().toLowerCase();
-  if (txt.includes("start booking")) {
-   e.preventDefault();
-   e.stopImmediatePropagation();
-   ensureBookingOrderModal();
-   if (typeof window.openTb4gBookingModal === "function") {
-    window.openTb4gBookingModal();
-   }
-  }
- }, true);
-
  window.approveTxRequest = async function (reqId) {
   const list = Array.isArray(window.appState?.txRequests) ? window.appState.txRequests : [];
   const req = list.find((x) => x.id === reqId);
@@ -1947,7 +1714,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
  document.addEventListener("DOMContentLoaded", () => {
   configureWithdrawModalLayout();
-  ensureBookingOrderModal();
   ensureDedicatedHistoryPage();
   renderDedicatedHistoryPage();
  function sendDepositWithdrawToCS(type, amount, note = "") {
