@@ -591,6 +591,7 @@ const I18N = {
   btn_chat_now: "ယခုပင် စကားပြောမည်",
   cs_welcome_greeting: "မင်္ဂလာပါရှင်။ TripBooking မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။ ဘာများ ကူညီဝန်ဆောင်မှုပေးရမလဲရှင့်။",
   chat_image_alt: "ဖွင့်ကြည့်ရန် ဓာတ်ပုံ",
+  chat_image_sending: "ဓာတ်ပုံ ပို့နေပါသည်...",
   chat_image_save: "သိမ်းရန်",
   chat_image_copy: "ကူးယူရန်",
   chat_image_close: "ပိတ်ရန်",
@@ -811,6 +812,7 @@ const I18N = {
   btn_chat_now: "Chat Now",
   cs_welcome_greeting: "Hello! Welcome warmly to Trip Booking. How may we help you?",
   chat_image_alt: "View attached image",
+  chat_image_sending: "Sending image...",
   chat_image_save: "Save",
   chat_image_copy: "Copy",
   chat_image_close: "Close",
@@ -5430,11 +5432,36 @@ let activeChatImage = null;
 let chatImageLongPressTimer = 0;
 let ignoreNextChatImageClick = false;
 
-function openChatImageLightbox(image) {
+async function openChatImageLightbox(image) {
  const lightbox = document.getElementById("chatImageLightbox");
  const preview = document.getElementById("chatImageLightboxImage");
- if (!lightbox || !preview || !image?.src) return;
- preview.src = image.currentSrc || image.src;
+ if (!lightbox || !preview || !image) return;
+ activeChatImage = null;
+ let src = image.currentSrc || image.src;
+ if (!src && image.dataset.storagePath) {
+  const storage = firebaseStorage();
+  if (!storage) {
+   showPlatformToast(t("chat_image_alt"), t("image_load_failed"));
+   return;
+  }
+  try {
+   src = await storage.ref(image.dataset.storagePath).getDownloadURL();
+  } catch (error) {
+   console.error("Could not load a private chat image:", error);
+   showPlatformToast(t("chat_image_alt"), t("image_load_failed"));
+   return;
+  }
+ }
+ if (!src) {
+  showPlatformToast(t("chat_image_alt"), t("image_load_failed"));
+  return;
+ }
+ activeChatImage = image;
+ preview.onerror = () => {
+  showPlatformToast(t("chat_image_alt"), t("image_load_failed"));
+  closeChatImageLightbox();
+ };
+ preview.src = src;
  lightbox.classList.remove("hidden");
  document.body.classList.add("chat-image-viewer-open");
 }
@@ -5442,13 +5469,20 @@ function openChatImageLightbox(image) {
 function closeChatImageLightbox(event) {
  event?.stopPropagation();
  document.getElementById("chatImageLightbox")?.classList.add("hidden");
- document.getElementById("chatImageLightboxImage")?.removeAttribute("src");
+ const preview = document.getElementById("chatImageLightboxImage");
+ if (preview) {
+  preview.onerror = null;
+  preview.removeAttribute("src");
+ }
  document.body.classList.remove("chat-image-viewer-open");
+ activeChatImage = null;
 }
 
 function hideChatImageContextMenu() {
  document.getElementById("chatImageContextMenu")?.classList.add("hidden");
- activeChatImage = null;
+ if (document.getElementById("chatImageLightbox")?.classList.contains("hidden")) {
+  activeChatImage = null;
+ }
 }
 
 function showChatImageContextMenu(image, x, y) {
@@ -5680,9 +5714,55 @@ async function createChatPhotoMessage(user, role, file) {
  return message;
 }
 
+function setChatPhotoUploadState(role, uploading) {
+ const isAdmin = role === "admin";
+ const input = document.getElementById(isAdmin ? "adminCsPhotoInput" : "supportPhotoInput");
+ const status = document.getElementById(isAdmin ? "adminCsPhotoStatus" : "supportPhotoStatus");
+ const composer = isAdmin
+  ? document.getElementById("adminCsInput")?.closest(".admin-cs-composer")
+  : document.getElementById("supportComposer");
+ const attachButton = document.querySelector(isAdmin ? ".admin-cs-photo-button" : "#supportComposer .support-attach-button");
+ if (status) {
+  status.textContent = uploading ? t("chat_image_sending") : "";
+  status.classList.toggle("hidden", !uploading);
+ }
+ if (input) {
+  input.disabled = uploading;
+  if (uploading) input.dataset.uploading = "1";
+  else delete input.dataset.uploading;
+ }
+ if (attachButton) attachButton.disabled = uploading;
+ if (composer) {
+  if (uploading) composer.setAttribute("aria-busy", "true");
+  else composer.removeAttribute("aria-busy");
+ }
+}
+
+async function persistChatPhotoMessage(user, role, file) {
+ const previousMessages = normalizeChatMessages(appState.messages[user.id] || []);
+ const message = await createChatPhotoMessage(user, role, file);
+ appState.messages[user.id] = [...previousMessages, message];
+ if (saveState() === false) {
+  appState.messages[user.id] = previousMessages;
+  throw new Error("image_upload_failed");
+ }
+ try {
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+ } catch (error) {
+  console.error("Could not sync chat photo message:", error);
+  appState.messages[user.id] = previousMessages;
+  saveState();
+  throw new Error("image_upload_failed");
+ }
+ return message;
+}
+
 async function handleChatPhotoUpload(event, role) {
  const input = event?.target;
  const file = input?.files?.[0];
+ if (input?.dataset.uploading === "1") return;
  if (!file) {
   if (input) input.value = "";
   return;
@@ -5703,11 +5783,9 @@ async function handleChatPhotoUpload(event, role) {
   displayImageUploadError(new Error("image_upload_failed"), "image_upload_failed");
   return;
  }
+ setChatPhotoUploadState(role, true);
  try {
-  appState.messages[user.id] = normalizeChatMessages(appState.messages[user.id] || []);
-  const message = await createChatPhotoMessage(user, role, file);
-  appState.messages[user.id].push(message);
-  saveState();
+  const message = await persistChatPhotoMessage(user, role, file);
   if (typeof window.syncAllUI === "function") window.syncAllUI();
   if (role === "admin") {
    renderAdminCsMessages();
@@ -5735,12 +5813,14 @@ async function handleChatPhotoUpload(event, role) {
   displayImageUploadError(error, "image_upload_failed");
  } finally {
   if (input) input.value = "";
+  setChatPhotoUploadState(role, false);
  }
 }
 
 async function handleSupportPhotoUpload(event) {
  const input = event?.target;
  const file = input?.files?.[0];
+ if (input?.dataset.uploading === "1") return;
  if (!file) return;
  if (!requireAuthenticatedUser()) {
   input.value = "";
@@ -5755,11 +5835,9 @@ async function handleSupportPhotoUpload(event) {
   input.value = "";
   return;
  }
+ setChatPhotoUploadState("user", true);
  try {
-  appState.messages[user.id] = normalizeChatMessages(appState.messages[user.id] || []);
-  const message = await createChatPhotoMessage(user, "user", file);
-  appState.messages[user.id].push(message);
-  saveState();
+  const message = await persistChatPhotoMessage(user, "user", file);
   renderSupportMessages();
   if (isAdminLoggedIn) {
    renderAdminCsList();
@@ -5781,6 +5859,7 @@ async function handleSupportPhotoUpload(event) {
   displayImageUploadError(error, "image_upload_failed");
  } finally {
   if (input) input.value = "";
+  setChatPhotoUploadState("user", false);
  }
 }
 

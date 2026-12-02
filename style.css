@@ -541,6 +541,7 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
  background: var(--fb-surface);
 }
 .support-composer {
+ position: relative;
  display: flex; align-items: flex-end; gap: clamp(6px, 1vw, 10px); padding: clamp(8px, 1.5vw, 14px);
  border-top: 1px solid var(--fb-border); background: var(--fb-card);
 }
@@ -561,6 +562,35 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 .support-attach-button:focus-visible,
 .support-send-button:focus-visible { outline: 3px solid rgba(81, 183, 255, 0.55); outline-offset: 2px; }
 .support-file-input { display: none; }
+.chat-photo-upload-status {
+ position: absolute;
+ z-index: 4;
+ bottom: calc(100% + 6px);
+ left: 12px;
+ display: inline-flex;
+ align-items: center;
+ gap: 8px;
+ padding: 7px 11px;
+ border: 1px solid var(--fb-border);
+ border-radius: 999px;
+ background: var(--fb-card);
+ color: var(--fb-text);
+ box-shadow: var(--fb-shadow);
+ font-size: 12px;
+ line-height: 1.2;
+}
+.chat-photo-upload-status.hidden { display: none; }
+.chat-photo-upload-status::before {
+ width: 12px;
+ height: 12px;
+ border: 2px solid rgba(81, 183, 255, 0.28);
+ border-top-color: var(--fb-primary);
+ border-radius: 50%;
+ content: "";
+ animation: chatPhotoUploadSpin 750ms linear infinite;
+}
+.support-attach-button:disabled { cursor: wait; opacity: 0.6; }
+@keyframes chatPhotoUploadSpin { to { transform: rotate(360deg); } }
 .support-send-button { min-height: 44px; padding-inline: clamp(12px, 2vw, 20px); }
 .cs-messages { height: clamp(18rem, 50vh, 32rem); height: clamp(18rem, 50dvh, 32rem); flex: none; }
 .chat-msg {
@@ -581,8 +611,27 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 body.chat-image-viewer-open { overflow: hidden; }
 .chat-image-lightbox.hidden { display: none; }
 .chat-image-lightbox img {
- max-width: min(96vw, 1200px); max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); object-fit: contain;
+ max-width: min(96vw, 1200px); max-height: calc(100vh - 132px); max-height: calc(100dvh - 132px); object-fit: contain;
 }
+.chat-image-lightbox-content {
+ display: grid;
+ justify-items: center;
+ gap: 14px;
+ max-width: 100%;
+}
+.chat-image-lightbox-actions { display: flex; justify-content: center; gap: 10px; }
+.chat-image-lightbox-actions button {
+ min-width: 92px;
+ padding: 9px 16px;
+ border: 1px solid rgba(153, 222, 255, 0.52);
+ border-radius: 999px;
+ background: linear-gradient(110deg, #176de2, #24b7f4);
+ color: #fff;
+ font: inherit;
+ font-weight: 700;
+ cursor: pointer;
+}
+.chat-image-lightbox-actions button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .chat-image-lightbox-close {
  position: absolute; top: 12px; right: 16px; width: 42px; height: 42px; border: 0;
  border-radius: 50%; background: rgba(255,255,255,0.12); color: #fff; font-size: 30px; cursor: pointer;
@@ -602,7 +651,7 @@ body.chat-image-viewer-open { overflow: hidden; }
  background: transparent; color: inherit; font-size: 11px; cursor: pointer;
 }
 .admin-cs-composer {
- display: flex; gap: clamp(6px, 1vw, 10px); padding: clamp(8px, 1.5vw, 14px); border-top: 1px solid var(--fb-border);
+ position: relative; display: flex; gap: clamp(6px, 1vw, 10px); padding: clamp(8px, 1.5vw, 14px); border-top: 1px solid var(--fb-border);
  background: var(--fb-card); align-items: flex-end;
 }
 .admin-cs-composer textarea {
@@ -1505,6 +1554,7 @@ body.welcome-splash-active { overflow: hidden; }
  .welcome-splash__progress-fill::after,
  .chat-now-button { animation: none; }
  .welcome-splash__stage { transition: none; }
+ .chat-photo-upload-status::before { animation: none; }
 }
 .finance-chart-asset-picker {
  display: flex;
