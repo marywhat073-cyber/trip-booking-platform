@@ -585,8 +585,8 @@ const I18N = {
   show_less: "Show Less",
   view_btn: "View",
   cs_live_title: "ဖောက်သည်ဝန်ဆောင်မှု တိုက်ရိုက်",
-  cs_online_sub: "ဝန်ဆောင်မှုအဖွဲ့နှင့် တိုက်ရိုက် ဆက်သွယ်နိုင်ပါသည်",
-  cs_online_count: "၄ ဦး အွန်လိုင်း",
+  cs_online_sub: "အွန်လိုင်း · ကျွန်ုပ်တို့၏ အကူအညီပေးရေးအဖွဲ့နှင့် တိုက်ရိုက် စကားပြောပါ",
+  cs_online_count: "တက်ကြွ",
   cs_chat_prompt: "ဖောက်သည်ဝန်ဆောင်မှုသို့ ဆက်လက်ဝင်ရောက်ရန် နှိပ်ပါ။",
   btn_chat_now: "ယခုပင် စကားပြောမည်",
   cs_welcome_greeting: "မင်္ဂလာပါရှင်။ TripBooking မှ နွေးထွေးစွာ ကြိုဆိုပါတယ်။ ဘာများ ကူညီဝန်ဆောင်မှုပေးရမလဲရှင့်။",
@@ -626,12 +626,11 @@ const I18N = {
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
   btn_send: "ပို့မည်",
   stat_wallet: "ပိုက်ဆံအိတ် လက်ကျန်ငွေ",
-  stat_profit: "စက်ဝန်းအမြတ်",
-  stat_pending_box: "စောင့်ဆိုင်းနေသော အမြတ်ငွေ",
-  stat_orders: "ပြီးစီးသည့် အော်ဒါများ",
-  booking_center_title: "ဘိုကင်အော်ဒါ စင်တာ",
-  booking_center_sub: "အဆင့်အလိုက် အမြတ်ရရှိပြီး အမြတ်ငွေသေတ္တာ ထုတ်ယူနိုင်ရန် စက်ဝန်းတစ်ခုလျှင် အော်ဒါ ၃၀ ပြီးမြောက်ပါ။",
-  btn_start_order: "ဘိုကင်အော်ဒါ စတင်ရန်",
+  stat_profit: "အမြတ်",
+  stat_pending_box: "အမြတ်သေတ္တာ",
+  stat_orders: "ပြီးစီး",
+  booking_center_title: "ဘိုကင်အော်ဒါ",
+  btn_start_order: "ဘိုကင်ရယူရန်",
   btn_deposit: "Deposit",
   btn_withdraw: "Withdraw",
   history_title: "Activity & Order History",
@@ -806,8 +805,8 @@ const I18N = {
   show_less: "Show Less",
   view_btn: "View",
   cs_live_title: "Customer Service Live",
-  cs_online_sub: "Online · Direct connection to the support team",
-  cs_online_count: "4 Online",
+  cs_online_sub: "Online · Live chat with our support team",
+  cs_online_count: "active",
   cs_chat_prompt: "Click to continue to customer service",
   btn_chat_now: "Chat Now",
   cs_welcome_greeting: "Hello! Welcome warmly to Trip Booking. How may we help you?",
@@ -847,12 +846,11 @@ const I18N = {
   support_input_ph: "Type a message or enter amount... (Enter to send, Shift+Enter for new line)",
   btn_send: "Send",
   stat_wallet: "Wallet Balance",
-  stat_profit: "Cycle Profit",
-  stat_pending_box: "Profit Box (Pending)",
-  stat_orders: "Completed Orders",
-  booking_center_title: "Booking Order Center",
-  booking_center_sub: "Complete 30 orders per cycle to reach your tier profit target & release profit box.",
-  btn_start_order: "Start Booking Order",
+  stat_profit: "Profit",
+  stat_pending_box: "Profit Box",
+  stat_orders: "Completed",
+  booking_center_title: "Booking Order",
+  btn_start_order: "Get Booking",
   btn_deposit: "Deposit",
   btn_withdraw: "Withdraw",
   history_title: "Activity & Order History",
@@ -1013,8 +1011,8 @@ const I18N = {
   show_less: "ย่อรายการ",
   view_btn: "ดูรายละเอียด",
   cs_live_title: "แชตบริการลูกค้าออนไลน์",
-  cs_online_sub: "เชื่อมต่อโดยตรงกับทีมบริการลูกค้า",
-  cs_online_count: "ออนไลน์ 4 คน",
+  cs_online_sub: "ออนไลน์ · แชตสดกับทีมสนับสนุนของเรา",
+  cs_online_count: "กำลังใช้งาน",
   cs_chat_prompt: "คลิกเพื่อสนทนากับฝ่ายบริการลูกค้า",
   btn_chat_now: "แชตเลย",
   cs_welcome_greeting: "สวัสดีค่ะ ยินดีต้อนรับสู่ TripBooking อย่างอบอุ่น มีอะไรให้เราช่วยเหลือไหมคะ",
@@ -1046,8 +1044,8 @@ const I18N = {
   show_less: "收起列表",
   view_btn: "查看",
   cs_live_title: "在线客服",
-  cs_online_sub: "与客服团队直接联系",
-  cs_online_count: "4 人在线",
+  cs_online_sub: "在线 · 与我们的支持团队实时聊天",
+  cs_online_count: "活跃",
   cs_chat_prompt: "点击继续联系在线客服",
   btn_chat_now: "立即咨询",
   cs_welcome_greeting: "您好！欢迎来到 TripBooking。请问有什么可以帮您？",
@@ -1087,6 +1085,47 @@ function formatMoney(val) {
 function formatMmk(val) {
  const n = Number(val) || 0;
  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " MMK";
+}
+
+function formatExactHistoryDateTime(value = new Date()) {
+ let date;
+ if (value instanceof Date) {
+  date = value;
+ } else if (typeof value === "number" || (typeof value === "string" && /^\d{10,13}$/.test(value))) {
+  const numeric = Number(value);
+  date = new Date(numeric < 1e12 ? numeric * 1000 : numeric);
+ } else {
+  const text = String(value || "").trim();
+  const zonedDate = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(text);
+  if (zonedDate) {
+   date = new Date(text);
+  } else {
+   const fullDate = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+   if (fullDate) {
+    date = new Date(
+     Number(fullDate[1]),
+     Number(fullDate[2]) - 1,
+     Number(fullDate[3]),
+     Number(fullDate[4]),
+     Number(fullDate[5]),
+     Number(fullDate[6] || 0)
+    );
+   } else {
+    const timeOnly = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(AM|PM))?$/i);
+    if (timeOnly) {
+     date = new Date();
+     let hours = Number(timeOnly[1]);
+     if (timeOnly[4]) hours = hours % 12 + (timeOnly[4].toUpperCase() === "PM" ? 12 : 0);
+     date.setHours(hours, Number(timeOnly[2]), Number(timeOnly[3] || 0), 0);
+    } else {
+     date = new Date(text);
+    }
+   }
+  }
+ }
+ if (Number.isNaN(date.getTime())) date = new Date();
+ const pad = (part) => String(part).padStart(2, "0");
+ return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 function formatDateTimeLabel(ts, tf = "1D") {
@@ -1241,9 +1280,13 @@ function changeLanguage(lang) {
  refreshPhoneCountrySelectors();
  if (typeof bookingCycle !== "undefined" && bookingCycle.selectedStar) {
   bookingCycle.selectedComment = "";
+  const commentEl = document.getElementById("bookingCommentInput");
+  if (commentEl) commentEl.value = "";
   const toggleEl = document.getElementById("bookingReviewToggle");
   if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
+  highlightSelectedStarOnly(bookingCycle.selectedStar);
   renderBookingPresetList();
+  updateBookingReviewValidation();
  }
  syncAllUI();
  applyTranslations();
@@ -2883,6 +2926,8 @@ function showPage(pageId, navBtnEl) {
 ;
 let pendingOrderDraft = null;
 let bookingSubmissionInProgress = false;
+let bookingSuccessTimer = null;
+const bookingModalCloseTimers = {};
 let pendingNegContext = null;
 let activeAdminCsUserId = null;
 let selectedAdminBankProviderId = null;
@@ -3680,18 +3725,6 @@ function getPhoneRegionsForLanguages() {
  });
 }
 
-function getLocalizedRegionName(region) {
- try {
-  return new Intl.DisplayNames([getCurrentLang()], { type: "region" }).of(region) || region;
- } catch (_) {
-  try {
-   return new Intl.DisplayNames(["en"], { type: "region" }).of(region) || region;
-  } catch (_) {
-   return region;
-  }
- }
-}
-
 function refreshPhoneCountrySelectors() {
  const selectors = [
   document.getElementById("loginCountryCode"),
@@ -3711,7 +3744,7 @@ function refreshPhoneCountrySelectors() {
    const metadata = window.TB_PHONE_COUNTRIES[country.region];
    const option = document.createElement("option");
    option.value = country.region;
-   option.textContent = `${country.flag || "🌐"} +${metadata.dial} · ${getLocalizedRegionName(country.region)}`;
+   option.textContent = `${country.flag || "🌐"} +${metadata.dial} · ${country.region}`;
    options.appendChild(option);
   });
   select.replaceChildren(options);
@@ -4084,15 +4117,6 @@ function pickUniqueProfit(orderNum) {
   return val;
 }
 
-function setBookingStar(starNum) {
-  const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 5));
-  bookingCycle.selectedStar = cleanStar;
-  bookingCycle.selectedComment = STAR_COMMENT_BANK[cleanStar][0];
-  const inputEl = document.getElementById("bookingCommentInput");
-  if (inputEl) inputEl.value = bookingCycle.selectedComment;
-  renderBookingPresetList();
-}
- 
 function getBookingLang() {
   return getCurrentLang();
 }
@@ -4205,7 +4229,7 @@ function highlightSelectedStarOnly(starNum) {
   if (!groupEl) return;
   const btns = groupEl.querySelectorAll("button");
   btns.forEach((btn, idx) => {
-    const isPicked = idx + 1 === starNum;
+    const isPicked = idx + 1 <= starNum;
     btn.style.background = isPicked ? "#facc15" : "";
     btn.style.color = isPicked ? "#111827" : "";
     btn.style.borderColor = isPicked ? "#eab308" : "";
@@ -4218,16 +4242,25 @@ function highlightSelectedStarOnly(starNum) {
 function setBookingStar(starNum) {
   const cleanStar = Math.min(5, Math.max(1, Number(starNum) || 1));
   bookingCycle.selectedStar = cleanStar;
-  bookingCycle.selectedComment = "";
   highlightSelectedStarOnly(cleanStar);
   renderBookingPresetList();
+  updateBookingReviewValidation();
   persistBookingCycleState();
 }
 
 function resetBookingReviewSelection() {
   bookingCycle.selectedStar = 0;
   bookingCycle.selectedComment = "";
+  const commentEl = document.getElementById("bookingCommentInput");
+  if (commentEl) commentEl.value = "";
   highlightSelectedStarOnly(0);
+  const starGroup = document.getElementById("bookingStarGroup");
+  starGroup?.classList.remove("has-validation-error");
+  starGroup?.setAttribute("aria-invalid", "false");
+  commentEl?.classList.remove("has-validation-error");
+  commentEl?.setAttribute("aria-invalid", "false");
+  const warningEl = document.getElementById("bookingValidationWarning");
+  if (warningEl) warningEl.textContent = "";
   const listEl = document.getElementById("bookingPresetList");
   if (listEl) {
     listEl.replaceChildren();
@@ -4235,6 +4268,62 @@ function resetBookingReviewSelection() {
   }
   const toggleEl = document.getElementById("bookingReviewToggle");
   if (toggleEl) toggleEl.textContent = t("booking_good_reviews");
+  const confirmButton = document.getElementById("bookingConfirmButton");
+  if (confirmButton) confirmButton.disabled = true;
+}
+
+function updateBookingReviewValidation() {
+  const ratingMissing = !Number.isInteger(bookingCycle.selectedStar)
+    || bookingCycle.selectedStar < 1
+    || bookingCycle.selectedStar > 5;
+  const commentMissing = !String(bookingCycle.selectedComment || "").trim();
+  const starGroup = document.getElementById("bookingStarGroup");
+  const commentEl = document.getElementById("bookingCommentInput");
+  const warningEl = document.getElementById("bookingValidationWarning");
+  const confirmButton = document.getElementById("bookingConfirmButton");
+
+  starGroup?.classList.toggle("has-validation-error", ratingMissing);
+  commentEl?.classList.toggle("has-validation-error", commentMissing);
+  starGroup?.setAttribute("aria-invalid", String(ratingMissing));
+  commentEl?.setAttribute("aria-invalid", String(commentMissing));
+  if (warningEl) {
+    warningEl.textContent = ratingMissing && commentMissing
+      ? t("booking_validation_both")
+      : ratingMissing ? t("booking_validation_rating")
+      : commentMissing ? t("booking_validation_comment")
+      : "";
+  }
+  if (confirmButton) confirmButton.disabled = ratingMissing || commentMissing || bookingSubmissionInProgress;
+  return !ratingMissing && !commentMissing;
+}
+
+function updateBookingComment(value) {
+  bookingCycle.selectedComment = String(value || "").trim();
+  const toggleEl = document.getElementById("bookingReviewToggle");
+  if (toggleEl) toggleEl.textContent = bookingCycle.selectedComment || t("booking_good_reviews");
+  updateBookingReviewValidation();
+  renderBookingPresetList();
+  persistBookingCycleState();
+}
+
+function openBookingModal(id) {
+  clearTimeout(bookingModalCloseTimers[id]);
+  const modal = document.getElementById(id);
+  if (!modal) return;
+  modal.classList.remove("is-closing");
+  modal.classList.add("booking-modal-backdrop");
+  modal.classList.remove("hidden");
+}
+
+function closeBookingModal(id) {
+  const modal = document.getElementById(id);
+  if (!modal || modal.classList.contains("hidden")) return;
+  modal.classList.add("booking-modal-backdrop", "is-closing");
+  clearTimeout(bookingModalCloseTimers[id]);
+  bookingModalCloseTimers[id] = setTimeout(() => {
+    modal.classList.add("hidden");
+    modal.classList.remove("is-closing");
+  }, 170);
 }
 
 function getCurrentBookingComments() {
@@ -4275,9 +4364,12 @@ function selectPresetComment(index) {
   const presets = getCurrentBookingComments();
   const chosen = presets[index] || presets[0];
   bookingCycle.selectedComment = chosen;
+  const commentEl = document.getElementById("bookingCommentInput");
+  if (commentEl) commentEl.value = chosen;
   const toggleEl = document.getElementById("bookingReviewToggle");
   if (toggleEl) toggleEl.textContent = chosen;
   renderBookingPresetList();
+  updateBookingReviewValidation();
   persistBookingCycleState();
   const listEl = document.getElementById("bookingPresetList");
   if (listEl) listEl.style.display = "none";
@@ -4290,7 +4382,7 @@ function appendBookingHistoryRecord(orderObj) {
     profit: orderObj.profit,
     star: bookingCycle.selectedStar,
     comment: bookingCycle.selectedComment || getCurrentBookingComments()[0],
-    time: new Date().toLocaleTimeString()
+    time: formatExactHistoryDateTime(new Date())
   };
   bookingCycle.historyRecords.unshift(record);
   const historyListEl = document.getElementById("historyList");
@@ -4476,19 +4568,24 @@ function triggerGetOrder() {
  const processingEl = document.getElementById("bookingProcessingState");
  if (processingEl) processingEl.style.display = "none";
  resetBookingReviewSelection();
- renderBookingPresetList();
- openModal("centerOrderModal");
+ updateBookingReviewValidation();
+ openBookingModal("centerOrderModal");
 }
 
 function cancelCenterOrderModal() {
  if (bookingSubmissionInProgress) return;
  pendingOrderDraft = null;
  resetBookingReviewSelection();
+ persistBookingCycleState();
  const errEl = document.getElementById("centerOrderErr");
  if (errEl) errEl.textContent = "";
  const processingEl = document.getElementById("bookingProcessingState");
- if (processingEl) processingEl.style.display = "none";
- closeModal("centerOrderModal");
+ if (processingEl) {
+  processingEl.style.display = "none";
+  processingEl.textContent = "";
+ }
+ bookingSubmissionInProgress = false;
+ closeBookingModal("centerOrderModal");
  syncBookingCycleUI();
 }
 
@@ -4502,12 +4599,8 @@ async function submitCenterOrder() {
  }
  const draft = pendingOrderDraft;
  const errEl = document.getElementById("centerOrderErr");
- if (!bookingCycle.selectedStar) {
-  if (errEl) errEl.textContent = t("booking_star_required");
-  return;
- }
- if (!bookingCycle.selectedComment) {
-  if (errEl) errEl.textContent = t("booking_review_required");
+ if (!updateBookingReviewValidation()) {
+  if (errEl) errEl.textContent = document.getElementById("bookingValidationWarning")?.textContent || "";
   return;
  }
  const eligibilityKey = getBookingEligibilityMessageKey(user, draft.hotel);
@@ -4534,6 +4627,7 @@ async function submitCenterOrder() {
   button.disabled = true;
  });
  if (errEl) errEl.textContent = "";
+ updateBookingReviewValidation();
  syncBookingCycleUI();
 
  await new Promise((resolve) => setTimeout(resolve, 900));
@@ -4570,7 +4664,7 @@ async function submitCenterOrder() {
   user.__tbLastBalance = user.balance;
   if (!Array.isArray(user.history)) user.history = [];
   user.history.unshift({
-   ts: nowTimeStr(),
+   ts: formatExactHistoryDateTime(new Date()),
    text: formatBookingMessage("booking_history_completed", {
     order: draft.orderNum,
     hotel: draft.hotel.name,
@@ -4607,16 +4701,22 @@ async function submitCenterOrder() {
   saveState();
   pendingOrderDraft = draft;
   bookingSubmissionInProgress = false;
+  const processingEl = document.getElementById("bookingProcessingState");
+  if (processingEl) {
+   processingEl.style.display = "none";
+   processingEl.textContent = "";
+  }
   document.querySelectorAll("#centerOrderModal button").forEach((button) => {
    button.disabled = false;
   });
+  updateBookingReviewValidation();
   syncAllUI();
   syncBookingCycleUI();
   const reasonEl = document.getElementById("bookingErrorReason");
   if (reasonEl) reasonEl.textContent = t("booking_error_reason");
   const detailsEl = document.getElementById("bookingErrorDetails");
   if (detailsEl) detailsEl.textContent = error?.message || t("booking_save_failed");
-  openModal("bookingErrorModal");
+  openBookingModal("bookingErrorModal");
   return;
  }
 
@@ -4629,7 +4729,13 @@ async function submitCenterOrder() {
   box.classList.remove("hidden");
   box.textContent = `${t("booking_success_title")} · ${draft.hotel.name} · +${formatMoney(earnedProfit)}`;
  }
- closeModal("centerOrderModal");
+ closeBookingModal("centerOrderModal");
+ resetBookingReviewSelection();
+ persistBookingCycleState();
+ if (processingEl) {
+  processingEl.style.display = "none";
+  processingEl.textContent = "";
+ }
  document.querySelectorAll("#centerOrderModal button").forEach((button) => {
   button.disabled = false;
  });
@@ -4660,7 +4766,12 @@ async function submitCenterOrder() {
    : draft.luckyOrder ? t("booking_success_lucky")
    : "";
  }
- openModal("bookingSuccessModal");
+ clearTimeout(bookingSuccessTimer);
+ openBookingModal("bookingSuccessModal");
+ bookingSuccessTimer = setTimeout(() => {
+  closeBookingModal("bookingSuccessModal");
+  bookingSuccessTimer = null;
+ }, 3600);
  if (draft.luckyOrder) {
   notifyPlatformEvent({
    id: `local:LUCKY-${user.id}-${Date.now()}`,
@@ -4679,13 +4790,8 @@ async function submitCenterOrder() {
 }
 
 function retryBookingCommit() {
- closeModal("bookingErrorModal");
+ closeBookingModal("bookingErrorModal");
  submitCenterOrder();
-}
-
-function continueToNextBooking() {
- closeModal("bookingSuccessModal");
- triggerGetOrder();
 }
 
 function handleNegLockUnderstand() {
@@ -6209,6 +6315,144 @@ function renderActivityTicker() {
  track.textContent = items.join("   ·   ");
 }
 
+function getHistoryRecordCategory(item) {
+ const kind = String(item?.kind || item?.type || "").toLowerCase();
+ const text = String(item?.text || item?.label || "").toLowerCase();
+ if (kind === "deposit" || text.includes("deposit") || text.includes("ငွေသွင်း")) return "deposit";
+ if (kind === "withdraw" || text.includes("withdraw") || text.includes("ငွေထုတ်")) return "withdraw";
+ if (
+  ["profit", "booking", "order", "commission"].includes(kind)
+  || /booking|order|commission|profit/.test(text)
+  || ["ဘိုကင်", "ဘွတ်ကင်", "အော်ဒါ", "ကော်မရှင်", "အမြတ်"].some((word) => text.includes(word))
+ ) return "booking";
+ return "";
+}
+
+function getHistoryRecords(user) {
+ if (!user) return [];
+ const groups = [
+  user.depositHistory,
+  user.withdrawHistory,
+  user.bookingProfitHistory,
+  user.profitHistory,
+  user.txHistory,
+  user.history
+ ];
+ const seen = new Set();
+ return groups.flatMap((entries) => Array.isArray(entries) ? entries : []).reduce((records, item) => {
+  const category = getHistoryRecordCategory(item);
+  if (!category) return records;
+  const id = item?.id ? `${category}:${item.id}` : [
+   category,
+   item?.ts || item?.createdAt || "",
+   item?.text || item?.label || "",
+   item?.amount ?? ""
+  ].join("|");
+  if (seen.has(id)) return records;
+  seen.add(id);
+  records.push({ ...item, _historyCategory: category });
+  return records;
+ }, []).sort((a, b) => {
+  const dateA = new Date(formatExactHistoryDateTime(a.ts || a.createdAt || a.decidedAt || a.time).replace(" ", "T")).getTime();
+  const dateB = new Date(formatExactHistoryDateTime(b.ts || b.createdAt || b.decidedAt || b.time).replace(" ", "T")).getTime();
+  return dateB - dateA;
+ });
+}
+
+function getHistoryStatus(item, category) {
+ const raw = String(item?.status || "").toLowerCase();
+ const text = String(item?.text || item?.label || "").toLowerCase();
+ if (["rejected", "declined", "failed", "cancelled"].includes(raw) || /rejected|declined|ငြင်းပယ်|ပယ်ချ/.test(text)) return "rejected";
+ if (raw === "partial" || text.includes("partial")) return "partial";
+ if (["approved", "completed", "complete", "success", "accepted"].includes(raw) || /approved|completed|အောင်မြင်|ပြီးစီး/.test(text)) return "approved";
+ return category === "booking" ? "approved" : "pending";
+}
+
+function renderHistoryRecords(user = getActiveUser()) {
+ const list = document.getElementById("historyList");
+ const page = document.getElementById("historyPage");
+ if (!list || !page) return;
+ const activeFilter = page.dataset.activeFilter || "all";
+ page.querySelectorAll("[data-history-filter]").forEach((button) => {
+  const active = button.dataset.historyFilter === activeFilter;
+  button.classList.toggle("active", active);
+  button.setAttribute("aria-selected", String(active));
+ });
+
+ const records = getHistoryRecords(user).filter((record) =>
+  activeFilter === "all" || record._historyCategory === activeFilter
+ );
+ list.replaceChildren();
+ if (!records.length) {
+  const empty = document.createElement("div");
+  empty.className = "small muted";
+  empty.textContent = t("history_empty");
+  list.appendChild(empty);
+  return;
+ }
+
+ records.forEach((item) => {
+  const category = item._historyCategory;
+  const status = getHistoryStatus(item, category);
+  const record = document.createElement("article");
+  record.className = "history-record";
+
+  const heading = document.createElement("div");
+  heading.className = "history-record-heading";
+  const type = document.createElement("span");
+  type.className = "history-record-type";
+  type.textContent = t(`history_type_${category}`);
+  const statusBadge = document.createElement("span");
+  statusBadge.className = `history-record-status history-record-status--${status}`;
+  statusBadge.textContent = t(`history_status_${status}`);
+  heading.append(type, statusBadge);
+
+  const details = document.createElement("div");
+  details.className = "history-record-details";
+  const amount = Number(item.amount ?? item.profit ?? item.commission);
+  if (Number.isFinite(amount) && amount !== 0) {
+   const amountLine = document.createElement("span");
+   amountLine.className = "history-record-amount";
+   const sign = category === "withdraw" ? "-" : "+";
+   amountLine.textContent = `${t("history_amount_label")}: ${sign}${formatMoney(Math.abs(amount))}`;
+   details.appendChild(amountLine);
+  }
+  const itemText = String(item.text || item.label || "").trim();
+  const hotelName = String(item.hotelName || item.hotel?.name || "").trim();
+  const orderNumber = item.orderNum ? `#${item.orderNum}` : "";
+  const detailText = [
+   category === "booking" && hotelName && !itemText.includes(hotelName) ? hotelName : "",
+   category === "booking" && orderNumber && !itemText.includes(orderNumber) ? orderNumber : "",
+   itemText
+  ].filter(Boolean).join(" · ");
+  if (detailText) {
+   const detailLine = document.createElement("span");
+   detailLine.textContent = detailText;
+   details.appendChild(detailLine);
+  }
+  if (item.method || item.bankType) {
+   const methodLine = document.createElement("span");
+   methodLine.textContent = `${t("history_method_label")}: ${item.method || item.bankType}`;
+   details.appendChild(methodLine);
+  }
+
+  const date = document.createElement("time");
+  date.className = "history-record-date";
+  date.dateTime = formatExactHistoryDateTime(item.ts || item.createdAt || item.decidedAt || item.time).replace(" ", "T");
+  date.textContent = `${t("history_date_label")}: ${formatExactHistoryDateTime(item.ts || item.createdAt || item.decidedAt || item.time)}`;
+  record.append(heading, details, date);
+  list.appendChild(record);
+ });
+}
+
+function setHistoryFilter(filter) {
+ const allowed = new Set(["all", "deposit", "withdraw", "booking"]);
+ const page = document.getElementById("historyPage");
+ if (!page || !allowed.has(filter)) return;
+ page.dataset.activeFilter = filter;
+ renderHistoryRecords();
+}
+
 function syncUserUI() {
  const user = getActiveUser();
  const headerAuthBtn = document.getElementById("headerAuthBtn");
@@ -6318,13 +6562,7 @@ function syncUserUI() {
   }
  }
 
- const histList = document.getElementById("historyList");
- if (histList) {
-  const items = user?.history || [];
-  histList.innerHTML = items.length
-   ? items.map((h) => `<div class="history-item"><span>${escapeHtml(h.text)}</span><span class="small muted">${escapeHtml(h.ts || "")}</span></div>`).join("")
-   : `<div class="small muted">No activity history yet.</div>`;
- }
+ renderHistoryRecords(user);
 
  renderSupportMessages();
 }

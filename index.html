@@ -55,10 +55,10 @@
   </div>
   <div class="top-actions">
    <select id="language" class="lang-select" aria-label="Language" data-i18n-aria-label="language_label" onchange="changeLanguage(this.value)">
-    <option value="en">English</option>
-    <option value="my">မြန်မာ (MY)</option>
-    <option value="th">ไทย (TH)</option>
-    <option value="zh">中文 (ZH)</option>
+    <option value="en">EN</option>
+    <option value="my">MY</option>
+    <option value="th">TH</option>
+    <option value="zh">ZH</option>
    </select>
    <button type="button" class="icon-btn" onclick="toggleTheme()" title="Theme" data-i18n-title="theme_label">
     <svg class="outline-icon" viewBox="0 0 24 24">
@@ -158,7 +158,6 @@
    <div class="finance-terminal-heading">
     <div>
      <h1 data-i18n="nav_finance">Finance Trend</h1>
-     <p class="finance-simulation-disclosure" data-i18n="finance_terminal_disclosure">Simulated, platform-controlled prices · virtual points only · not live exchange prices or real-money trading.</p>
     </div>
     <div class="finance-terminal-market">
      <label class="finance-symbol-select">
@@ -394,28 +393,27 @@
      <h2 id="taskWallet">$0.00</h2>
     </div>
     <div class="stat">
-     <div class="small muted" data-i18n="stat_profit">Cycle Profit</div>
+     <div class="small muted" data-i18n="stat_profit">Profit</div>
      <h2 id="taskProfit">$0.00</h2>
     </div>
     <div class="stat">
-     <div class="small muted" data-i18n="stat_pending_box">Profit Box (Pending)</div>
+     <div class="small muted" data-i18n="stat_pending_box">Profit Box</div>
      <h2 id="taskPendingProfit">$0.00</h2>
     </div>
     <div class="stat">
-     <div class="small muted" data-i18n="stat_orders">Completed Orders</div>
+     <div class="small muted" data-i18n="stat_orders">Completed</div>
      <h2 id="taskOrdersText">0/30</h2>
     </div>
    </div>
 
    <div class="panel" style="text-align:center">
     <h3 data-i18n="booking_center_title">Booking Order</h3>
-    <p class="small muted" style="margin-top:4px" data-i18n="booking_center_sub">Click here to start completing 30 bookings  &amp; Claim your Booking</p>
 
     <div id="orderCircle" class="order-circle"><span>0/30</span></div>
     <div id="pendingProfitNoticeBox" class="pending-profit-banner hidden"></div>
 
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
-     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking </button>
+     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking</button>
      <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed</div>
     </div>
     <div id="bookingEligibilityMsg" class="small muted" role="status" aria-live="polite" style="margin-top:8px;display:none;"></div>
@@ -429,6 +427,12 @@
    <div class="panel">
     <div class="section-head">
      <h2 data-i18n="history_title">Activity &amp; Order History</h2>
+    </div>
+    <div id="historyFilterTabs" class="history-filter-tabs" role="tablist" aria-label="History filters">
+     <button type="button" class="history-filter-tab active" role="tab" aria-selected="true" data-history-filter="all" onclick="setHistoryFilter('all')" data-i18n="history_filter_all">All</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="deposit" onclick="setHistoryFilter('deposit')" data-i18n="history_filter_deposits">Deposits</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="withdraw" onclick="setHistoryFilter('withdraw')" data-i18n="history_filter_withdrawals">Withdrawals</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="booking" onclick="setHistoryFilter('booking')" data-i18n="history_filter_bookings">Booking</button>
     </div>
     <div id="historyList" class="history-list"></div>
    </div>
@@ -1068,7 +1072,7 @@
     <div id="bookingHotelCommission" class="small" style="margin-bottom:10px;"></div>
     <div id="bookingLuckyStatus" class="small" role="status" style="display:none;margin-bottom:10px;"></div>
     <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
-    <div id="bookingStarGroup" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
+    <div id="bookingStarGroup" role="radiogroup" aria-label="Star rating" aria-describedby="bookingValidationWarning" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
      <button type="button" class="btn btn-sm" onclick="setBookingStar(1)" aria-label="1 star" aria-pressed="false">★</button>
      <button type="button" class="btn btn-sm" onclick="setBookingStar(2)" aria-label="2 stars" aria-pressed="false">★</button>
      <button type="button" class="btn btn-sm" onclick="setBookingStar(3)" aria-label="3 stars" aria-pressed="false">★</button>
@@ -1077,34 +1081,32 @@
     </div>
     <button id="bookingReviewToggle" type="button" class="btn btn-secondary" onclick="toggleBookingPresetList()" data-i18n="booking_good_reviews">Good reviews</button>
     <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
+    <label for="bookingCommentInput" data-i18n="booking_comment_label" style="display:block;margin-top:10px;font-weight:700;">Review comment</label>
+    <textarea id="bookingCommentInput" rows="3" required data-i18n-placeholder="booking_comment_placeholder" placeholder="Choose a review or write your own" oninput="updateBookingComment(this.value)" aria-describedby="bookingValidationWarning"></textarea>
+    <div id="bookingValidationWarning" class="error-text" role="status" aria-live="polite"></div>
    </div>
    <div id="centerOrderErr" class="error-text"></div>
    <div id="bookingProcessingState" class="small muted" role="status" aria-live="polite" style="display:none;margin-top:10px;"></div>
    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
     <button type="button" class="btn btn-secondary" onclick="cancelCenterOrderModal()" data-i18n="btn_cancel">Cancel</button>
-    <button type="button" class="btn btn-success" onclick="submitCenterOrder()" data-i18n="btn_confirm_booking">Confirm Booking</button>
+    <button type="button" id="bookingConfirmButton" class="btn btn-success" onclick="submitCenterOrder()" data-i18n="booking_confirm_button" disabled>Confirm Booking</button>
    </div>
   </div>
  </div>
 
  <div id="bookingSuccessModal" class="modal-backdrop hidden">
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bookingSuccessTitle">
+  <div class="modal-card booking-success-card" role="dialog" aria-modal="true" aria-labelledby="bookingSuccessTitle">
    <div class="modal-header">
     <h3 id="bookingSuccessTitle" data-i18n="booking_success_title">Congratulations!</h3>
-    <button type="button" class="close-x" onclick="closeModal('bookingSuccessModal')">✕</button>
    </div>
    <div id="bookingSuccessHotel" style="font-weight:700;margin-bottom:8px;"></div>
    <div id="bookingSuccessOrder" class="small muted" style="margin-bottom:4px;"></div>
    <div id="bookingSuccessAmount" class="small" style="margin-bottom:10px;"></div>
    <div id="bookingSuccessGuidance" class="small" role="status" style="display:none;margin-bottom:12px;"></div>
-   <div style="display:flex;gap:10px;justify-content:flex-end;">
-    <button type="button" class="btn btn-secondary" onclick="closeModal('bookingSuccessModal')" data-i18n="booking_done">Done</button>
-    <button type="button" class="btn btn-success" onclick="continueToNextBooking()" data-i18n="booking_next">Next booking</button>
-   </div>
   </div>
  </div>
 
- <div id="bookingErrorModal" class="modal-backdrop hidden">
+ <div id="bookingErrorModal" class="modal-backdrop hidden booking-modal-backdrop">
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bookingErrorTitle">
    <div class="modal-header">
     <h3 id="bookingErrorTitle" data-i18n="booking_error_title">Booking could not be saved</h3>

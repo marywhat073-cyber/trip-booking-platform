@@ -122,10 +122,10 @@
  if (!select) return;
 
  const options = document.createDocumentFragment();
- languages.forEach(({ code, name, flag, region }) => {
+ languages.forEach(({ code, flag, region }) => {
   const option = document.createElement("option");
   option.value = code;
-  option.textContent = `${flag} ${code.toUpperCase()} · ${name} · ${region}`;
+  option.textContent = `${flag} ${code.toUpperCase()}`;
   option.dataset.regionCode = region;
   options.appendChild(option);
  });

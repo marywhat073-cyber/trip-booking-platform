@@ -72,7 +72,10 @@ body {
  padding: 7px 10px; border-radius: 8px; border: 1px solid var(--fb-border);
  background: var(--fb-surface); color: var(--fb-text); font-weight: 600; font-size: 13px;
 }
-.lang-select { max-width: min(210px, 42vw); }
+.lang-select {
+ flex: 0 1 112px; width: 112px; min-width: 0; max-width: min(112px, 42vw);
+ box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
 .icon-btn {
  border: 1px solid var(--fb-border); background: var(--fb-surface); color: var(--fb-text);
  border-radius: 8px; padding: 7px 10px; cursor: pointer; font-weight: 700; font-size: 13px;
@@ -420,6 +423,33 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
  background: var(--fb-surface); border: 1px solid var(--fb-border); border-radius: 10px;
  padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13.5px;
 }
+.history-filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.history-filter-tab {
+ border: 1px solid var(--fb-border); border-radius: 999px; padding: 8px 14px;
+ background: var(--fb-surface); color: var(--fb-muted); font: inherit; font-size: 13px;
+ font-weight: 700; cursor: pointer; transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.history-filter-tab.active { border-color: var(--fb-primary); background: var(--fb-primary); color: #fff; }
+.history-record {
+ display: grid; gap: 8px; padding: 12px; border: 1px solid var(--fb-border);
+ border-radius: 10px; background: var(--fb-surface); min-width: 0;
+}
+.history-record-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.history-record-type, .history-record-status {
+ display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 9px;
+ font-size: 12px; font-weight: 700;
+}
+.history-record-type { background: rgba(24, 119, 242, 0.12); color: var(--fb-primary); }
+.history-record-status--approved { background: rgba(66, 183, 42, 0.14); color: var(--fb-success); }
+.history-record-status--pending, .history-record-status--partial { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.history-record-status--rejected { background: rgba(228, 30, 63, 0.12); color: var(--fb-danger); }
+.history-record-details { display: grid; gap: 4px; overflow-wrap: anywhere; font-size: 13.5px; }
+.history-record-amount { font-weight: 700; }
+.history-record-date { color: var(--fb-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+ .history-filter-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .history-filter-tab { padding-inline: 8px; }
+}
 
 .support-chat-card {
  background: var(--fb-card); border: 1px solid var(--fb-border); border-radius: 14px;
@@ -731,6 +761,28 @@ body.platform-dialog-open { overflow: hidden; }
  max-height: 90vh; overflow-y: auto;
 }
 .modal-card.wide-modal { max-width: 820px; }
+.booking-modal-backdrop { animation: booking-modal-fade-in 180ms ease-out; }
+.booking-modal-backdrop.is-closing { animation: booking-modal-fade-out 160ms ease-in forwards; }
+.booking-modal-backdrop .modal-card { animation: booking-card-enter 180ms ease-out; }
+.booking-modal-backdrop.is-closing .modal-card { animation: booking-card-exit 160ms ease-in forwards; }
+.booking-success-card { border-color: var(--fb-success); box-shadow: 0 18px 48px rgba(22, 163, 74, 0.24); }
+#bookingCommentInput {
+ display: block; width: 100%; margin-top: 6px; padding: 10px 12px;
+ border: 1px solid var(--fb-border); border-radius: 8px; background: var(--fb-surface);
+ color: var(--fb-text); font: inherit; resize: vertical;
+}
+#bookingStarGroup.has-validation-error { outline: 2px solid var(--fb-danger); outline-offset: 3px; border-radius: 8px; }
+#bookingCommentInput.has-validation-error { border-color: var(--fb-danger); outline: 2px solid var(--fb-danger); }
+#bookingValidationWarning { min-height: 18px; }
+#bookingConfirmButton:disabled { opacity: 0.48; filter: saturate(0.55); cursor: not-allowed; box-shadow: none; }
+#bookingConfirmButton:not(:disabled) { box-shadow: 0 0 0 2px rgba(66, 183, 42, 0.22); }
+@keyframes booking-modal-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes booking-modal-fade-out { to { opacity: 0; } }
+@keyframes booking-card-enter { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes booking-card-exit { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+ .booking-modal-backdrop, .booking-modal-backdrop .modal-card { animation-duration: 1ms; }
+}
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .close-x { background: none; border: none; color: var(--fb-muted); font-size: 20px; cursor: pointer; }
 .field { margin-bottom: 11px; }
@@ -769,9 +821,15 @@ body.platform-dialog-open { overflow: hidden; }
  background: var(--fb-surface);
 }
 .auth-phone-input .country-code-select {
- flex: 0 0 142px;
- width: 142px;
- padding: 9px 7px;
+ flex: 0 0 124px;
+ width: 124px;
+ max-width: 124px;
+ min-width: 0;
+ box-sizing: border-box;
+ overflow: hidden;
+ text-overflow: ellipsis;
+ white-space: nowrap;
+ padding: 8px 6px;
  border: 0;
  border-right: 1px solid var(--fb-border);
  border-radius: 0;
@@ -845,7 +903,7 @@ body.platform-dialog-open { overflow: hidden; }
  .lang-select { padding: 5px 6px; font-size: 11.5px; }
  .icon-btn { padding: 6px 8px; font-size: 12px; }
  .topbar .btn-sm { padding: 6px 8px; font-size: 11.5px; white-space: nowrap; }
- .auth-phone-input .country-code-select { flex-basis: 126px; width: 126px; font-size: 12px; }
+ .auth-phone-input .country-code-select { flex-basis: 124px; width: 124px; font-size: 12px; }
  .hero h1 { font-size: 20px; }
  .fx-canvas-box { height: 210px; }
  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1085,7 +1143,7 @@ body.platform-dialog-open { overflow: hidden; }
  .bottom-nav button { min-width: 0; padding: 5px 1px; font-size: 9px; }
  .bottom-nav button .outline-icon { width: 19px; height: 19px; }
  .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
- .lang-select { width: 112px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+ .lang-select { max-width: min(112px, 34vw); }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }
 }
