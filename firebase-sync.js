@@ -629,6 +629,24 @@
   }
  }
 
+ async function appendChatMessage(uid, message) {
+  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+  if (!db || !uid || !message?.id || !preparedUid || !authUser || authUser.uid !== preparedUid) {
+   throw new Error("Chat message sync is unavailable.");
+  }
+  if (!preparedStaff && uid !== preparedUid) {
+   throw new Error("Cannot write to another user's chat.");
+  }
+
+  const result = await db.ref(`conversations/${uid}`).transaction((current) => {
+   const messages = conversationArray(current);
+   if (messages.some((item) => item.id === message.id)) return messages;
+   return [...messages, message];
+  });
+  if (!result.committed) throw new Error("Chat message was not committed.");
+  return conversationArray(result.snapshot.val());
+ }
+
  function installSaveHook() {
   const original = window.saveState;
   if (typeof original !== "function" || original.__tbScopedFirebaseHooked) return;
@@ -645,6 +663,7 @@
  window.TB_CONNECT_SCOPED_USER = connect;
  window.TB_DISCONNECT_SCOPED_USER = disconnect;
  window.TB_FLUSH_SCOPED_FIREBASE_WRITES = flushWrites;
+ window.TB_APPEND_SCOPED_CHAT_MESSAGE = appendChatMessage;
  window.TB_SCOPED_FIREBASE_READY = Boolean(db);
 
  installSaveHook();

@@ -5241,7 +5241,7 @@ function renderChatMessageImage(message) {
 window.normalizeChatMessage = normalizeChatMessage;
 window.normalizeChatMessages = normalizeChatMessages;
 
-async function compressUploadImage(file, maxDimension = 1600) {
+async function compressUploadImage(file, maxDimension = 1600, quality = 0.84) {
  if (!file || !/^image\//i.test(file.type || "")) {
   throw new Error("image_processing_failed");
  }
@@ -5273,7 +5273,7 @@ async function compressUploadImage(file, maxDimension = 1600) {
    canvas.height = height;
    context.clearRect(0, 0, width, height);
    context.drawImage(image, 0, 0, width, height);
-   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", Math.max(0.45, 0.84 - attempt * 0.06)));
+   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", Math.max(0.45, quality - attempt * 0.06)));
    if (!blob) throw new Error("image_processing_failed");
    if (blob.size <= MAX_STORED_IMAGE_BYTES) return blob;
    width = Math.max(1, Math.round(width * 0.8));
@@ -5692,26 +5692,16 @@ function insertBankCardToChat(role, accId) {
   }
 }
 
-async function createChatPhotoMessage(user, role, file) {
- const blob = await compressUploadImage(file, 1600);
- const message = {
+async function createChatPhotoMessage(role, file) {
+ const blob = await compressUploadImage(file, 1024, 0.78);
+ return {
   id: makePlatformEventId("MSG"),
   sender: role === "admin" ? "admin" : "user",
   text: "",
   type: "image",
+  photoDataUrl: await blobToDataUrl(blob),
   time: nowTimeStr()
  };
- if (user.firebaseUid && firebaseStorage()) {
-  try {
-   message.photoStoragePath = await uploadPrivateImage(user.firebaseUid, "chat", blob);
-  } catch (error) {
-   console.warn("Private chat image upload failed; keeping the compressed image in the chat message instead:", error);
-   message.photoDataUrl = await blobToDataUrl(blob);
-  }
- } else {
-  message.photoDataUrl = await blobToDataUrl(blob);
- }
- return message;
 }
 
 function setChatPhotoUploadState(role, uploading) {
@@ -5740,22 +5730,35 @@ function setChatPhotoUploadState(role, uploading) {
 
 async function persistChatPhotoMessage(user, role, file) {
  const previousMessages = normalizeChatMessages(appState.messages[user.id] || []);
- const message = await createChatPhotoMessage(user, role, file);
+ const message = await createChatPhotoMessage(role, file);
  appState.messages[user.id] = [...previousMessages, message];
  if (saveState() === false) {
   appState.messages[user.id] = previousMessages;
   throw new Error("image_upload_failed");
  }
+
+ let writePromise;
  try {
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
+  writePromise = user.firebaseUid && typeof window.TB_APPEND_SCOPED_CHAT_MESSAGE === "function"
+   ? window.TB_APPEND_SCOPED_CHAT_MESSAGE(user.firebaseUid, message)
+   : typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+    ? window.TB_FLUSH_SCOPED_FIREBASE_WRITES()
+    : Promise.resolve();
  } catch (error) {
-  console.error("Could not sync chat photo message:", error);
-  appState.messages[user.id] = previousMessages;
-  saveState();
-  throw new Error("image_upload_failed");
+  writePromise = Promise.reject(error);
  }
+
+ let timeoutId;
+ const timeout = new Promise((_, reject) => {
+  timeoutId = window.setTimeout(() => reject(new Error("image_upload_failed")), 10000);
+ });
+ Promise.race([Promise.resolve(writePromise), timeout])
+  .catch((error) => {
+   console.error("Could not sync chat photo message:", error);
+   showPlatformToast(t("image_upload_title"), t("image_upload_failed"));
+  })
+  .finally(() => window.clearTimeout(timeoutId));
+
  return message;
 }
 
