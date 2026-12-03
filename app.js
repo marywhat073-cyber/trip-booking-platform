@@ -628,7 +628,7 @@ const I18N = {
   btn_send: "ပို့မည်",
   stat_wallet: "ပိုက်ဆံအိတ် လက်ကျန်ငွေ",
   stat_profit: "အမြတ်",
-  stat_pending_box: "အမြတ်သေတ္တာ",
+  stat_pending_box: "အနှုတ်ဒေါ်လာ",
   stat_orders: "ပြီးစီး",
   booking_center_title: "ဘိုကင်အော်ဒါ",
   btn_start_order: "ဘိုကင်ရယူရန်",
@@ -695,7 +695,7 @@ const I18N = {
   th_user: "အသုံးပြုသူ",
   th_balance: "လက်ကျန်ငွေ ($)",
   th_negative: "အနှုတ် ($)",
-  th_profit_box: "အမြတ်သေတ္တာ ($)",
+  th_profit_box: "အနှုတ်ဒေါ်လာ ($)",
   th_rules: "ဖမ်းထားသော အော်ဒါများ",
   th_order: "အော်ဒါ",
   th_status: "အခြေအနေ",
@@ -780,7 +780,7 @@ const I18N = {
   finance_signin: "Virtual points အသုံးပြုရန် အကောင့်ဝင်ပါ။",
   verification_status_unverified: "အကောင့်ကို အတည်မပြုရသေးပါ",
   verification_privacy_note: "လုံခြုံရေးအတွက် မှတ်ပုံတင်စာရွက်စာတမ်းများကို ဤ chat တွင် မတင်ပါနှင့်။",
-  verification_contact_button: "အကောင့်အတည်ပြုခြင်းအတွက် Customer Service ကို ဆက်သွယ်ရန်"
+  verification_contact_button: "အကောင့်အတည်ပြုရန် တောင်းဆိုမည်"
  },
  en: {
   app_title: "Trip Booking — Real-Time Platform",
@@ -863,7 +863,7 @@ const I18N = {
   btn_send: "Send",
   stat_wallet: "Wallet Balance",
   stat_profit: "Profit",
-  stat_pending_box: "Profit Box",
+  stat_pending_box: "Shortfall",
   stat_orders: "Completed",
   booking_center_title: "Booking Order",
   btn_start_order: "Get Booking",
@@ -930,7 +930,7 @@ const I18N = {
   th_user: "User",
   th_balance: "Balance ($)",
   th_negative: "Negative ($)",
-  th_profit_box: "Profit Box ($)",
+  th_profit_box: "Shortfall ($)",
   th_rules: "Catch Rules",
   th_order: "Order",
   th_status: "Status",
@@ -1015,7 +1015,7 @@ const I18N = {
   finance_signin: "Sign in to use virtual points.",
   verification_status_unverified: "Account not verified",
   verification_privacy_note: "For your safety, do not upload identity documents in this chat.",
-  verification_contact_button: "Contact Customer Service about verification"
+  verification_contact_button: "Request verification"
  },
  th: {
   app_title: "Trip Booking — Real-Time Platform",
@@ -1847,7 +1847,7 @@ document.addEventListener("submit", (event) => {
  event.stopImmediatePropagation();
 }, true);
 
-const CHECKIN_REWARDS = [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5];
+const CHECKIN_REWARDS = [10, 20, 30, 40, 60, 90, 150];
 const VIP_LEVELS = [
  { name: "VIP 1", threshold: 0, bonusPerBlock: 1 },
  { name: "VIP 2", threshold: 500, bonusPerBlock: 2 },
@@ -2220,7 +2220,7 @@ function updateProfileRewardUI(user) {
    const day = index + 1;
    const claimed = withinResetWindow && day <= (Number(checkin.streakDay) || 0);
    const current = day === nextDay;
-   return `<span class="checkin-day${claimed ? " is-claimed" : ""}${current ? " is-current" : ""}">${escapeHtml(t("checkin_day_short").replace("{day}", String(day)))}</span>`;
+   return `<span class="checkin-day${claimed ? " is-claimed" : ""}${current ? " is-current" : ""}"><strong>${escapeHtml(t("checkin_day_short").replace("{day}", String(day)))}</strong><small>$${CHECKIN_REWARDS[index].toFixed(2)}</small></span>`;
   }).join("");
  }
  if (creditLabel) creditLabel.textContent = `$${credits.toFixed(2)}`;
@@ -3547,6 +3547,7 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
    negativeAmount: 0,
    profitBox: 0,
    cycleProfit: 0,
+   bookingProfitTotal: 0,
    completedOrders: 0,
    isPlacingOrder: false,
    suspended: false,
@@ -3742,6 +3743,7 @@ async function registerUser() {
    negativeAmount: 0,
    profitBox: 0,
    cycleProfit: 0,
+   bookingProfitTotal: 0,
    completedOrders: 0,
    isPlacingOrder: false,
    suspended: false,
@@ -4217,7 +4219,107 @@ function getStarComments(starNum, lang = getBookingLang()) {
 
 function getBookingHotelForOrder(user, orderNum) {
   const nameLength = String(user?.name || "").length;
-  return HOTELS_CATALOG[(orderNum * 7 + nameLength) % HOTELS_CATALOG.length] || HOTELS_CATALOG[0];
+  const hotel = HOTELS_CATALOG[(orderNum * 7 + nameLength) % HOTELS_CATALOG.length] || HOTELS_CATALOG[0];
+  const capital = getBookingCapital(user);
+  return {
+   ...hotel,
+   price: Number((Math.max(0, Number(hotel.price) || 0) * capital / 39500).toFixed(2))
+  };
+}
+
+function getBookingCapital(user) {
+ const savedCapital = Number(user?.bookingCapital);
+ if (Number.isFinite(savedCapital) && savedCapital > 0) {
+  return Math.min(10000, Math.max(100, savedCapital));
+ }
+ const balance = Number(user?.balance) || 0;
+ return Math.min(10000, Math.max(100, balance));
+}
+
+function getUserBookingProfitTotal(user) {
+ const records = new Map();
+ const history = [
+  ...(Array.isArray(user?.bookingProfitHistory) ? user.bookingProfitHistory : []),
+  ...(Array.isArray(user?.profitHistory) ? user.profitHistory : [])
+ ];
+ history.forEach((item, index) => {
+  const key = item?.id || `${item?.ts || item?.createdAt || ""}|${item?.text || ""}|${item?.amount ?? item?.profit ?? index}`;
+  if (!records.has(key)) records.set(key, Math.max(0, Number(item?.amount ?? item?.profit) || 0));
+ });
+ const historyTotal = [...records.values()].reduce((total, amount) => total + amount, 0);
+ return Math.max(
+  Number(user?.bookingProfitTotal) || 0,
+  Number(user?.cycleProfit) || 0,
+  historyTotal
+ );
+}
+
+function appendBookingProfitRecord(user, { orderNum, hotelName, profit, shortfall = 0, recordId = "" }) {
+ const timestamp = formatExactHistoryDateTime(new Date());
+ const id = recordId || `BOOKING-${user.id}-${Date.now()}-${orderNum}`;
+ const amount = Math.max(0, Number(profit) || 0);
+ const debt = Math.max(0, Number(shortfall) || 0);
+ const priorTotal = Math.max(
+  Number(user.bookingProfitTotal) || 0,
+  Math.max(0, (Number(user.cycleProfit) || 0) - amount),
+  getUserBookingProfitTotal({ ...user, cycleProfit: 0 })
+ );
+ const record = {
+  id,
+  type: debt > 0 ? "order_shortfall" : "profit",
+  orderNum,
+  hotelName,
+  amount,
+  shortfall: debt,
+  ts: timestamp,
+  text: debt > 0
+   ? formatBookingMessage("booking_shortfall_history", { order: orderNum, amount: formatMoney(debt) })
+   : formatBookingMessage("booking_history_completed", {
+     order: orderNum,
+     hotel: hotelName,
+     amount: formatMoney(amount)
+    })
+ };
+ user.profitHistory = Array.isArray(user.profitHistory) ? user.profitHistory : [];
+ user.bookingProfitHistory = Array.isArray(user.bookingProfitHistory) ? user.bookingProfitHistory : [];
+ user.profitHistory.unshift(record);
+ if (user.bookingProfitHistory !== user.profitHistory) user.bookingProfitHistory.unshift(record);
+ user.bookingProfitTotal = Number((priorTotal + amount).toFixed(2));
+ return record;
+}
+
+function addPendingBookingShortfallRecord(user, heldOrder) {
+ const shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
+ if (!shortfall) return null;
+ const record = {
+  id: `BOOKING-HOLD-${user.id}-${Date.now()}-${heldOrder.orderNum}`,
+  type: "order_shortfall",
+  status: "pending",
+  orderNum: heldOrder.orderNum,
+  hotelName: heldOrder.hotelName,
+  amount: 0,
+  shortfall,
+  ts: formatExactHistoryDateTime(new Date()),
+  text: formatBookingMessage("booking_shortfall_history", {
+   order: heldOrder.orderNum,
+   amount: formatMoney(shortfall)
+  })
+ };
+ user.profitHistory = Array.isArray(user.profitHistory) ? user.profitHistory : [];
+ user.bookingProfitHistory = Array.isArray(user.bookingProfitHistory) ? user.bookingProfitHistory : [];
+ user.history = Array.isArray(user.history) ? user.history : [];
+ user.profitHistory.unshift(record);
+ if (user.bookingProfitHistory !== user.profitHistory) user.bookingProfitHistory.unshift(record);
+ user.history.unshift(record);
+ return record;
+}
+
+function removePendingBookingShortfallRecord(user, heldOrder) {
+ const id = heldOrder?.historyRecordId;
+ if (!user || !id) return;
+ ["profitHistory", "bookingProfitHistory", "history"].forEach((key) => {
+  if (Array.isArray(user[key])) user[key] = user[key].filter((item) => item?.id !== id);
+ });
 }
 
 function formatBookingMessage(key, values = {}) {
@@ -4230,9 +4332,10 @@ function formatBookingMessage(key, values = {}) {
 function getBookingEligibilityMessageKey(user, hotel) {
   if (!user) return "booking_start_login";
   const balance = Number(user.balance);
-  if ((Number(user.negativeAmount) || 0) > 0 || (Number.isFinite(balance) && balance < 0)) {
+  if ((Number(user.negativeAmount) || 0) > 0) {
     return "booking_start_negative";
   }
+  if (!(Number(user.bookingCapital) >= 100) && balance < 100) return "booking_start_min_capital";
   if (!Number.isFinite(balance) || balance <= 0) return "booking_start_zero";
   const amount = Number(hotel?.price) || 0;
   if (balance < amount) return "booking_start_insufficient";
@@ -4559,7 +4662,8 @@ function syncBookingCycleUI() {
     const heldOrderNum = Number(heldOrder.orderNum) || completedOrders + 1;
     const heldHotel = HOTELS_CATALOG.find((item) => String(item.id) === String(heldOrder.hotelId))
       || getBookingHotelForOrder(user, heldOrderNum);
-    holdSummary.textContent = `#${heldOrderNum}/30 · ${heldOrder.hotelName || heldHotel.name}`;
+    const shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
+    holdSummary.textContent = `#${heldOrderNum}/30 · ${heldOrder.hotelName || heldHotel.name}${shortfall > 0 ? ` · ${t("stat_pending_box")}: ${formatMoney(shortfall)}` : ""}`;
   }
   if (eligibilityMsg) {
     eligibilityMsg.style.display = eligibilityKey ? "block" : "none";
@@ -4639,10 +4743,15 @@ async function triggerGetOrder() {
  if (eligibilityKey) return;
 
  const rule = Array.isArray(user.catchRules)
-  ? user.catchRules.find((r) => !r.used && Number(r.orderNum) === nextOrderNum)
+  ? user.catchRules.find((r) => !r.used
+   && r.id
+   && Number(r.orderNum) === nextOrderNum
+   && (r.negAmount == null || (Number.isFinite(Number(r.negAmount)) && Number(r.negAmount) >= 0))
+   && (r.profit == null || (Number.isFinite(Number(r.profit)) && Number(r.profit) >= 0)))
   : null;
 
- const tierInfo = getTierProfitForBalance(user.balance, nextOrderNum, user.cycleProfit || 0);
+ const capital = getBookingCapital(user);
+ const tierInfo = getTierProfitForBalance(capital, nextOrderNum, user.cycleProfit || 0);
  const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
  const orderNeg = rule ? Number(rule.negAmount || 0) : 0;
  const hotelIndex = Math.max(0, Number(String(hotel.id || "").replace(/\D/g, "")) - 1);
@@ -4650,6 +4759,7 @@ async function triggerGetOrder() {
  pendingOrderDraft = {
   orderNum: nextOrderNum,
   hotel,
+  capital,
   amount: Number(hotel.price) || 0,
   profit: orderProfit,
   negAmount: orderNeg,
@@ -4663,11 +4773,14 @@ async function triggerGetOrder() {
    hotelId: hotel.id,
    hotelName: hotel.name,
    amount: Number(hotel.price) || 0,
+   capital,
    profit: orderProfit,
    negAmount: orderNeg,
    ruleId: rule.id,
    createdAt: Date.now()
   };
+  const pendingShortfallRecord = addPendingBookingShortfallRecord(user, user.pendingLuckyOrder);
+  if (pendingShortfallRecord) user.pendingLuckyOrder.historyRecordId = pendingShortfallRecord.id;
  }
 
  const titleEl = document.getElementById("centerOrderTitle");
@@ -4722,10 +4835,16 @@ async function triggerGetOrder() {
  }
 }
 
-function cancelCenterOrderModal() {
+function cancelCenterOrderModal(preserveLuckyOrder = false) {
  if (bookingSubmissionInProgress) return;
  const wasHeldOrder = Boolean(pendingOrderDraft?.luckyOrder);
+ const user = getActiveUser();
  pendingOrderDraft = null;
+ if (wasHeldOrder && !preserveLuckyOrder && user?.pendingLuckyOrder) {
+  removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
+  delete user.pendingLuckyOrder;
+  saveState();
+ }
  resetBookingReviewSelection();
  document.getElementById("bookingReviewFields")?.classList.remove("hidden");
  const confirmButton = document.getElementById("bookingConfirmButton");
@@ -4753,14 +4872,21 @@ function cancelPendingLuckyOrder() {
   cancelCenterOrderModal();
   return;
  }
+ const user = getActiveUser();
+ if (user?.pendingLuckyOrder) {
+  removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
+  delete user.pendingLuckyOrder;
+  saveState();
+ }
  resetBookingReviewSelection();
+ syncUserUI();
  syncBookingCycleUI();
 }
 
 function confirmPendingLuckyOrder() {
  const user = getActiveUser();
  if (!user?.pendingLuckyOrder) return;
- cancelCenterOrderModal();
+ cancelCenterOrderModal(true);
  showPage("supportPage");
  openSupportConversation();
  renderSupportMessages();
@@ -4820,6 +4946,28 @@ async function submitCenterOrder() {
  syncBookingCycleUI();
 
  await new Promise((resolve) => setTimeout(resolve, 900));
+ const availableBalance = Number(user.balance) || 0;
+ if (availableBalance < draft.amount || (Number(user.negativeAmount) || 0) > 0) {
+  bookingSubmissionInProgress = false;
+  if (processingEl) {
+   processingEl.style.display = "none";
+   processingEl.textContent = "";
+  }
+  document.querySelectorAll("#centerOrderModal button").forEach((button) => {
+   button.disabled = false;
+  });
+  if (errEl) {
+   const eligibilityKey = getBookingEligibilityMessageKey(user, draft.hotel);
+   errEl.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
+    ? formatBookingMessage(eligibilityKey, {
+      amount: formatMoney(draft.amount),
+      balance: formatMoney(user.balance)
+     })
+    : t(eligibilityKey || "booking_start_negative");
+  }
+  syncBookingCycleUI();
+  return;
+ }
  const userSnapshot = JSON.parse(JSON.stringify(user));
  const luckyEventsSnapshot = Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents.slice() : [];
  const bookingHistorySnapshot = Array.isArray(bookingCycle.historyRecords) ? bookingCycle.historyRecords.slice() : [];
@@ -4827,24 +4975,30 @@ async function submitCenterOrder() {
  const previousNegativeAmount = Number(user.negativeAmount) || 0;
  const earnedProfit = Number(draft.profit) || 0;
  try {
-  user.balance = Number((Number(user.balance || 0) + earnedProfit).toFixed(2));
+  const bookingCapital = Number(user.bookingCapital) > 0
+   ? getBookingCapital(user)
+   : Math.min(10000, Math.max(100, Number(draft.capital) || getBookingCapital(user)));
+  user.bookingCapital = bookingCapital;
+  user.balance = Number(Math.max(0, Number(user.balance || 0) - Number(draft.amount || 0) + earnedProfit).toFixed(2));
   user.cycleProfit = Number((Number(user.cycleProfit || 0) + earnedProfit).toFixed(2));
   user.completedOrders = (Number(user.completedOrders) || 0) + 1;
   user.isPlacingOrder = false;
 
   if (Number(draft.negAmount) > 0) {
    user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + Number(draft.negAmount)).toFixed(2));
-   user.profitBox = Number(((Number(user.profitBox) || 0) + earnedProfit).toFixed(2));
    if (Number(user.negativeAmount) > previousNegativeAmount) playPlatformFeedback("minus", [65, 40, 65]);
-  }
-  if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
-   user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
-   user.profitBox = 0;
   }
 
   user.__tbLastBalance = user.balance;
   if (!Array.isArray(user.history)) user.history = [];
+  const profitRecord = appendBookingProfitRecord(user, {
+   orderNum: draft.orderNum,
+   hotelName: draft.hotel.name,
+   profit: earnedProfit,
+   shortfall: draft.negAmount
+  });
   user.history.unshift({
+   id: profitRecord.id,
    ts: formatExactHistoryDateTime(new Date()),
    text: formatBookingMessage("booking_history_completed", {
     order: draft.orderNum,
@@ -4908,7 +5062,7 @@ async function submitCenterOrder() {
  const box = document.getElementById("lastCompletedOrderBox");
  if (box) {
   box.classList.remove("hidden");
-  box.textContent = `${t("booking_success_title")} · ${draft.hotel.name} · +${formatMoney(earnedProfit)}`;
+  box.textContent = `#${draft.orderNum}/30 · ${draft.hotel.name} · +${formatMoney(earnedProfit)}`;
  }
  closeBookingModal("centerOrderModal");
  resetBookingReviewSelection();
@@ -4939,10 +5093,10 @@ async function submitCenterOrder() {
  }
  const guidanceEl = document.getElementById("bookingSuccessGuidance");
  if (guidanceEl) {
-  const hasNegativeBalance = (Number(user.negativeAmount) || 0) > 0;
-  const showLuckyGuidance = hasNegativeBalance || draft.luckyOrder;
+  const hasShortfall = (Number(user.negativeAmount) || 0) > 0;
+  const showLuckyGuidance = hasShortfall || draft.luckyOrder;
   guidanceEl.style.display = showLuckyGuidance ? "block" : "none";
-  guidanceEl.textContent = hasNegativeBalance
+  guidanceEl.textContent = hasShortfall
    ? formatBookingMessage("booking_success_negative", { amount: formatMoney(user.negativeAmount) })
    : draft.luckyOrder ? t("booking_success_lucky")
    : "";
@@ -6155,7 +6309,7 @@ function renderAdminUsers() {
  if (verificationFilter === "unverified") users = users.filter((u) => !isUserVerified(u));
 
  if (!users.length) {
-  tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center">No matching users.</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center">No matching users.</td></tr>`;
   return;
  }
 
@@ -6173,8 +6327,7 @@ function renderAdminUsers() {
      <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span><br/>
     </td>
     <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
-    <td><input id="admNeg_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
-    <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.profitBox || 0).toFixed(2)}" /></td>
+    <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
     <td><span class="small">${escapeHtml(rulesSummary)}</span></td>
     <td>
      <span class="small">${Math.min(30, Math.max(0, Number(u.completedOrders) || 0))}/30</span>
@@ -6204,11 +6357,9 @@ function adminSaveUserRow(userId) {
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
  const bal = Number(document.getElementById(`admBal_${userId}`)?.value);
- const neg = Number(document.getElementById(`admNeg_${userId}`)?.value);
  const box = Number(document.getElementById(`admBox_${userId}`)?.value);
  if (!Number.isNaN(bal)) u.balance = Number(bal.toFixed(2));
- if (!Number.isNaN(neg)) u.negativeAmount = Number(Math.max(0, neg).toFixed(2));
- if (!Number.isNaN(box)) u.profitBox = Number(Math.max(0, box).toFixed(2));
+ if (!Number.isNaN(box)) u.negativeAmount = Number(Math.max(0, box).toFixed(2));
  saveState();
  renderAdminAll();
  showCenterRoundedAlert("Saved", `Updated ${u.name}.`);
@@ -6294,8 +6445,10 @@ async function adminResetUserOrders(userId) {
  if (!user) return;
  const previous = JSON.parse(JSON.stringify(user));
  const heldRuleId = user.pendingLuckyOrder?.ruleId;
+ removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
  user.completedOrders = 0;
  user.cycleProfit = 0;
+ delete user.bookingCapital;
  delete user.pendingLuckyOrder;
  if (heldRuleId && Array.isArray(user.catchRules)) {
   user.catchRules = user.catchRules.filter((rule) => rule.id !== heldRuleId);
@@ -6350,6 +6503,10 @@ function confirmAutoCatchRule() {
   if (errEl) errEl.textContent = "Enter order number between 1 and 30.";
   return;
  }
+ if (!Number.isFinite(negAmount) || negAmount < 0 || !Number.isFinite(profit) || profit < 0) {
+  if (errEl) errEl.textContent = "Enter valid non-negative shortfall and profit amounts.";
+  return;
+ }
 
  u.catchRules = u.catchRules || [];
  u.catchRules.push({
@@ -6371,6 +6528,7 @@ async function deleteAutoCatchRule(userId, ruleId) {
  const previous = JSON.parse(JSON.stringify(u));
  u.catchRules = u.catchRules.filter((r) => r.id !== ruleId);
  if (u.pendingLuckyOrder?.ruleId === ruleId) {
+  removePendingBookingShortfallRecord(u, u.pendingLuckyOrder);
   delete u.pendingLuckyOrder;
  }
  try {
@@ -6396,22 +6554,40 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  const heldOrder = user?.pendingLuckyOrder;
  if (!user || !heldOrder || heldOrder.ruleId !== ruleId) return;
  const previous = JSON.parse(JSON.stringify(user));
+ const pendingHistoryId = heldOrder.historyRecordId || "";
  const profit = Math.max(0, Number(heldOrder.profit) || 0);
+ const amount = Math.max(0, Number(heldOrder.amount) || 0);
+ const shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
  const orderNum = Math.min(30, Math.max(1, Number(heldOrder.orderNum) || Number(user.completedOrders || 0) + 1));
  const hotelName = String(heldOrder.hotelName || "Hotel");
- user.balance = Number(((Number(user.balance) || 0) + profit).toFixed(2));
- user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
- user.completedOrders = Math.min(30, Math.max(0, Number(user.completedOrders) || 0) + 1);
- if (user.completedOrders >= 30 && (Number(user.profitBox) || 0) > 0 && (Number(user.negativeAmount) || 0) <= 0) {
-  user.balance = Number(((Number(user.balance) || 0) + Number(user.profitBox)).toFixed(2));
-  user.profitBox = 0;
+ const balance = Math.max(0, Number(user.balance) || 0);
+ if (balance < amount || (Number(user.negativeAmount) || 0) > 0) {
+  showCenterRoundedAlert("လက်ကျန် မလုံလောက်ပါ", `${hotelName} · ${formatMoney(amount)} · ${formatMoney(balance)}`, true);
+  return;
  }
+ const capital = Number(heldOrder.capital) > 0
+  ? getBookingCapital({ bookingCapital: heldOrder.capital })
+  : getBookingCapital(user);
+ user.bookingCapital = capital;
+ user.balance = Number(Math.max(0, balance - amount + profit).toFixed(2));
+ user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
+ user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + shortfall).toFixed(2));
+ user.completedOrders = Math.min(30, Math.max(0, Number(user.completedOrders) || 0) + 1);
  delete user.pendingLuckyOrder;
  const rule = (user.catchRules || []).find((item) => item.id === ruleId);
  if (rule) rule.used = true;
  user.__tbLastBalance = user.balance;
  user.history = Array.isArray(user.history) ? user.history : [];
+ removePendingBookingShortfallRecord(user, heldOrder);
+ const profitRecord = appendBookingProfitRecord(user, {
+  orderNum,
+  hotelName,
+  profit,
+  shortfall,
+  recordId: pendingHistoryId
+ });
  user.history.unshift({
+  id: profitRecord.id,
   ts: formatExactHistoryDateTime(new Date()),
   text: formatBookingMessage("booking_history_completed", {
    order: orderNum,
@@ -6434,6 +6610,11 @@ async function adminConfirmHeldOrder(userId, ruleId) {
   return;
  }
  syncAllUI();
+ const lastOrder = document.getElementById("lastCompletedOrderBox");
+ if (lastOrder) {
+  lastOrder.classList.remove("hidden");
+  lastOrder.textContent = `#${orderNum}/30 · ${hotelName} · +${formatMoney(profit)}`;
+ }
  renderAutoCatchRulesTable(user);
 }
 
@@ -6870,6 +7051,7 @@ function getHistoryRecords(user) {
 function getHistoryStatus(item, category) {
  const raw = String(item?.status || "").toLowerCase();
  const text = String(item?.text || item?.label || "").toLowerCase();
+ if (raw === "pending") return "pending";
  if (["rejected", "declined", "failed", "cancelled"].includes(raw) || /rejected|declined|ငြင်းပယ်|ပယ်ချ/.test(text)) return "rejected";
  if (raw === "partial" || text.includes("partial")) return "partial";
  if (["approved", "completed", "complete", "success", "accepted"].includes(raw) || /approved|completed|အောင်မြင်|ပြီးစီး/.test(text)) return "approved";
@@ -6924,6 +7106,13 @@ function renderHistoryRecords(user = getActiveUser()) {
    const sign = category === "withdraw" ? "-" : "+";
    amountLine.textContent = `${t("history_amount_label")}: ${sign}${formatMoney(Math.abs(amount))}`;
    details.appendChild(amountLine);
+  }
+  const shortfall = Math.max(0, Number(item.shortfall) || 0);
+  if (shortfall > 0) {
+   const shortfallLine = document.createElement("span");
+   shortfallLine.className = "history-record-amount";
+   shortfallLine.textContent = `${t("stat_pending_box")}: ${formatMoney(shortfall)}`;
+   details.appendChild(shortfallLine);
   }
   const itemText = String(item.text || item.label || "").trim();
   const hotelName = String(item.hotelName || item.hotel?.name || "").trim();
@@ -7000,9 +7189,7 @@ function syncUserUI() {
   if (idEl) idEl.textContent = user.accountId || user.id;
   if (phoneEl) phoneEl.textContent = user.phone || user.email || "-";
   if (balEl) {
-   balEl.textContent = hasPendingLuckyOrder
-    ? `-${formatMoney(Math.abs(Number(user.balance) || 0))}`
-    : formatMoney(user.balance);
+   balEl.textContent = formatMoney(Math.max(0, Number(user.balance) || 0));
    balEl.closest(".profile-info-box")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
   }
   if (invEl) invEl.textContent = user.inviteCode || "-";
@@ -7058,8 +7245,8 @@ function syncUserUI() {
 
  const ordersDone = user ? Math.min(30, Math.max(0, Number(user.completedOrders) || 0)) : 0;
  const walletVal = user ? (Number(user.balance) || 0) : 0;
- const profitVal = user ? (Number(user.cycleProfit) || 0) : 0;
- const boxVal = user ? (Number(user.profitBox) || 0) : 0;
+ const profitVal = user ? getUserBookingProfitTotal(user) : 0;
+ const boxVal = user ? (Number(user.negativeAmount) || 0) : 0;
 
  const tWallet = document.getElementById("taskWallet");
  const tProfit = document.getElementById("taskProfit");
@@ -7069,9 +7256,7 @@ function syncUserUI() {
  const noticeBox = document.getElementById("pendingProfitNoticeBox");
 
  if (tWallet) {
-  tWallet.textContent = hasPendingLuckyOrder
-   ? `-${formatMoney(Math.abs(walletVal))}`
-   : formatMoney(walletVal);
+  tWallet.textContent = formatMoney(Math.max(0, walletVal));
   tWallet.closest(".stat")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
  }
  if (tProfit) tProfit.textContent = formatMoney(profitVal);
@@ -7089,7 +7274,7 @@ function syncUserUI() {
  if (noticeBox) {
   if (boxVal > 0) {
    noticeBox.classList.remove("hidden");
-   noticeBox.textContent = `Profit Box pending: ${formatMoney(boxVal)} (released when cycle completes with $0 negative).`;
+   noticeBox.textContent = formatBookingMessage("booking_shortfall_notice", { amount: formatMoney(boxVal) });
   } else {
    noticeBox.classList.add("hidden");
   }

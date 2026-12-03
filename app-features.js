@@ -1335,6 +1335,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const kind = String(item?.kind || item?.type || "").toLowerCase();
   const raw = String(item?.text || item?.label || "");
   const lower = raw.toLowerCase();
+  const shortfall = Math.max(0, Number(item?.shortfall) || 0);
+  if (shortfall > 0) {
+   return t("shortfall_history_display")
+    .replace("{order}", String(Number(item.orderNum) || "-"))
+    .replace("{amount}", safeMoney(shortfall));
+  }
   const isWithdraw = kind === "withdraw" || lower.includes("withdraw") || raw.includes("ငွေထုတ်");
   const isDeposit = kind === "deposit" || lower.includes("deposit") || raw.includes("ငွေသွင်း");
   const st = String(item?.status || "pending").toLowerCase();

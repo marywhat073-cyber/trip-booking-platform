@@ -385,12 +385,12 @@ body {
  border: 2px solid var(--fb-border); background: var(--fb-surface);
 }
 .profile-info-grid {
- display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
- gap: 10px; margin-top: 8px;
+ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+ gap: 6px; margin-top: 8px;
 }
 .profile-info-box {
- background: var(--fb-surface); border: 1px solid var(--fb-border);
- border-radius: 10px; padding: 9px 11px;
+ min-width: 0; background: var(--fb-surface); border: 0;
+ border-radius: 8px; padding: 7px 9px;
 }
 .profile-info-val { font-weight: 800; font-size: 14px; margin-top: 2px; word-break: break-word; }
 .profile-copy-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
@@ -405,11 +405,11 @@ body {
 }
 .profile-actions {
  display: grid;
- grid-template-columns: repeat(4, minmax(0, 1fr));
- gap: 10px;
- margin: 16px 0 6px;
+ grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+ gap: 7px;
+ margin: 10px 0 4px;
 }
-.profile-actions .btn { min-width: 0; min-height: 44px; white-space: normal; }
+.profile-actions .btn { min-width: 0; min-height: 38px; padding: 7px 9px; white-space: normal; }
 
 .suspended-banner {
  background: #cf222e; color: #fff; padding: 10px 16px;
@@ -1015,6 +1015,15 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  background: var(--fb-card);
  box-shadow: var(--fb-shadow);
 }
+#loggedInProfileCard .member-rewards-panel {
+ margin-top: 10px;
+ padding: 10px 0 0;
+ border: 0;
+ border-top: 1px solid var(--fb-border);
+ border-radius: 0;
+ background: transparent;
+ box-shadow: none;
+}
 .demo-market-heading,
 .demo-market-footer,
 .profile-notification-controls {
@@ -1047,7 +1056,7 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 .demo-market-asset-card,
 .member-reward-card {
  min-width: 0;
- padding: 14px;
+ padding: 10px;
  border: 1px solid var(--fb-border);
  border-radius: 12px;
  background: var(--fb-surface);
@@ -1090,20 +1099,23 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 .checkin-days {
  display: grid;
  grid-template-columns: repeat(7, minmax(0, 1fr));
- gap: 5px;
- margin: 10px 0;
+ gap: 6px;
+ margin: 8px 0;
 }
 .checkin-day {
  display: grid;
- place-items: center;
- min-height: 32px;
+ align-content: center;
+ justify-items: center;
+ gap: 3px;
+ min-height: 48px;
  border: 1px solid var(--fb-border);
- border-radius: 8px;
+ border-radius: 7px;
  background: var(--fb-card);
  color: var(--fb-muted);
- font-size: 11px;
+ font-size: 10px;
  font-weight: 800;
 }
+.checkin-day small { font-size: 10px; font-weight: 700; }
 .checkin-day.is-claimed {
  border-color: var(--fb-success);
  background: var(--fb-surface);
@@ -1181,11 +1193,13 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 .demo-market-footer strong { margin-right: auto; }
 .verification-request-card {
  display: grid;
- gap: 12px;
- margin-top: 14px;
- padding: 14px;
- border: 1px solid var(--fb-border);
- border-radius: 12px;
+ gap: 8px;
+ margin-top: 10px;
+ padding: 8px 0;
+ border: 0;
+ border-radius: 0;
+ border-top: 1px solid var(--fb-border);
+ border-bottom: 1px solid var(--fb-border);
  background: var(--fb-surface);
 }
 .verification-status-row { display: flex; align-items: center; gap: 10px; }
@@ -1211,14 +1225,15 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 .verification-request-button {
  width: fit-content;
  max-width: 100%;
- padding: 10px 14px;
- border: 1px solid var(--fb-primary);
- border-radius: 10px;
+ padding: 7px 10px;
+ border: 1px solid var(--fb-border);
+ border-radius: 8px;
  background: var(--fb-card);
  color: var(--fb-primary);
- font-weight: 800;
+ font-size: 12px;
+ font-weight: 700;
  cursor: pointer;
- animation: verificationPulse 2.2s ease-in-out infinite;
+ animation: none;
 }
 .verification-request-button:hover { animation-play-state: paused; }
 .local-sample-profiles h2 { margin-bottom: 4px; }
@@ -1234,6 +1249,8 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .bottom-nav button { min-width: 0; padding: 5px 1px; font-size: 9px; }
  .bottom-nav button .outline-icon { width: 19px; height: 19px; }
  .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .checkin-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+ .member-rewards-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
  .lang-select { max-width: min(112px, 34vw); }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }
