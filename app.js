@@ -3,15 +3,86 @@ const PROMO_CYCLE_DAYS = 3;
 const PROMO_DAY_MS = 24 * 60 * 60 * 1000;
 const PROMO_SLIDE_INTERVAL_MS = 8000;
 const TARGET_HOTEL_TOTAL = 489;
-const HOTEL_PHOTO_PLACEHOLDER_URL = "hotel-image-placeholder.svg";
 
 const UNIQUE_HOTEL_PHOTOS = Array.isArray(window.TB_HOTEL_PHOTOS) ? window.TB_HOTEL_PHOTOS : [];
+const HOTEL_PHOTO_OVERRIDES = {
+ 7: {
+  url: "https://www.aman.com/sites/default/files/styles/central_carousel_small/public/2025-09/Amanpuri%2C%20Thailand_003.tif_.webp?itok=_7vUe2xg",
+  sourceUrl: "https://www.aman.com/resorts/amanpuri",
+  author: "Aman",
+  title: "Amanpuri, Thailand"
+ },
+ 2: {
+  url: "https://pix10.agoda.net/hotelImages/3307940/0/78f8d4471f77285c1336d07240374631.jpg?ca=22&ce=0&s=414x232",
+  sourceUrl: "https://www.agoda.com/en-ca/hilton-mandalay_2/hotel/mandalay-mm.html",
+  author: "Photographer not credited",
+  title: "Hilton Mandalay listing photo"
+ },
+ 3: {
+  url: "https://pix10.agoda.net/hotelImages/738590/-1/a88a134aac8d90d940164abd12249ac8.jpg?ca=7&ce=1&s=414x232",
+  sourceUrl: "https://www.agoda.com/en-in/novotel-inle-lake-myat-min-hotel/hotel/inle-lake-mm.html",
+  author: "Photographer not credited",
+  title: "Novotel Inle Lake Myat Min listing photo"
+ },
+ 4: {
+  url: "https://dynamic-media-cdn.tripadvisor.com/media/photo-o/15/7a/f9/f5/aerial-view-of-ngapali.jpg?w=900&h=500&s=1",
+  sourceUrl: "https://www.tripadvisor.co.uk/Hotel_Review-g612368-d2555521-Reviews-Ngapali_Bay_Villas_Spa-Ngapali_Rakhine_State.html",
+  author: "Photographer not credited",
+  title: "Ngapali Bay Villas & Spa listing photo"
+ },
+ 14: {
+  url: "https://d25wybtmjgh8lz.cloudfront.net/sites/default/files/styles/ph_masthead_1900x750/public/property/img-mastheads/Web_Masthead-Grand%20Salon_2.jpg",
+  sourceUrl: "https://preferredhotels.com/hotels/malaysia/ruma-hotel-residences",
+  author: "Photographer not credited",
+  title: "The RuMa Hotel and Residences, Grand Salon"
+ },
+ 16: {
+  url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/InterContinental-Danang-Sun-Peninsula-Resort-2026-05-03-2.jpg/960px-InterContinental-Danang-Sun-Peninsula-Resort-2026-05-03-2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:InterContinental-Danang-Sun-Peninsula-Resort-2026-05-03-2.jpg",
+  author: "Jcsantos85",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  title: "InterContinental Danang Sun Peninsula Resort"
+ },
+ 17: {
+  url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Hotel_Metropole_Hanoi_at_night.JPG/960px-Hotel_Metropole_Hanoi_at_night.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Hotel_Metropole_Hanoi_at_night.JPG",
+  author: "Jmouritz127",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  title: "Hotel Metropole Hanoi at night"
+ },
+ 22: {
+  url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Hotel-de-Crillon-Paris-02-2018.jpg/960px-Hotel-de-Crillon-Paris-02-2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Hotel-de-Crillon-Paris-02-2018.jpg",
+  author: "Gunnar Klack",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  title: "Hotel de Crillon, Paris"
+ },
+ 24: {
+  url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/July_2022_in_Rome%2C_portner%2C_Hotel_Hassler_Roma.jpg/960px-July_2022_in_Rome%2C_portner%2C_Hotel_Hassler_Roma.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:July_2022_in_Rome,_portner,_Hotel_Hassler_Roma.jpg",
+  author: "Thomas Dahlstrøm Nielsen",
+  license: "CC BY-SA 4.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+  title: "Hotel Hassler Roma"
+ },
+ 32: {
+  url: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Links_Gemeinde-_oder_Repr%C3%A4sentationshaus_-_Konzerthalle_%28Obecn%C3%AD_d%C5%AFm%29_mit_franz%C3%B6sisches_Restaurant_Francouzsk%C3%A1_Restaurace%2C_rechts_Hotel_%22King%60s_Court%22%2C_Praha%2C_Prague%2C_Prag_-_panoramio.jpg/960px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  sourceUrl: "https://commons.wikimedia.org/wiki/File:Links_Gemeinde-_oder_Repr%C3%A9sentationshaus_-_Konzerthalle_%28Obecn%C3%AD_d%C5%AFm%29_mit_franz%C3%B6sisches_Restaurant_Francouzsk%C3%A1_Restaurace,_rechts_Hotel_%22King%60s_Court%22,_Praha,_Prague,_Prag_-_panoramio.jpg",
+  author: "Besenbinder",
+  license: "CC BY-SA 3.0",
+  licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0",
+  title: "Hotel King's Court, Prague"
+ }
+};
 
 function getUniqueHotelPhotoUrl(index) {
- return UNIQUE_HOTEL_PHOTOS[index]?.url || HOTEL_PHOTO_PLACEHOLDER_URL;
+ return HOTEL_PHOTO_OVERRIDES[index]?.url || UNIQUE_HOTEL_PHOTOS[index]?.url || "";
 }
 
-function getHotelPhotoFallbackUrl() { return HOTEL_PHOTO_PLACEHOLDER_URL; }
+function getHotelPhotoFallbackUrl() { return ""; }
 
 const hotelReviewBandCounts = [0, 0, 0, 0];
 
@@ -219,7 +290,7 @@ function buildHotelsCatalog489() {
   const idx = catalog.length;
   const stars = Math.min(5, Math.max(1, Number(raw.stars) || 4));
   const price = Math.max(45, Number(raw.price) || 120);
-  const photo = UNIQUE_HOTEL_PHOTOS[idx] || {};
+  const photo = HOTEL_PHOTO_OVERRIDES[idx] || UNIQUE_HOTEL_PHOTOS[idx] || {};
   const photoUrl = getUniqueHotelPhotoUrl(idx);
 
   catalog.push({
@@ -2868,8 +2939,11 @@ function openHotelPhotoCredits() {
  if (!list) return;
  const entries = HOTELS_CATALOG.map((hotel) => {
   const photo = hotel.photoCredit;
-  if (!photo?.url || !photo?.sourceUrl || !photo?.licenseUrl) return "";
-  return `<div class="photo-credit-entry"><strong>${escapeHtml(hotel.name)}</strong><span>${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</span><div><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source</a> · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a></div></div>`;
+  if (!photo?.url || !photo?.sourceUrl) return "";
+  const licenseLink = photo.licenseUrl
+   ? ` · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a>`
+   : "";
+  return `<div class="photo-credit-entry"><strong>${escapeHtml(hotel.name)}</strong><span>${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</span><div><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source</a>${licenseLink}</div></div>`;
  }).filter(Boolean);
  list.innerHTML = entries.length
   ? entries.join("")
