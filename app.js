@@ -12,15 +12,37 @@ function getUniqueHotelPhotoUrl(index) {
 
 function getHotelPhotoFallbackUrl() { return ""; }
 
-function renderHotelPhotoCredit(hotel, stopPropagation = false) {
- const photo = hotel?.photoCredit;
- if (!photo?.sourceUrl || !photo?.licenseUrl) return "";
- const stopClick = stopPropagation ? ' onclick="event.stopPropagation()"' : "";
- return `<small class="hotel-photo-credit"${stopClick}><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</a> · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a></small>`;
+const hotelReviewBandCounts = [0, 0, 0, 0];
+
+function getGoodReviewCount(index) {
+ let seed = (index + 0x9e3779b9) >>> 0;
+ seed = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b);
+ seed = Math.imul(seed ^ (seed >>> 13), 0xc2b2ae35);
+ seed = (seed ^ (seed >>> 16)) >>> 0;
+ const band = seed % 4;
+ const sequence = hotelReviewBandCounts[band]++;
+ const ranges = [
+  { base: 300, span: 700, step: 53 },
+  { base: 1000, span: 9000, step: 739 },
+  { base: 10000, span: 90000, step: 7919 },
+  { base: 100000, span: 400000, step: 79189 }
+ ];
+ const range = ranges[band];
+ return range.base + (sequence * range.step) % range.span;
+}
+
+function renderHotelGoodReviews(hotel) {
+ const count = Number(hotel?.goodReviewCount) || 0;
+ return `<small class="hotel-good-reviews">${count.toLocaleString("en-US")} Good reviews</small>`;
+}
+
+function renderHotelStars(stars) {
+ const count = Math.min(5, Math.max(0, Math.trunc(Number(stars) || 0)));
+ return `<span class="hotel-stars" role="img" aria-label="${count} out of 5 stars"><span class="hotel-stars-rated">${"★".repeat(count)}</span><span class="hotel-stars-unrated">${"☆".repeat(5 - count)}</span></span>`;
 }
 
 function getHotelPhotoAltText(hotel) {
- return hotel?.photoCredit?.title || `${hotel?.name || "Hotel"} photo`;
+ return `${hotel?.name || "Hotel"} in ${hotel?.city || ""}, ${hotel?.country || ""}`;
 }
 
 function configureHotelImageSource(image, source, fallbacks) {
@@ -65,8 +87,8 @@ const MYANMAR_FEATURED_HOTELS = [
  { name: "Pan Pacific Yangon", city: "Yangon", country: "Myanmar", stars: 5, price: 185 },
  { name: "Aureum Palace Hotel Bagan", city: "Bagan", country: "Myanmar", stars: 5, price: 168 },
  { name: "Hilton Mandalay", city: "Mandalay", country: "Myanmar", stars: 4, price: 132 },
- { name: "Novotel Inle Lake Myat Min", city: "Nyaung Shwe", country: "Myanmar", stars: 4, price: 146 },
- { name: "Ngapali Bay Villas & Spa", city: "Thandwe", country: "Myanmar", stars: 4, price: 154 },
+ { name: "Novotel Inle Lake Myat Min", city: "Inle Lake", country: "Myanmar", stars: 4, price: 146 },
+ { name: "Ngapali Bay Villas & Spa", city: "Ngapali", country: "Myanmar", stars: 4, price: 154 },
  { name: "Mercure Nay Pyi Taw", city: "Nay Pyi Taw", country: "Myanmar", stars: 4, price: 112 }
 ];
 const CURATED_ASIA_EUROPE_HOTELS = [
@@ -196,6 +218,7 @@ function buildHotelsCatalog489() {
    country: raw.country,
    stars,
    price,
+   goodReviewCount: getGoodReviewCount(idx),
    img: photoUrl,
    photoCredit: photo,
    desc: `${cleanName} in ${raw.city}, ${raw.country} offers ${stars}-star hospitality, curated rooms, and direct booking confirmation.`
@@ -449,8 +472,8 @@ function renderPromoCarousel() {
    <div class="promo-card-body">
     <div>
      <div class="promo-hotel-name">${escapeHtml(item.hotel.name)}</div>
-     <div class="promo-loc-line">${escapeHtml(item.hotel.city)}, ${escapeHtml(item.hotel.country)} · ${"★".repeat(item.hotel.stars)}</div>
-     ${renderHotelPhotoCredit(item.hotel, true)}
+     <div class="promo-loc-line">${escapeHtml(item.hotel.city)}, ${escapeHtml(item.hotel.country)} · ${renderHotelStars(item.hotel.stars)}</div>
+     ${renderHotelGoodReviews(item.hotel)}
      <div class="promo-date-window">${escapeHtml(item.windowLabel)}</div>
     </div>
     <div class="promo-price-row">
@@ -2524,8 +2547,8 @@ function renderHotels() {
    <div class="hotel-body">
     <div class="hotel-title">${escapeHtml(h.name)}</div>
     <div class="small muted">${escapeHtml(h.city)}, ${escapeHtml(h.country)}</div>
-     ${renderHotelPhotoCredit(h)}
-    <div class="stars">${"★".repeat(h.stars)}${"☆".repeat(Math.max(0, 5 - h.stars))}</div>
+    ${renderHotelGoodReviews(h)}
+    <div class="stars">${renderHotelStars(h.stars)}</div>
     <div class="price-row">
      <span class="price">$${h.price}<span class="small muted" style="font-weight:500"> / night</span></span>
      <button type="button" class="btn btn-secondary btn-sm" onclick="openHotelDetail('${h.id}')">${escapeHtml(t("view_btn"))}</button>
@@ -2661,7 +2684,7 @@ function openHotelDetail(hotelId) {
  const titleEl = document.getElementById("detailHotelTitle");
  const imgEl = document.getElementById("detailHotelImg");
  const metaEl = document.getElementById("detailHotelMeta");
- const photoCreditEl = document.getElementById("detailHotelPhotoCredit");
+ const reviewsEl = document.getElementById("detailHotelGoodReviews");
  const descEl = document.getElementById("detailHotelDesc");
  const bookBtn = document.getElementById("detailBookNowBtn");
 
@@ -2670,8 +2693,8 @@ function openHotelDetail(hotelId) {
   setHotelImageWithFallback(imgEl, hotel.img, getHotelPhotoFallbackUrl(hotel));
   imgEl.alt = getHotelPhotoAltText(hotel);
  }
- if (photoCreditEl) photoCreditEl.innerHTML = renderHotelPhotoCredit(hotel);
- if (metaEl) metaEl.textContent = `${hotel.city}, ${hotel.country} · ${"★".repeat(hotel.stars)} · $${hotel.price} / night`;
+ if (reviewsEl) reviewsEl.textContent = `${hotel.goodReviewCount.toLocaleString("en-US")} Good reviews`;
+ if (metaEl) metaEl.innerHTML = `${escapeHtml(hotel.city)}, ${escapeHtml(hotel.country)} · ${renderHotelStars(hotel.stars)} · $${hotel.price} / night`;
  if (descEl) descEl.textContent = hotel.desc;
  if (bookBtn) {
   bookBtn.onclick = () => {
@@ -2683,10 +2706,21 @@ function openHotelDetail(hotelId) {
  openModal("hotelDetailModal");
 }
 
+function openHotelPhotoCredits() {
+ const list = document.getElementById("hotelPhotoCreditsList");
+ if (!list) return;
+ list.innerHTML = HOTELS_CATALOG.map((hotel) => {
+  const photo = hotel.photoCredit;
+  if (!photo?.sourceUrl || !photo?.licenseUrl) return "";
+  return `<div class="photo-credit-entry"><strong>${escapeHtml(hotel.name)}</strong><span>${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</span><div><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source</a> · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a></div></div>`;
+ }).join("");
+ openModal("hotelPhotoCreditsModal");
+}
+
 function updateHeroBanner() {
  const hero = document.getElementById("homeHotelHeroBanner");
  const label = document.getElementById("heroHotelNameLabel");
- const photoCredit = document.getElementById("heroHotelPhotoCredit");
+ const reviews = document.getElementById("heroHotelGoodReviews");
  const featuredPool = HOTELS_CATALOG.slice(0, 12);
  if (!featuredPool.length) return;
  const h = featuredPool[heroSlideIndex % featuredPool.length];
@@ -2697,7 +2731,7 @@ function updateHeroBanner() {
  if (label) {
   label.textContent = `${h.name} · ${h.city}, ${h.country} ($${h.price}/night)`;
  }
- if (photoCredit) photoCredit.innerHTML = renderHotelPhotoCredit(h);
+ if (reviews) reviews.textContent = `${h.goodReviewCount.toLocaleString("en-US")} Good reviews`;
 }
 
 function pushFxTick() {
@@ -4729,8 +4763,6 @@ async function triggerGetOrder() {
  const tierInfo = getTierProfitForBalance(capital, nextOrderNum, user.cycleProfit || 0);
  const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
  const orderNeg = rule ? Number(rule.negAmount || 0) : 0;
- const hotelIndex = Math.max(0, Number(String(hotel.id || "").replace(/\D/g, "")) - 1);
-
  pendingOrderDraft = {
   orderNum: nextOrderNum,
   hotel,
@@ -4740,7 +4772,7 @@ async function triggerGetOrder() {
   negAmount: orderNeg,
   ruleId: rule ? rule.id : null,
   luckyOrder: Boolean(rule),
-  reviewCount: 1294 + ((hotelIndex * 317 + nextOrderNum * 173) % 7000)
+  reviewCount: hotel.goodReviewCount
  };
  if (rule) {
   user.pendingLuckyOrder = {
@@ -4767,8 +4799,6 @@ async function triggerGetOrder() {
   imgEl.alt = getHotelPhotoAltText(hotel);
   configureHotelImageSource(imgEl, hotel.img, [getHotelPhotoFallbackUrl(hotel)]);
  }
- const photoCreditEl = document.getElementById("bookingHotelPhotoCredit");
- if (photoCreditEl) photoCreditEl.innerHTML = renderHotelPhotoCredit(hotel);
  const hotelNameEl = document.getElementById("bookingHotelName");
  if (hotelNameEl) hotelNameEl.textContent = hotel.name;
  const locationEl = document.getElementById("bookingHotelLocation");
@@ -4777,7 +4807,7 @@ async function triggerGetOrder() {
  }
  const reviewCountEl = document.getElementById("bookingReviewCount");
  if (reviewCountEl) {
-  reviewCountEl.textContent = formatBookingMessage("booking_reviews_count", { count: pendingOrderDraft.reviewCount.toLocaleString() });
+  reviewCountEl.textContent = `${pendingOrderDraft.reviewCount.toLocaleString("en-US")} Good reviews`;
  }
  const amountEl = document.getElementById("bookingHotelPrice");
  if (amountEl) amountEl.textContent = formatBookingMessage("booking_amount_label", { amount: formatMoney(pendingOrderDraft.amount) });
@@ -6935,7 +6965,7 @@ function renderAdminHotels() {
    <td>${escapeHtml(h.id)}</td>
    <td>${escapeHtml(h.name)}</td>
    <td>${escapeHtml(h.city)}, ${escapeHtml(h.country)}</td>
-   <td>${"★".repeat(h.stars)}</td>
+   <td>${renderHotelStars(h.stars)}</td>
    <td>$${h.price}</td>
    <td><button type="button" class="btn btn-secondary btn-xs" onclick="openHotelDetail('${h.id}')">View</button></td>
   </tr>

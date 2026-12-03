@@ -239,9 +239,14 @@ body {
  position: relative; width: 100%; height: 146px; background: var(--fb-card); overflow: hidden;
 }
 .promo-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.hotel-photo-credit { display: block; color: var(--fb-muted); font-size: 10px; line-height: 1.35; overflow-wrap: anywhere; }
-.hotel-photo-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-#heroHotelPhotoCredit .hotel-photo-credit { margin-top: 5px; color: rgba(255, 255, 255, 0.82); }
+.hotel-good-reviews { display: block; color: var(--fb-muted); font-size: 11px; line-height: 1.35; }
+.hero .hotel-good-reviews { margin-top: 5px; color: rgba(255, 255, 255, 0.82); }
+.hotel-photo-credits-action { display: flex; justify-content: flex-end; margin-top: 12px; }
+.photo-credits-modal { max-height: 85vh; }
+.photo-credits-list { display: grid; gap: 10px; max-height: 68vh; overflow-y: auto; padding-right: 4px; }
+.photo-credit-entry { display: grid; gap: 3px; padding: 8px; border-bottom: 1px solid var(--fb-border); font-size: 12px; }
+.photo-credit-entry span { color: var(--fb-muted); overflow-wrap: anywhere; }
+.photo-credit-entry a { color: var(--fb-primary); text-decoration: underline; text-underline-offset: 2px; }
 .promo-disc-tag {
  position: absolute; top: 8px; left: 8px; background: #cf222e; color: #ffffff;
  font-size: 12px; font-weight: 900; padding: 3px 8px; border-radius: 7px;
@@ -303,7 +308,10 @@ body {
 .hotel-card img { width: 100%; height: 162px; object-fit: cover; background: var(--fb-surface); }
 .hotel-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .hotel-title { font-weight: 700; font-size: 15.5px; }
-.stars { color: var(--fb-muted); font-size: 13.5px; letter-spacing: 1px; }
+.stars { font-size: 13.5px; letter-spacing: 1px; }
+.hotel-stars { white-space: nowrap; }
+.hotel-stars-rated { color: #fbbf24; }
+.hotel-stars-unrated { color: #64748b; }
 .price-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
 .price { font-weight: 800; color: var(--fb-text); font-size: 16px; }
 .load-more-wrap { display: flex; justify-content: center; margin-top: 18px; }
