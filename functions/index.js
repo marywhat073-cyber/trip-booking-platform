@@ -6,9 +6,29 @@ const { getDatabase } = require("firebase-admin/database");
 const { getStorage } = require("firebase-admin/storage");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
-initializeApp();
+const firebaseApp = initializeApp();
 
 const REFERRAL_BONUS = 18;
+const DEFAULT_STORAGE_BUCKET = "trip-boooking-b0cd2.firebasestorage.app";
+
+function getAccountStorageBucket() {
+  let runtimeConfig = {};
+  if (process.env.FIREBASE_CONFIG) {
+    try {
+      runtimeConfig = JSON.parse(process.env.FIREBASE_CONFIG);
+    } catch (error) {
+      throw new Error(`FIREBASE_CONFIG is not valid JSON: ${error.message || error}`);
+    }
+  }
+  const bucketName = String(
+    process.env.FIREBASE_STORAGE_BUCKET ||
+    runtimeConfig.storageBucket ||
+    firebaseApp.options.storageBucket ||
+    DEFAULT_STORAGE_BUCKET
+  ).trim();
+  if (!bucketName) throw new Error("No Firebase Storage bucket is configured.");
+  return getStorage(firebaseApp).bucket(bucketName);
+}
 
 function normalizeContact(value, kind) {
   const text = String(value || "").trim().toLowerCase();
@@ -17,7 +37,7 @@ function normalizeContact(value, kind) {
 
 function throwAccountDeletionError(stage, error) {
   const causeCode = String(error?.code || error?.errorInfo?.code || "unknown");
-  const causeMessage = String(error?.message || error || "Unknown error").slice(0, 500);
+  const causeMessage = String(error?.message || error?.errorInfo?.message || error || "Unknown error").slice(0, 500);
   console.error(`Account deletion failed during ${stage}:`, causeCode, causeMessage);
   throw new HttpsError(
     "internal",
@@ -170,7 +190,7 @@ exports.adminGetAccountCreationDates = onCall(async (request) => {
   return { createdAtByUid };
 });
 
-exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request) => {
+async function performAdminDeleteUserAccount(request) {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before deleting an account.");
   }
@@ -244,9 +264,9 @@ exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request)
     ...(Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
   ].map((code) => String(code || "").trim().toUpperCase()).filter(Boolean));
   try {
-    const bucket = getStorage().bucket();
+    const bucket = getAccountStorageBucket();
     if (!bucket.name) {
-      throw new Error("Firebase Storage has no configured default bucket.");
+      throw new Error("The configured Firebase Storage bucket has no name.");
     }
     await bucket.deleteFiles({ prefix: `users/${uid}/` });
   } catch (error) {
@@ -346,4 +366,13 @@ exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request)
   }
 
   return { deleted: true, database: true, storage: true, authentication: true };
+}
+
+exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request) => {
+  try {
+    return await performAdminDeleteUserAccount(request);
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    throwAccountDeletionError("processing account deletion", error);
+  }
 });

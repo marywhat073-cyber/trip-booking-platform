@@ -731,7 +731,9 @@
  async function markScopedUserOffline() {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
   if (!db || !preparedUid || !authUser || authUser.uid !== preparedUid) return;
-  await flushWrites();
+  if (await flushWrites() !== true) {
+   throw new Error("Could not synchronize account changes before updating offline status.");
+  }
   await db.ref(`users/${preparedUid}/profile`).update({
    online: false,
    lastOfflineAt: serverTimestamp()
@@ -766,19 +768,19 @@
  }
 
  async function persistSnapshot() {
-  if (!db || !preparedUid || !window.TB_FIREBASE_AUTH?.currentUser || syncingRemote) return;
-  const authUser = window.TB_FIREBASE_AUTH.currentUser;
-  if (authUser.uid !== preparedUid) return;
+  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+  if (!db || !preparedUid || !authUser || syncingRemote) return false;
+  if (authUser.uid !== preparedUid) return false;
   if (preparedBanned && !preparedStaff) {
    const user = (appState.users || []).find((item) => item.firebaseUid === preparedUid);
-   if (!user) return;
+   if (!user) return false;
    const conversation = conversationArray(appState.messages?.[user.id] || []);
    const changedSnapshot = JSON.stringify(conversation);
-   if (lastWrites.get(preparedUid) === changedSnapshot) return;
+   if (lastWrites.get(preparedUid) === changedSnapshot) return true;
    await db.ref(`conversations/${preparedUid}`).set(conversation);
    lastWrites.set(preparedUid, changedSnapshot);
    setStatus("connected");
-   return;
+   return true;
   }
 
   const updates = {};
@@ -812,11 +814,12 @@
    updates[`transactions/${uid}`] = transactionsFor(user);
   });
   if (preparedStaff) updates["platform/public"] = platformSnapshot();
-  if (!Object.keys(updates).length) return;
+  if (!Object.keys(updates).length) return true;
 
   await db.ref().update(updates);
   snapshots.forEach((value, uid) => lastWrites.set(uid, value));
   setStatus("connected");
+  return true;
  }
 
  function queueWrite() {
@@ -828,7 +831,11 @@
     .catch((error) => {
      console.warn("Retrying after a previous scoped Firebase write failed:", error);
     })
-    .then(persistSnapshot)
+    .then(async () => {
+     if (await persistSnapshot() !== true) {
+      throw new Error("The scoped Firebase write could not be completed.");
+     }
+    })
     .catch((error) => {
      setStatus("error");
      console.error("Scoped Firebase save failed:", error);
@@ -845,7 +852,10 @@
    writeQueue = writeQueue.catch((error) => {
     console.warn("Retrying the scoped Firebase queue after an earlier failure:", error);
    }).then(persistSnapshot);
-   await writeQueue;
+   if (await writeQueue !== true) {
+    setStatus("error");
+    return false;
+   }
    return true;
   } catch (error) {
    setStatus("error");

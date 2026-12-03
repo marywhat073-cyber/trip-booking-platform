@@ -728,6 +728,7 @@ const I18N = {
   admin_user_delete_button: "ဖျက်ရန်",
   admin_user_deleted: "အကောင့်နှင့် ဆက်စပ်ဒေတာကို ဖျက်ပြီးပါပြီ။",
   admin_user_delete_failed: "အကောင့်ကို အပြီးဖျက်၍ မရပါ။",
+  admin_user_delete_missing_uid: "Firebase အကောင့် ID မရှိသောကြောင့် cloud ဒေတာနှင့် အကောင့်ကို အပြီးဖျက်၍မရပါ။ အသုံးပြုသူစာရင်းကို ပြန်လည်ရယူပြီး ထပ်စမ်းပါ။",
   admin_verification_update_failed: "အတည်ပြုမှု အခြေအနေကို သိမ်း၍ မရပါ။",
   th_user: "အသုံးပြုသူ",
   th_balance: "လက်ကျန်ငွေ ($)",
@@ -963,6 +964,7 @@ const I18N = {
   admin_user_delete_button: "Delete",
   admin_user_deleted: "The account and its related data were deleted.",
   admin_user_delete_failed: "The account could not be completely deleted.",
+  admin_user_delete_missing_uid: "This account has no Firebase UID, so its cloud data and Authentication account cannot be verified or deleted. Refresh the user list before retrying.",
   admin_verification_update_failed: "Could not save the verification status.",
   th_user: "User",
   th_balance: "Balance ($)",
@@ -3446,7 +3448,12 @@ function formatPlatformOperationError(error) {
  detailParts.forEach((part) => {
   if (!parts.includes(part) && !message.includes(part)) parts.push(part);
  });
- return parts.join("\n") || "Unknown error";
+ const formatted = parts.join("\n");
+ if (formatted && formatted !== "[internal]" && formatted !== "[unknown]") return formatted;
+ if (code === "internal" || code === "unknown") {
+  return `${formatted || `[${code}]`}\nThe server returned no diagnostic details. Verify that the latest Cloud Function is deployed and has Realtime Database, Storage, and Authentication permissions.`;
+ }
+ return formatted || "Unknown error";
 }
 
 function closeCenterRoundedAlert() {
@@ -6965,13 +6972,23 @@ async function adminDeleteUser(userId) {
  });
  if (!confirmed) return;
 
+ const firebaseUid = String(user.firebaseUid || "").trim();
+ if (!firebaseUid && (window.TB_SCOPED_FIREBASE_READY || window.TB_LEGACY_FIREBASE_SYNC_READY)) {
+  showCenterRoundedAlert(
+   t("admin_user_delete_title"),
+   t("admin_user_delete_missing_uid"),
+   true
+  );
+  return;
+ }
+
  let serverDeletionCompleted = false;
  try {
-  if (user.firebaseUid) {
+  if (firebaseUid) {
    if (typeof window.TB_DELETE_SCOPED_USER !== "function") {
     throw new Error(t("admin_user_delete_failed"));
    }
-   await window.TB_DELETE_SCOPED_USER(user.firebaseUid);
+   await window.TB_DELETE_SCOPED_USER(firebaseUid);
    serverDeletionCompleted = true;
   }
 

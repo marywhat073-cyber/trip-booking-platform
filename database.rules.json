@@ -39,8 +39,20 @@
       }
     },
     "platform": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.staff === true"
+      ".read": false,
+      ".write": false,
+      "public": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.staff === true"
+      },
+      "users": {
+        ".read": "auth != null && auth.token.staff === true",
+        ".write": "auth != null && auth.token.staff === true",
+        "$uid": {
+          ".read": "auth != null && (auth.token.staff === true || auth.uid === $uid)",
+          ".write": "auth != null && !root.child('deletedAccounts').child($uid).exists() && (auth.token.staff === true || auth.uid === $uid)"
+        }
+      }
     },
     "tb_platform_state_v3": {
       ".read": "auth != null && auth.token.staff === true",
