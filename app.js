@@ -6210,7 +6210,7 @@ async function logoutAdmin() {
 }
 
 function switchAdminTab(tabName) {
- const tabs = ["users", "cs", "banks", "tiers", "hotels"];
+ const tabs = ["users", "control", "cs", "banks", "tiers", "transactions", "hotels"];
  tabs.forEach((k) => {
   const cap = k.charAt(0).toUpperCase() + k.slice(1);
   document.getElementById(`adminTab${cap}`)?.classList.toggle("btn-primary", k === tabName);
@@ -6218,10 +6218,115 @@ function switchAdminTab(tabName) {
   document.getElementById(`admin${cap}Tab`)?.classList.toggle("hidden", k !== tabName);
  });
  if (tabName === "users") renderAdminUsers();
+ if (tabName === "control") renderAdminControl();
  if (tabName === "cs") renderAdminCsAll();
  if (tabName === "banks") renderAdminBanksTab();
  if (tabName === "tiers") renderProfitTiersTable();
+ if (tabName === "transactions") renderAdminTransactions();
  if (tabName === "hotels") renderAdminHotels();
+}
+
+function renderAdminTransactions() {
+ const tbody = document.getElementById("adminTransactionsRows");
+ if (!tbody) return;
+ if (tbody.dataset.eventsBound !== "true") {
+  tbody.dataset.eventsBound = "true";
+  tbody.addEventListener("click", (event) => {
+   const button = event.target.closest("[data-transaction-action]");
+   if (!button) return;
+   void decideAdminTransaction(button.dataset.transactionId, button.dataset.decision);
+  });
+ }
+ const filter = document.getElementById("adminTransactionFilter")?.value || "all";
+ const requests = (Array.isArray(appState.txRequests) ? appState.txRequests : [])
+  .filter((request) => filter === "all" || request.type === filter);
+ if (!requests.length) {
+  tbody.innerHTML = `<tr><td colspan="6" class="muted">${escapeHtml(t("adm_transaction_empty"))}</td></tr>`;
+  return;
+ }
+ tbody.innerHTML = requests.map((request) => {
+  const user = (appState.users || []).find((item) => item.id === request.userId);
+  const type = request.type === "withdraw" ? "withdraw" : "deposit";
+  const statusKey = request.status === "approved" ? "history_status_approved"
+   : request.status === "rejected" ? "history_status_rejected"
+   : "history_status_pending";
+  const pending = String(request.status || "pending").toLowerCase() === "pending";
+  return `<tr>
+   <td><strong>${escapeHtml(String(user?.name || request.userName || request.userId || "Account"))}</strong><br/><span class="small muted">${escapeHtml(String(user?.accountId || request.userId || ""))}</span></td>
+   <td>${escapeHtml(t(`history_type_${type}`))}</td>
+   <td>${formatMoney(request.amount)}</td>
+   <td>${escapeHtml(String(request.method || request.bankType || "—"))}</td>
+   <td>${escapeHtml(t(statusKey))}</td>
+   <td class="admin-transaction-actions">${pending
+    ? `<button type="button" class="btn btn-success btn-xs" data-transaction-action data-transaction-id="${escapeHtml(String(request.id))}" data-decision="approved">${escapeHtml(t("adm_transaction_approve"))}</button>
+       <button type="button" class="btn btn-danger btn-xs" data-transaction-action data-transaction-id="${escapeHtml(String(request.id))}" data-decision="rejected">${escapeHtml(t("adm_transaction_reject"))}</button>`
+    : "—"}</td>
+  </tr>`;
+ }).join("");
+}
+
+async function decideAdminTransaction(transactionId, decision) {
+ if (!isAdminLoggedIn || !["approved", "rejected"].includes(decision)) return;
+ const request = (appState.txRequests || []).find((item) => item.id === transactionId);
+ if (!request || !["deposit", "withdraw"].includes(request.type)
+  || String(request.status || "pending").toLowerCase() !== "pending") return;
+ const user = (appState.users || []).find((item) => item.id === request.userId);
+ if (!user) {
+  showCenterRoundedAlert("Transaction update failed", "The account for this request could not be found.", true);
+  return;
+ }
+ const amount = Number(request.amount);
+ if (!Number.isFinite(amount) || amount <= 0) {
+  showCenterRoundedAlert("Transaction update failed", "The request amount is invalid.", true);
+  return;
+ }
+ if (decision === "approved" && request.type === "withdraw") {
+  if ((Number(user.negativeAmount) || 0) > 0 || amount > (Number(user.balance) || 0)) {
+   showCenterRoundedAlert("Withdrawal cannot be approved", "The account has a shortfall or insufficient wallet balance.", true);
+   return;
+  }
+ }
+
+ const previousUser = JSON.parse(JSON.stringify(user));
+ const previousRequest = JSON.parse(JSON.stringify(request));
+ try {
+  const previousDepositTotal = getApprovedDepositTotal(user.id);
+  request.status = decision;
+  request.decidedAt = nowTimeStr();
+  if (decision === "approved" && request.type === "deposit") {
+   request.approvedAmount = amount;
+   user.balance = Number(((Number(user.balance) || 0) + amount).toFixed(2));
+   user.depositHistory = Array.isArray(user.depositHistory) ? user.depositHistory : [];
+   user.depositHistory.unshift({ ...request, type: "deposit" });
+   creditDepositBonuses(user, previousDepositTotal, getApprovedDepositTotal(user.id));
+  } else if (decision === "approved" && request.type === "withdraw") {
+   request.approvedAmount = amount;
+   user.balance = Number(Math.max(0, (Number(user.balance) || 0) - amount).toFixed(2));
+   user.withdrawHistory = Array.isArray(user.withdrawHistory) ? user.withdrawHistory : [];
+   user.withdrawHistory.unshift({ ...request, type: "withdraw" });
+  }
+  user.history = Array.isArray(user.history) ? user.history : [];
+  user.history.unshift({
+   id: request.id,
+   type: request.type,
+   status: decision,
+   amount,
+   method: request.method,
+   ts: request.decidedAt,
+   text: `${request.type === "withdraw" ? "Withdrawal" : "Deposit"} ${decision}: ${formatMoney(amount)}`
+  });
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  syncAllUI();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  showPlatformToast(t(`history_status_${decision}`), `${t(`history_type_${request.type}`)} · ${formatMoney(amount)}`);
+ } catch (error) {
+  Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key]; });
+  Object.assign(user, previousUser);
+  Object.assign(request, previousRequest);
+  saveState();
+  syncAllUI();
+  showCenterRoundedAlert("Transaction update failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 
 function toggleAdminDollarEditor() {
@@ -6401,21 +6506,16 @@ function renderAdminUsers() {
  if (flt === "online") users = users.filter((u) => !!u.online);
  if (flt === "live_order") users = users.filter((u) => !!u.isPlacingOrder);
  if (flt === "negative") users = users.filter((u) => (Number(u.negativeAmount) || 0) > 0 || !!u.suspended);
- if (flt === "has_rules") users = users.filter((u) => Array.isArray(u.catchRules) && u.catchRules.some((r) => !r.used));
  if (flt === "banned") users = users.filter((u) => !!u.banned);
  if (verificationFilter === "verified") users = users.filter(isUserVerified);
  if (verificationFilter === "unverified") users = users.filter((u) => !isUserVerified(u));
 
  if (!users.length) {
-  tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center">No matching users.</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">No matching users.</td></tr>`;
   return;
  }
 
  tbody.innerHTML = users.map((u) => {
-  const activeRules = (u.catchRules || []).filter((r) => !r.used);
-  const rulesSummary = activeRules.length
-   ? activeRules.map((r) => `#${r.orderNum} (-$${r.negAmount || 0}, +$${r.profit || 0})`).join(", ")
-   : "-";
   const verified = isUserVerified(u);
   return `
    <tr>
@@ -6426,7 +6526,6 @@ function renderAdminUsers() {
     </td>
     <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
     <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
-    <td><span class="small">${escapeHtml(rulesSummary)}</span></td>
     <td>
      <span class="small">${Math.min(30, Math.max(0, Number(u.completedOrders) || 0))}/30</span>
      <div class="admin-booking-progress"><span style="width:${(Math.min(30, Math.max(0, Number(u.completedOrders) || 0)) / 30) * 100}%"></span></div>
@@ -6438,9 +6537,7 @@ function renderAdminUsers() {
     <td>
      <div class="admin-user-actions">
       <button type="button" class="btn btn-primary btn-xs" onclick="adminSaveUserRow('${u.id}')">Save</button>
-      <button type="button" class="btn btn-secondary btn-xs" onclick="openAutoCatchModal('${u.id}')">Control</button>
       <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
-      <button type="button" class="btn btn-warning btn-xs" onclick="adminResetUserOrders('${u.id}')">${escapeHtml(t("admin_booking_rest"))}</button>
       <button type="button" class="btn btn-success btn-xs" onclick="adminSetUserVerified('${u.id}', true)">${escapeHtml(t("btn_verify_user"))}</button>
       <button type="button" class="btn btn-warning btn-xs" onclick="adminSetUserVerified('${u.id}', false)">${escapeHtml(t("btn_revoke_verification"))}</button>
       <button type="button" class="btn btn-danger btn-xs" onclick="adminDeleteUser('${u.id}')">${escapeHtml(t("btn_delete_user"))}</button>
@@ -6451,16 +6548,35 @@ function renderAdminUsers() {
  }).join("");
 }
 
-function adminSaveUserRow(userId) {
+async function adminSaveUserRow(userId) {
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
  const bal = Number(document.getElementById(`admBal_${userId}`)?.value);
  const box = Number(document.getElementById(`admBox_${userId}`)?.value);
- if (!Number.isNaN(bal)) u.balance = Number(bal.toFixed(2));
- if (!Number.isNaN(box)) u.negativeAmount = Number(Math.max(0, box).toFixed(2));
- saveState();
- renderAdminAll();
- showCenterRoundedAlert("Saved", `Updated ${u.name}.`);
+ if (!Number.isFinite(bal) || !Number.isFinite(box) || bal < 0 || box < 0) {
+  showCenterRoundedAlert("Invalid account values", "Balance and negative amount must be non-negative numbers.", true);
+  return;
+ }
+ const previous = JSON.parse(JSON.stringify(u));
+ u.balance = Number(bal.toFixed(2));
+ u.negativeAmount = Number(box.toFixed(2));
+ if (u.pendingLuckyOrder) {
+  u.pendingLuckyOrder.negAmount = u.negativeAmount;
+  updatePendingOrderShortfallRecord(u, u.pendingLuckyOrder);
+ }
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  syncAllUI();
+  renderAdminControl();
+  showPlatformToast("Saved", `Updated ${u.name}.`);
+ } catch (error) {
+  Object.keys(u).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete u[key]; });
+  Object.assign(u, previous);
+  saveState();
+  syncAllUI();
+  showCenterRoundedAlert("Account update failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 
 async function adminSetUserVerified(userId, verified) {
@@ -6574,49 +6690,210 @@ function adminToggleBanUser(userId) {
  syncAllUI();
 }
 
-function openAutoCatchModal(userId) {
- const u = appState.users.find((x) => x.id === userId);
- if (!u) return;
- openAutoCatchModal.targetUserId = userId;
- const titleEl = document.getElementById("autoCatchTitle");
- const metaEl = document.getElementById("autoCatchUserMeta");
- const errEl = document.getElementById("autoCatchErr");
- if (titleEl) titleEl.textContent = `အော်ဒါဖမ်းယူခြင်း — ${u.name}`;
- if (metaEl) metaEl.textContent = `Balance: ${formatMoney(u.balance)} · Orders: ${u.completedOrders || 0}/30`;
- if (errEl) errEl.textContent = "";
- renderAutoCatchRulesTable(u);
- openModal("autoCatchModal");
+const adminCatchRuleSyncTimers = new Map();
+
+function updatePendingOrderShortfallRecord(user, heldOrder) {
+ if (!user || !heldOrder) return;
+ const recordId = heldOrder.historyRecordId;
+ const histories = [user.profitHistory, user.bookingProfitHistory, user.history]
+  .filter((items) => Array.isArray(items));
+ let record = recordId
+  ? histories.flat().find((item) => item?.id === recordId)
+  : null;
+ if (!record && Number(heldOrder.negAmount) > 0) {
+  record = addPendingBookingShortfallRecord(user, heldOrder);
+  if (record) heldOrder.historyRecordId = record.id;
+ }
+ if (!record) return;
+ record.orderNum = Number(heldOrder.orderNum) || record.orderNum;
+ record.hotelName = heldOrder.hotelName || record.hotelName;
+ record.bookingAmount = Math.max(0, Number(heldOrder.amount) || 0);
+ record.profit = Math.max(0, Number(heldOrder.profit) || 0);
+ record.shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
+ record.status = "pending";
+ record.text = formatBookingMessage("booking_shortfall_history", {
+  order: record.orderNum,
+  amount: formatMoney(record.shortfall)
+ });
 }
 
-function confirmAutoCatchRule() {
- const userId = openAutoCatchModal.targetUserId;
- const u = appState.users.find((x) => x.id === userId);
- if (!u) return;
- const orderNum = Number(document.getElementById("catchOrderNumInput")?.value);
- const negAmount = Number(document.getElementById("catchNegInput")?.value || 0);
- const profit = Number(document.getElementById("catchProfitInput")?.value || 0);
- const errEl = document.getElementById("autoCatchErr");
+function queueAdminCatchRuleSync(userId, ruleId) {
+ const key = `${userId}:${ruleId}`;
+ clearTimeout(adminCatchRuleSyncTimers.get(key));
+ adminCatchRuleSyncTimers.set(key, setTimeout(async () => {
+  adminCatchRuleSyncTimers.delete(key);
+  try {
+   if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+    await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+   }
+  } catch (error) {
+   showCenterRoundedAlert("Control update failed", error?.message || t("booking_save_failed"), true);
+  }
+ }, 350));
+}
 
- if (!orderNum || orderNum < 1 || orderNum > 30) {
-  if (errEl) errEl.textContent = "Enter order number between 1 and 30.";
+function updateCatchRuleNegativeLive(userId, ruleId, value) {
+ const user = appState.users.find((item) => item.id === userId);
+ const rule = user?.catchRules?.find((item) => item.id === ruleId);
+ const amount = Number(value);
+ if (!user || !rule || !Number.isFinite(amount) || amount < 0) return;
+ const previousAmount = Number(rule.negAmount) || 0;
+ const previousUserAmount = Number(user.negativeAmount) || 0;
+ const heldOrder = user.pendingLuckyOrder?.ruleId === ruleId ? user.pendingLuckyOrder : null;
+ const previousHeldAmount = Number(heldOrder?.negAmount) || 0;
+ rule.negAmount = Number(amount.toFixed(2));
+ if (heldOrder) {
+  user.negativeAmount = rule.negAmount;
+  heldOrder.negAmount = rule.negAmount;
+  updatePendingOrderShortfallRecord(user, heldOrder);
+ }
+ if (saveState() === false) {
+  rule.negAmount = previousAmount;
+  if (heldOrder) {
+   heldOrder.negAmount = previousHeldAmount;
+   updatePendingOrderShortfallRecord(user, heldOrder);
+   user.negativeAmount = previousUserAmount;
+  }
+  syncUserUI();
+  showCenterRoundedAlert("Control update failed", t("booking_save_failed"), true);
   return;
  }
- if (!Number.isFinite(negAmount) || negAmount < 0 || !Number.isFinite(profit) || profit < 0) {
-  if (errEl) errEl.textContent = "Enter valid non-negative shortfall and profit amounts.";
-  return;
- }
+ const amountLabel = Array.from(document.querySelectorAll("[data-control-current-shortfall]"))
+  .find((element) => element.dataset.controlCurrentShortfall === String(userId));
+ if (amountLabel) amountLabel.textContent = formatMoney(rule.negAmount);
+ syncUserUI();
+ queueAdminCatchRuleSync(userId, ruleId);
+}
 
- u.catchRules = u.catchRules || [];
- u.catchRules.push({
-  id: "RUL-" + Date.now().toString(36),
-  orderNum,
-  negAmount: Math.max(0, negAmount),
-  profit: Math.max(0, profit),
-  used: false
+function bindAdminControlEvents(host) {
+ if (host.dataset.eventsBound === "true") return;
+ host.dataset.eventsBound = "true";
+ host.addEventListener("input", (event) => {
+  const input = event.target.closest("[data-control-negative]");
+  if (input) updateCatchRuleNegativeLive(input.dataset.userId, input.dataset.ruleId, input.value);
  });
- saveState();
- renderAutoCatchRulesTable(u);
- renderAdminUsers();
+ host.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-control-action]");
+  if (!button) return;
+  const { controlAction, userId, ruleId } = button.dataset;
+  if (controlAction === "new-rule") void saveAdminCatchRule(userId);
+  else if (controlAction === "save-rule") void saveAdminCatchRule(userId, ruleId);
+  else if (controlAction === "remove-rule") void deleteAutoCatchRule(userId, ruleId);
+  else if (controlAction === "confirm-order") void adminConfirmHeldOrder(userId, ruleId);
+ });
+}
+
+function renderAdminControl() {
+ const host = document.getElementById("adminControlAccounts");
+ if (!host) return;
+ bindAdminControlEvents(host);
+ const users = Array.isArray(appState.users) ? appState.users : [];
+ if (!users.length) {
+  host.innerHTML = `<div class="small muted">${escapeHtml(t("adm_control_empty"))}</div>`;
+  return;
+ }
+ host.innerHTML = users.map((user) => {
+  const userId = escapeHtml(String(user.id));
+  const displayName = escapeHtml(String(user.name || user.accountId || user.id));
+  const rules = Array.isArray(user.catchRules) ? user.catchRules : [];
+  const rows = rules.length ? rules.map((rule) => {
+   const ruleId = escapeHtml(String(rule.id));
+   const held = user.pendingLuckyOrder?.ruleId === rule.id;
+   const status = rule.used ? t("history_status_approved") : held ? t("booking_hold_status") : t("history_status_pending");
+   return `<tr>
+    <td><input type="number" min="1" max="30" step="1" value="${Number(rule.orderNum) || 1}" data-control-order data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_number"))}" /></td>
+    <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.negAmount) || 0).toFixed(2)}" data-control-negative data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_negative_amount"))}" /></td>
+    <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.profit) || 0).toFixed(2)}" data-control-profit data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_profit"))}" /></td>
+    <td>${escapeHtml(status)}</td>
+    <td class="catch-rule-actions">
+     <button type="button" class="btn btn-primary btn-xs" data-control-action="save-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_save_rule"))}</button>
+     <button type="button" class="btn btn-danger btn-xs" data-control-action="remove-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_remove_rule"))}</button>
+     <button type="button" class="btn btn-success btn-xs" data-control-action="confirm-order" data-user-id="${userId}" data-rule-id="${ruleId}" ${held ? "" : "disabled"}>${escapeHtml(t("btn_confirm"))}</button>
+    </td>
+   </tr>`;
+  }).join("") : `<tr><td colspan="5" class="muted">${escapeHtml(t("adm_control_no_rules"))}</td></tr>`;
+  return `<section class="admin-control-account" data-control-account="${userId}">
+   <header class="admin-control-account-head">
+    <div><strong>${displayName}</strong><div class="small muted">${escapeHtml(String(user.accountId || user.phone || user.email || ""))}</div></div>
+    <div class="admin-control-account-balance">${escapeHtml(t("th_balance"))}: ${formatMoney(user.balance)} · ${escapeHtml(t("booking_negative_title"))}: <strong data-control-current-shortfall="${userId}">${formatMoney(user.negativeAmount)}</strong></div>
+   </header>
+   <div class="admin-control-new-rule">
+    <label>${escapeHtml(t("adm_control_order_number"))}<input type="number" min="1" max="30" step="1" data-control-new-order="${userId}" /></label>
+    <label>${escapeHtml(t("adm_control_negative_amount"))}<input type="number" min="0" step="0.01" data-control-new-negative="${userId}" /></label>
+    <label>${escapeHtml(t("adm_control_order_profit"))}<input type="number" min="0" step="0.01" data-control-new-profit="${userId}" /></label>
+    <button type="button" class="btn btn-primary btn-sm" data-control-action="new-rule" data-user-id="${userId}">${escapeHtml(t("adm_control_save_rule"))}</button>
+   </div>
+   <div class="table-wrap">
+    <table class="admin-control-rule-table">
+     <thead><tr>
+      <th>${escapeHtml(t("adm_control_order_number"))}</th>
+      <th>${escapeHtml(t("adm_control_negative_amount"))}</th>
+      <th>${escapeHtml(t("adm_control_order_profit"))}</th>
+      <th>${escapeHtml(t("adm_control_status"))}</th>
+      <th>${escapeHtml(t("th_actions"))}</th>
+     </tr></thead>
+     <tbody>${rows}</tbody>
+    </table>
+   </div>
+  </section>`;
+ }).join("");
+}
+
+function getAdminControlInput(attribute, userId, ruleId = "") {
+ return Array.from(document.querySelectorAll(`[${attribute}]`)).find((element) =>
+  element.dataset.userId === String(userId)
+   && (!ruleId || element.dataset.ruleId === String(ruleId))
+ );
+}
+
+async function saveAdminCatchRule(userId, ruleId = "") {
+ if (!isAdminLoggedIn) return;
+ const user = appState.users.find((item) => item.id === userId);
+ if (!user) return;
+ const orderNum = Number(ruleId
+  ? getAdminControlInput("data-control-order", userId, ruleId)?.value
+  : Array.from(document.querySelectorAll("[data-control-new-order]")).find((element) => element.dataset.controlNewOrder === String(userId))?.value);
+ const negAmount = Number(ruleId
+  ? getAdminControlInput("data-control-negative", userId, ruleId)?.value
+  : Array.from(document.querySelectorAll("[data-control-new-negative]")).find((element) => element.dataset.controlNewNegative === String(userId))?.value);
+ const profit = Number(ruleId
+  ? getAdminControlInput("data-control-profit", userId, ruleId)?.value
+  : Array.from(document.querySelectorAll("[data-control-new-profit]")).find((element) => element.dataset.controlNewProfit === String(userId))?.value);
+ if (!Number.isInteger(orderNum) || orderNum < 1 || orderNum > 30
+  || !Number.isFinite(negAmount) || negAmount < 0
+  || !Number.isFinite(profit) || profit < 0) {
+  showCenterRoundedAlert("Invalid order rule", "Enter an order number from 1 to 30 and non-negative amounts.", true);
+  return;
+ }
+ const previous = JSON.parse(JSON.stringify(user));
+ user.catchRules = Array.isArray(user.catchRules) ? user.catchRules : [];
+ let rule = ruleId ? user.catchRules.find((item) => item.id === ruleId) : null;
+ if (ruleId && !rule) return;
+ if (!rule) {
+  rule = { id: `RUL-${Date.now().toString(36)}`, used: false };
+  user.catchRules.push(rule);
+ }
+ rule.orderNum = orderNum;
+ rule.negAmount = Number(negAmount.toFixed(2));
+ rule.profit = Number(profit.toFixed(2));
+ if (user.pendingLuckyOrder?.ruleId === rule.id) {
+  user.pendingLuckyOrder.negAmount = rule.negAmount;
+  user.pendingLuckyOrder.profit = rule.profit;
+  user.negativeAmount = rule.negAmount;
+  updatePendingOrderShortfallRecord(user, user.pendingLuckyOrder);
+ }
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  syncAllUI();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  showPlatformToast(t("adm_control_save_rule"), `${user.name}: #${orderNum}`);
+ } catch (error) {
+  Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key]; });
+  Object.assign(user, previous);
+  saveState();
+  syncAllUI();
+  showCenterRoundedAlert("Order rule save failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 
 async function deleteAutoCatchRule(userId, ruleId) {
@@ -6628,21 +6905,30 @@ async function deleteAutoCatchRule(userId, ruleId) {
  if (u.pendingLuckyOrder?.ruleId === ruleId) {
   removePendingBookingShortfallRecord(u, u.pendingLuckyOrder);
   delete u.pendingLuckyOrder;
+  u.negativeAmount = 0;
+ } else {
+  const removed = previous.catchRules?.find((rule) => rule.id === ruleId);
+  if (removed && Number(u.negativeAmount) === Number(removed.negAmount)) u.negativeAmount = 0;
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  syncUserUI();
+  syncBookingCycleUI();
+  renderAdminControl();
+  renderAdminUsers();
   if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
    await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
   }
  } catch (error) {
   Object.assign(u, previous);
   saveState();
+  syncAllUI();
   showCenterRoundedAlert("Held order removal failed", error?.message || t("booking_save_failed"), true);
   return;
  }
  syncUserUI();
  syncBookingCycleUI();
- renderAutoCatchRulesTable(u);
+ renderAdminControl();
  renderAdminUsers();
 }
 
@@ -6659,17 +6945,13 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  const orderNum = Math.min(30, Math.max(1, Number(heldOrder.orderNum) || Number(user.completedOrders || 0) + 1));
  const hotelName = String(heldOrder.hotelName || "Hotel");
  const balance = Math.max(0, Number(user.balance) || 0);
- if (balance < amount || (Number(user.negativeAmount) || 0) > 0) {
-  showCenterRoundedAlert("လက်ကျန် မလုံလောက်ပါ", `${hotelName} · ${formatMoney(amount)} · ${formatMoney(balance)}`, true);
-  return;
- }
  const capital = Number(heldOrder.capital) > 0
   ? getBookingCapital({ bookingCapital: heldOrder.capital })
   : getBookingCapital(user);
  user.bookingCapital = capital;
- user.balance = Number(Math.max(0, balance - amount + profit).toFixed(2));
+ user.balance = Number((Math.max(0, balance - Math.min(amount, balance)) + profit).toFixed(2));
  user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
- user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + shortfall).toFixed(2));
+ user.negativeAmount = 0;
  user.completedOrders = Math.min(30, Math.max(Number(user.completedOrders) || 0, orderNum));
  delete user.pendingLuckyOrder;
  const rule = (user.catchRules || []).find((item) => item.id === ruleId);
@@ -6696,6 +6978,7 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  });
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  syncAllUI();
   if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
    await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
   }
@@ -6705,39 +6988,16 @@ async function adminConfirmHeldOrder(userId, ruleId) {
   });
   Object.assign(user, previous);
   saveState();
+  syncAllUI();
   showCenterRoundedAlert("Held order confirmation failed", error?.message || t("booking_save_failed"), true);
   return;
  }
- syncAllUI();
  const lastOrder = document.getElementById("lastCompletedOrderBox");
  if (lastOrder) {
   lastOrder.classList.remove("hidden");
   lastOrder.textContent = `#${orderNum}/30 · ${hotelName} · +${formatMoney(profit)}`;
  }
- renderAutoCatchRulesTable(user);
-}
-
-function renderAutoCatchRulesTable(u) {
- const tbody = document.getElementById("autoCatchRulesRows");
- if (!tbody) return;
- const rules = u.catchRules || [];
- if (!rules.length) {
-  tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">No catch rules set.</td></tr>`;
-  return;
- }
- tbody.innerHTML = rules.map((r, i) => `
-  <tr>
-   <td>${i + 1}</td>
-   <td>#${r.orderNum}</td>
-   <td>${formatMoney(r.negAmount)}</td>
-   <td>${formatMoney(r.profit)}</td>
-   <td>${r.used ? "Used" : u.pendingLuckyOrder?.ruleId === r.id ? escapeHtml(t("booking_hold_status")) : "Active"}</td>
-   <td class="catch-rule-actions">
-    <button type="button" class="btn btn-danger btn-xs" onclick="deleteAutoCatchRule('${u.id}', '${r.id}')">Remove</button>
-    <button type="button" class="btn btn-success btn-xs" onclick="adminConfirmHeldOrder('${u.id}', '${r.id}')" ${u.pendingLuckyOrder?.ruleId === r.id ? "" : "disabled"}>${escapeHtml(t("btn_confirm"))}</button>
-   </td>
-  </tr>
- `).join("");
+ renderAdminControl();
 }
 function renderAdminCsAll() {
  renderAdminCsList();
@@ -7085,6 +7345,8 @@ function openAccountInfoModal() {
 function renderAdminAll() {
  renderAdminStats();
  renderAdminUsers();
+ renderAdminControl();
+ renderAdminTransactions();
  renderAdminCsAll();
  renderAdminBanksTab();
  renderProfitTiersTable();

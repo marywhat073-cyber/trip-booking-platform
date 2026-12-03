@@ -403,6 +403,48 @@ body {
 .admin-booking-progress { width: 84px; height: 5px; margin-top: 4px; }
 .catch-rule-actions { white-space: nowrap; }
 .catch-rule-actions .btn { margin: 2px; }
+.admin-control-accounts { display: grid; gap: 14px; }
+.admin-control-account {
+ min-width: 0;
+ padding: 14px;
+ border: 1px solid var(--fb-border);
+ border-radius: 12px;
+ background: var(--fb-card);
+}
+.admin-control-account-head {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 10px;
+ flex-wrap: wrap;
+ margin-bottom: 12px;
+}
+.admin-control-account-balance { font-size: 13px; font-variant-numeric: tabular-nums; }
+.admin-control-new-rule {
+ display: grid;
+ grid-template-columns: repeat(3, minmax(110px, 1fr)) auto;
+ align-items: end;
+ gap: 8px;
+ margin-bottom: 12px;
+}
+.admin-control-new-rule label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
+.admin-control-new-rule input,
+.admin-control-rule-table input {
+ width: 100%;
+ min-width: 72px;
+ min-height: 34px;
+ padding: 5px 7px;
+ border: 1px solid var(--fb-border);
+ border-radius: 7px;
+ background: var(--fb-surface);
+ color: var(--fb-text);
+ font: inherit;
+}
+.admin-control-rule-table { min-width: 620px; }
+.admin-control-rule-table th { white-space: nowrap; }
+.admin-control-rule-table td:last-child { white-space: normal; }
+.admin-transaction-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.admin-transaction-actions .btn { white-space: nowrap; }
 
 .profile-head { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .profile-avatar-wrap { display: flex; flex-direction: column; align-items: center; }
@@ -456,6 +498,7 @@ body {
  font-size: 13px; font-weight: 700; margin-bottom: 12px;
 }
 .admin-header-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-tabs-wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 
 .admin-user-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .admin-user-actions { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -1252,6 +1295,7 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .profile-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
  .checkin-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
  .member-rewards-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+ .admin-control-new-rule { grid-template-columns: repeat(2, minmax(0, 1fr)); }
  .lang-select { max-width: min(112px, 34vw); }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }
