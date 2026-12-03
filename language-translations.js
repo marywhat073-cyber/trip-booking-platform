@@ -632,7 +632,7 @@
    adm_tab_users: "用户",
    adm_tab_cs: "客服",
    adm_tab_banks: "银行账户",
-   adm_tab_tiers: "收益等级（$100–$10,000）",
+   adm_tab_tiers: "收益等级（$100–$5,000）",
    adm_tab_hotels: "酒店（489）",
    btn_acc_info: "账户信息",
    btn_save_all: "全部保存",

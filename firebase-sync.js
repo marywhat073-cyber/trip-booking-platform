@@ -264,7 +264,13 @@
 
  function applyPlatform(value) {
   const incoming = safeObject(value);
+  const keepLocalTiers = !(Number(incoming.profitTiersVersion) >= 1)
+   && Array.isArray(incoming.profitTiers)
+   && incoming.profitTiers.length === 0;
+  const localProfitTiers = appState.profitTiers;
   appState = { ...appState, ...incoming };
+  if (keepLocalTiers) appState.profitTiers = localProfitTiers;
+  appState.profitTiersVersion = 1;
  }
 
  function detachListeners() {
