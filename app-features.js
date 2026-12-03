@@ -397,11 +397,22 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
    const params = new URLSearchParams(window.location.search || "");
    const ref = (params.get("ref") || "").trim();
    if (ref) {
-    sessionStorage.setItem("tb_pending_ref_code", ref);
+    try {
+     sessionStorage.setItem("tb_pending_ref_code", ref);
+    } catch (error) {
+     console.warn("Referral code could not be saved for this session:", error);
+    }
     return ref;
    }
-  } catch (_) {}
-  return (sessionStorage.getItem("tb_pending_ref_code") || "").trim();
+  } catch (error) {
+   console.warn("Referral code could not be read from the URL:", error);
+  }
+  try {
+   return (sessionStorage.getItem("tb_pending_ref_code") || "").trim();
+  } catch (error) {
+   console.warn("Saved referral code could not be read:", error);
+   return "";
+  }
  }
 
  function applyRefCodeToRegisterForm() {
@@ -689,12 +700,15 @@ window.syncAllUI = function () {
      appState = { ...appState, ...parsed };
      window.syncAllUI();
     }
-   } catch (_) {}
+   } catch (error) {
+    console.warn("A cross-tab platform update could not be parsed:", error);
+   }
   }
  });
 
  // Optional Firebase Realtime Database sync; local state remains available without authentication.
  let firebaseStateUrl = "";
+ window.TB_LEGACY_FIREBASE_SYNC_READY = false;
  let firebaseSaveTimer = null;
  let firebaseWriteQueue = Promise.resolve();
  let firebaseLastSnapshot = "";
@@ -713,6 +727,29 @@ window.syncAllUI = function () {
   }
  }
 
+ async function persistLegacyFirebaseSnapshot(snapshot) {
+  const user = window.TB_FIREBASE_AUTH?.currentUser;
+  if (!firebaseStateUrl || !user || Date.now() < firebaseWriteBackoffUntil) return false;
+  const token = await user.getIdToken();
+  const response = await fetch(firebaseStateUrl, {
+   method: "PUT",
+   headers: {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`
+   },
+   body: snapshot
+  });
+  if (!response.ok) {
+   if (response.status === 401 || response.status === 403) {
+    firebaseWriteBackoffUntil = Date.now() + 60000;
+   }
+   throw new Error(`Firebase returned HTTP ${response.status}`);
+  }
+  firebaseLastSnapshot = snapshot;
+  setFirebaseSyncStatus("connected");
+  return true;
+ }
+
  function queueFirebaseStateWrite() {
   if (window.TB_SCOPED_FIREBASE_READY) return;
   const auth = window.TB_FIREBASE_AUTH;
@@ -721,29 +758,34 @@ window.syncAllUI = function () {
   firebaseSaveTimer = setTimeout(() => {
    const snapshot = JSON.stringify(appState);
    if (snapshot === firebaseLastSnapshot) return;
-   firebaseWriteQueue = firebaseWriteQueue.catch(() => {}).then(async () => {
-    const user = window.TB_FIREBASE_AUTH?.currentUser;
-    if (!user || Date.now() < firebaseWriteBackoffUntil) return;
-    const token = await user.getIdToken();
-    const response = await fetch(firebaseStateUrl, {
-     method: "PUT",
-     headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`
-     },
-     body: snapshot
-    });
-    if (!response.ok) {
-     if (response.status === 401 || response.status === 403) {
-      firebaseWriteBackoffUntil = Date.now() + 60000;
-     }
-     throw new Error(`Firebase returned HTTP ${response.status}`);
-    }
-    firebaseLastSnapshot = snapshot;
-    setFirebaseSyncStatus("connected");
-   }).catch((error) => reportFirebaseSyncError("write", error));
+   firebaseWriteQueue = firebaseWriteQueue.catch((error) => {
+    console.warn("Retrying legacy Firebase state sync after a previous write failed:", error);
+   }).then(() => persistLegacyFirebaseSnapshot(snapshot))
+    .catch((error) => reportFirebaseSyncError("write", error));
   }, 500);
  }
+
+ async function flushLegacyFirebaseWrites() {
+  if (window.TB_SCOPED_FIREBASE_READY || !firebaseStateUrl
+   || !window.TB_FIREBASE_AUTH?.currentUser || Date.now() < firebaseWriteBackoffUntil) {
+   return false;
+  }
+  clearTimeout(firebaseSaveTimer);
+  firebaseSaveTimer = null;
+  const snapshot = JSON.stringify(appState);
+  if (snapshot === firebaseLastSnapshot) return true;
+  firebaseWriteQueue = firebaseWriteQueue.catch((error) => {
+   console.warn("Retrying legacy Firebase state flush after an earlier failure:", error);
+  }).then(() => persistLegacyFirebaseSnapshot(snapshot));
+  try {
+   return await firebaseWriteQueue === true;
+  } catch (error) {
+   reportFirebaseSyncError("write", error);
+   throw error;
+  }
+ }
+
+ window.TB_FLUSH_LEGACY_FIREBASE_WRITES = flushLegacyFirebaseWrites;
 
  function installFirebaseSaveHook() {
   const originalSaveState = window.saveState;
@@ -765,12 +807,14 @@ window.syncAllUI = function () {
   }
   const cfg = window.TB_FIREBASE_CONFIG;
   if (!cfg || !cfg.databaseURL) {
+   window.TB_LEGACY_FIREBASE_SYNC_READY = false;
    setFirebaseSyncStatus("local");
    if (typeof window.TB_RESOLVE_PLATFORM_STATE === "function") window.TB_RESOLVE_PLATFORM_STATE();
    return;
   }
 
   firebaseStateUrl = `${String(cfg.databaseURL).replace(/\/+$/, "")}/tb_platform_state_v3.json`;
+  window.TB_LEGACY_FIREBASE_SYNC_READY = true;
   installFirebaseSaveHook();
   setFirebaseSyncStatus("local");
 
@@ -813,7 +857,7 @@ window.syncAllUI = function () {
   }
   ensureTxAdminUI();
   window.syncAllUI();
-  initOptionalFirebaseSync();
+  void initOptionalFirebaseSync().catch((error) => reportFirebaseSyncError("initialization", error));
  });
 })();
 ;

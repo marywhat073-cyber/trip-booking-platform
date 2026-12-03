@@ -528,6 +528,39 @@ const STORAGE_KEYS = {
  loginPhone: "tb_remembered_login_phone"
 };
 
+function readLocalStorageItem(key) {
+ try {
+  return localStorage.getItem(key);
+ } catch (error) {
+  console.warn(`Could not read local storage key ${key}:`, error);
+  return null;
+ }
+}
+
+function writeLocalStorageItem(key, value) {
+ try {
+  localStorage.setItem(key, value);
+  return true;
+ } catch (error) {
+  console.warn(`Could not write local storage key ${key}:`, error);
+  return false;
+ }
+}
+
+function removeLocalStorageItem(key) {
+ try {
+  localStorage.removeItem(key);
+  return true;
+ } catch (error) {
+  console.warn(`Could not remove local storage key ${key}:`, error);
+  return false;
+ }
+}
+
+window.TB_READ_LOCAL_STORAGE = readLocalStorageItem;
+window.TB_WRITE_LOCAL_STORAGE = writeLocalStorageItem;
+window.TB_REMOVE_LOCAL_STORAGE = removeLocalStorageItem;
+
 const DEFAULT_FX_RATE = 4500.0;
 const FX_MIN_BAND = 4490.91;
 const FX_MAX_BAND = 4799.0;
@@ -1318,7 +1351,7 @@ function changeLanguage(lang) {
  const safeLang = isLanguageSupported(lang) ? lang : "my";
  const sel = document.getElementById("language");
  if (sel) sel.value = safeLang;
- localStorage.setItem("tb_preferred_lang", safeLang);
+ writeLocalStorageItem("tb_preferred_lang", safeLang);
  setLanguageDirection(safeLang);
  refreshPhoneCountrySelectors();
  if (typeof bookingCycle !== "undefined" && bookingCycle.selectedStar) {
@@ -1391,7 +1424,7 @@ function observePasswordVisibilityInputs() {
 
 function toggleTheme() {
  document.body.classList.toggle("dark");
- localStorage.setItem("tb_theme_mode", document.body.classList.contains("dark") ? "dark" : "light");
+ writeLocalStorageItem("tb_theme_mode", document.body.classList.contains("dark") ? "dark" : "light");
  drawFxChart();
 }
 
@@ -1730,9 +1763,12 @@ investmentTable: [
   { principal: 10000, profit30: 520, total: 10520, roiPercent: "5.20%" }
  ],
   liveRate: DEFAULT_FX_RATE,
+  fxMinBand: FX_MIN_BAND,
+  fxMaxBand: FX_MAX_BAND,
   fxTicks: ticks,
   fxDropHoldUntil: 0,
   fxDropHoldRate: null,
+  fxManualOverride: false,
   demoMarket: {
    BTC: { name: "Bitcoin", symbol: "BTC", startPrice: 68000, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
    GOLD: { name: "Gold", symbol: "GOLD", startPrice: 2650, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
@@ -1753,7 +1789,7 @@ window.removePlaintextPasswordsFromUsers = removePlaintextPasswordsFromUsers;
 
 let appState = (function loadInitialState() {
  try {
-  const raw = localStorage.getItem(STORAGE_KEYS.state);
+  const raw = readLocalStorageItem(STORAGE_KEYS.state);
   if (raw) {
    const parsed = JSON.parse(raw);
    const base = createDefaultState();
@@ -1773,9 +1809,24 @@ let appState = (function loadInitialState() {
     typing: parsed.typing && typeof parsed.typing === "object" ? parsed.typing : {}
    };
   }
- } catch (_) {}
+ } catch (error) {
+  console.warn("Could not load saved platform state; using defaults:", error);
+ }
  return createDefaultState();
 })();
+appState.fxMinBand = Number.isFinite(Number(appState.fxMinBand))
+ && Number(appState.fxMinBand) >= 100
+ && Number(appState.fxMinBand) < 50000
+ ? Number(appState.fxMinBand)
+ : FX_MIN_BAND;
+appState.fxMaxBand = Number.isFinite(Number(appState.fxMaxBand))
+ && Number(appState.fxMaxBand) > appState.fxMinBand
+ && Number(appState.fxMaxBand) <= 50000
+ ? Number(appState.fxMaxBand)
+ : Math.max(FX_MAX_BAND, appState.fxMinBand + 1);
+appState.fxManualOverride = appState.fxManualOverride === true;
+window.FX_MIN_BAND = appState.fxMinBand;
+window.FX_MAX_BAND = appState.fxMaxBand;
 if (profitTiersMigrationPending) saveState();
 
 let currentSessionUserId = null;
@@ -1882,7 +1933,7 @@ function saveState() {
           appState.messages[userId] = normalizeChatMessages(appState.messages[userId]);
         });
       }
-      localStorage.setItem(STORAGE_KEYS.state, JSON.stringify(appState));
+      if (!writeLocalStorageItem(STORAGE_KEYS.state, JSON.stringify(appState))) return false;
     }
     return true;
   } catch (err) {
@@ -1954,7 +2005,7 @@ const CHECKIN_DAY_MS = 24 * 60 * 60 * 1000;
 const MYANMAR_TIME_OFFSET_MS = (6 * 60 + 30) * 60 * 1000;
 const DEMO_ROUND_DURATION_MS = 60 * 1000;
 let platformAudioContext = null;
-let platformSoundEnabled = localStorage.getItem("tb_platform_sound") !== "0";
+let platformSoundEnabled = readLocalStorageItem("tb_platform_sound") !== "0";
 let platformToastTimer = null;
 
 function getPlatformAudioContext() {
@@ -1968,8 +2019,14 @@ function getPlatformAudioContext() {
 function unlockPlatformAudio() {
  try {
   const context = getPlatformAudioContext();
-  if (context && context.state === "suspended") context.resume().catch(() => {});
- } catch (_) {}
+  if (context && context.state === "suspended") {
+   context.resume().catch((error) => {
+    if (error?.name !== "NotAllowedError") console.warn("Audio context could not resume:", error);
+   });
+  }
+ } catch (error) {
+  console.warn("Audio feedback is unavailable:", error);
+ }
 }
 
 document.addEventListener("pointerdown", unlockPlatformAudio, { once: true, passive: true });
@@ -1995,7 +2052,11 @@ function playPlatformSound(kind = "message", vibrationPattern = 20) {
  try {
   const context = getPlatformAudioContext();
   if (!context) return;
-  if (context.state === "suspended") context.resume().catch(() => {});
+  if (context.state === "suspended") {
+   context.resume().catch((error) => {
+    if (error?.name !== "NotAllowedError") console.warn("Audio context could not resume for feedback:", error);
+   });
+  }
   const notes = patterns[kind] || patterns.message;
   notes.forEach((frequency, index) => {
    const startAt = context.currentTime + index * 0.11;
@@ -2037,7 +2098,7 @@ window.playPlatformFeedback = playPlatformFeedback;
 
 function togglePlatformSound() {
  platformSoundEnabled = !platformSoundEnabled;
- localStorage.setItem("tb_platform_sound", platformSoundEnabled ? "1" : "0");
+ writeLocalStorageItem("tb_platform_sound", platformSoundEnabled ? "1" : "0");
  updateProfileRewardUI(getActiveUser());
  if (platformSoundEnabled) {
   unlockPlatformAudio();
@@ -2092,10 +2153,12 @@ function notifyPlatformEvent({ id = "", title, message, sound = "message", vibra
   let seen = [];
   try {
    seen = JSON.parse(localStorage.getItem(storageKey) || "[]");
-  } catch (_) {}
-  if (seen.includes(id)) return;
-  seen.push(id);
-  localStorage.setItem(storageKey, JSON.stringify(seen.slice(-200)));
+   if (seen.includes(id)) return;
+   seen.push(id);
+   localStorage.setItem(storageKey, JSON.stringify(seen.slice(-200)));
+  } catch (error) {
+   console.warn("Notification history could not be saved:", error);
+  }
  }
  showPlatformToast(title || "Trip Booking", message || "", onClick);
  playPlatformSound(sound, vibrate === true ? [40, 35, 40] : vibrate || 20);
@@ -2390,7 +2453,9 @@ function renderDemoMarket() {
  if (assetsBox) {
   assetsBox.innerHTML = ["BTC", "GOLD", "USD"].map((asset) => {
    const round = market[asset];
-   const price = getDemoMarketPrice(round, now);
+   const price = asset === "USD"
+    ? Number(appState.liveRate) || FX_BASE_RATE
+    : getDemoMarketPrice(round, now);
    const isActive = Number(round.endsAt) > now;
    const direction = isActive ? round.direction : "flat";
    const directionLabel = direction === "up" ? t("finance_direction_up") : direction === "down" ? t("finance_direction_down") : t("finance_direction_flat");
@@ -2806,7 +2871,9 @@ function updateHeroBanner() {
 }
 
 function pushFxTick() {
+ if ((window.TB_SCOPED_FIREBASE_READY || window.TB_LEGACY_FIREBASE_SYNC_READY) && !isAdminLoggedIn) return;
  const now = Date.now();
+ if (appState.fxManualOverride && Number(appState.fxDropHoldUntil) <= now) return;
  const prev = Number(appState.liveRate) || FX_BASE_RATE;
  const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
  const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
@@ -3344,7 +3411,12 @@ function showCenterRoundedAlert(title, message, isWarn = false) {
  const tag = document.getElementById("centerRoundedStatusTag");
  const titleEl = document.getElementById("centerRoundedTitle");
  const msgEl = document.getElementById("centerRoundedMessage");
- if (!box) return;
+ if (!box) {
+  const fallbackMessage = [title, message].filter(Boolean).join("\n");
+  console.error("Alert container is missing:", fallbackMessage);
+  if (typeof window.alert === "function") window.alert(fallbackMessage);
+  return;
+ }
  document.getElementById("centerRoundedOkButton")?.classList.remove("hidden");
  document.getElementById("centerRoundedContinueButton")?.classList.add("hidden");
  if (tag) {
@@ -3354,6 +3426,27 @@ function showCenterRoundedAlert(title, message, isWarn = false) {
  if (titleEl) titleEl.textContent = title || "";
  if (msgEl) msgEl.textContent = message || "";
  box.classList.remove("hidden");
+}
+
+function formatPlatformOperationError(error) {
+ const code = String(error?.code || "").replace(/^functions\//, "");
+ const message = String(error?.message || "").trim();
+ const details = error?.details ?? error?.customData?.details;
+ const detailParts = [];
+ if (details && typeof details === "object") {
+  if (details.stage) detailParts.push(`Stage: ${String(details.stage)}`);
+  if (details.causeCode) detailParts.push(`Cause: ${String(details.causeCode)}`);
+  if (details.causeMessage) detailParts.push(String(details.causeMessage));
+ } else if (typeof details === "string" && details.trim()) {
+  detailParts.push(details.trim());
+ }
+ const parts = [];
+ if (code) parts.push(`[${code}]`);
+ if (message && message.toLowerCase() !== code.toLowerCase()) parts.push(message);
+ detailParts.forEach((part) => {
+  if (!parts.includes(part) && !message.includes(part)) parts.push(part);
+ });
+ return parts.join("\n") || "Unknown error";
 }
 
 function closeCenterRoundedAlert() {
@@ -3790,7 +3883,7 @@ async function setFirebaseUserSession(
   user.online = false;
   user.lastOfflineAt = Date.now();
   currentSessionUserId = user.id;
-  localStorage.setItem(STORAGE_KEYS.session, user.id);
+  writeLocalStorageItem(STORAGE_KEYS.session, user.id);
   appState.messages[user.id] = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
   saveState();
   if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
@@ -3809,7 +3902,7 @@ async function setFirebaseUserSession(
  user.history = Array.isArray(user.history) ? user.history : [];
  if (recordLogin) user.history.unshift({ ts: nowTimeStr(), text: "Logged in" });
  currentSessionUserId = user.id;
- localStorage.setItem(STORAGE_KEYS.session, user.id);
+ writeLocalStorageItem(STORAGE_KEYS.session, user.id);
  if (!appState.messages[user.id]) {
   appState.messages[user.id] = [{
    sender: "admin",
@@ -4137,15 +4230,15 @@ function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = f
  if (!checkbox.checked && !clearWhenUnchecked) return;
  try {
   if (!checkbox.checked) {
-   localStorage.removeItem(STORAGE_KEYS.loginPhone);
+   removeLocalStorageItem(STORAGE_KEYS.loginPhone);
    return;
   }
   const phone = normalizedPhone || normalizePhoneForCountry(
    document.getElementById("loginCountryCode")?.value || "",
    document.getElementById("loginPhone")?.value || ""
   );
-  if (phone) localStorage.setItem(STORAGE_KEYS.loginPhone, phone);
-  else localStorage.removeItem(STORAGE_KEYS.loginPhone);
+  if (phone) writeLocalStorageItem(STORAGE_KEYS.loginPhone, phone);
+  else removeLocalStorageItem(STORAGE_KEYS.loginPhone);
  } catch (error) {
   console.warn("Could not update the remembered login phone:", error);
  }
@@ -4153,7 +4246,7 @@ function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = f
 
 function initializeRememberedLoginPhone() {
  try {
-  const phone = localStorage.getItem(STORAGE_KEYS.loginPhone) || "";
+  const phone = readLocalStorageItem(STORAGE_KEYS.loginPhone) || "";
   const phoneInput = document.getElementById("loginPhone");
   const checkbox = document.getElementById("loginRemember");
   if (phone && phoneInput && checkbox) {
@@ -4203,7 +4296,7 @@ async function loginUser() {
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
    isAdminLoggedIn = false;
    currentSessionUserId = null;
-   localStorage.removeItem(STORAGE_KEYS.session);
+   removeLocalStorageItem(STORAGE_KEYS.session);
    window.TB_DISCONNECT_SCOPED_USER?.();
    syncAdminVisibility();
    if (credential?.user && auth.currentUser?.uid === credential.user.uid) {
@@ -4245,7 +4338,7 @@ async function logoutUser() {
   }
  }
  currentSessionUserId = null;
- localStorage.removeItem(STORAGE_KEYS.session);
+ removeLocalStorageItem(STORAGE_KEYS.session);
  saveState();
  syncAllUI();
 }
@@ -4487,7 +4580,9 @@ function persistBookingCycleState() {
         historyRecords: bookingCycle.historyRecords
       })
     );
-  } catch (_) {}
+  } catch (error) {
+   console.warn("Booking progress could not be saved:", error);
+  }
 }
 
 function restoreBookingCycleState() {
@@ -4504,7 +4599,9 @@ function restoreBookingCycleState() {
     bookingCycle.selectedComment = saved.selectedComment || getStarComments(bookingCycle.selectedStar)[0];
     bookingCycle.currentOrder = saved.currentOrder || null;
     bookingCycle.historyRecords = Array.isArray(saved.historyRecords) ? saved.historyRecords : [];
-  } catch (_) {}
+  } catch (error) {
+   console.warn("Saved booking progress could not be restored:", error);
+  }
 }
 
 function pickUniqueProfit(orderNum) {
@@ -5688,17 +5785,35 @@ async function handleProfilePhotoUpload(event) {
  }
 }
 
-function copyInviteCode() {
+async function copyInviteCode() {
  const user = getActiveUser();
  if (!user) return;
- navigator.clipboard?.writeText(user.inviteCode || "").catch(() => {});
+ try {
+  if (typeof navigator.clipboard?.writeText !== "function") {
+   throw new Error("Clipboard access is unavailable in this browser.");
+  }
+  await navigator.clipboard.writeText(user.inviteCode || "");
+ } catch (error) {
+  showCenterRoundedAlert("Copy failed", formatPlatformOperationError(error), true);
+  return false;
+ }
  showCenterRoundedAlert("Copied", `Invite code ${user.inviteCode} copied.`);
+ return true;
 }
 
-function copyPlatformLink() {
+async function copyPlatformLink() {
  const linkText = document.getElementById("platformShareLinkText")?.textContent || window.location.href;
- navigator.clipboard?.writeText(linkText).catch(() => {});
+ try {
+  if (typeof navigator.clipboard?.writeText !== "function") {
+   throw new Error("Clipboard access is unavailable in this browser.");
+  }
+  await navigator.clipboard.writeText(linkText);
+ } catch (error) {
+  showCenterRoundedAlert("Copy failed", formatPlatformOperationError(error), true);
+  return false;
+ }
  showCenterRoundedAlert("Copied", "Platform link copied.");
+ return true;
 }
 
 function sendSupportMessage(messageText = "") {
@@ -6274,7 +6389,7 @@ async function logoutAdmin() {
  }
  currentSessionUserId = null;
  try {
-  localStorage.removeItem(STORAGE_KEYS.session);
+  removeLocalStorageItem(STORAGE_KEYS.session);
  } catch (error) {
   console.warn("Could not clear the staff session:", error);
  }
@@ -6418,77 +6533,187 @@ function toggleAdminDollarEditor() {
  box?.classList.toggle("hidden");
 }
 
-function settleDollarBand() {
- const lowInp = document.getElementById("dollarLowInput");
- const highInp = document.getElementById("dollarHighInput");
- const curInp = document.getElementById("dollarCurrentInput");
- const lowVal = Number(lowInp?.value);
- const highVal = Number(highInp?.value);
- if (!Number.isNaN(lowVal) && lowVal >= 100 && lowVal < 50000) {
-  window.FX_MIN_BAND = Number(lowVal.toFixed(2));
- }
- if (!Number.isNaN(highVal) && highVal >= 100 && highVal <= 50000 && highVal > Number(window.FX_MIN_BAND)) {
-  window.FX_MAX_BAND = Number(highVal.toFixed(2));
- }
- if (curInp) {
-  const cVal = Number(curInp.value);
-  if (!Number.isNaN(cVal) && cVal >= 100 && cVal <= 50000) {
-   appState.liveRate = Number(cVal.toFixed(2));
+async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
+  if (!isAdminLoggedIn) {
+    showCenterRoundedAlert("Rate update failed", "Staff sign-in is required to update the platform rate.", true);
+    return false;
   }
- }
- refreshFxSeriesCache();
-  saveState();
-  updateFxDisplay();
-  drawFxChart();
-  if (typeof window.syncAllUI === "function") window.syncAllUI();
-  showCenterRoundedAlert("Settle Updated", `Band settled (${window.FX_MIN_BAND} - ${window.FX_MAX_BAND})`);
+
+  const previous = {
+    liveRate: appState.liveRate,
+    fxMinBand: appState.fxMinBand,
+    fxMaxBand: appState.fxMaxBand,
+    fxTicks: Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [],
+    fxDropHoldUntil: appState.fxDropHoldUntil,
+    fxDropHoldRate: appState.fxDropHoldRate,
+    fxManualOverride: appState.fxManualOverride,
+    windowMinBand: Number(window.FX_MIN_BAND || FX_MIN_BAND),
+    windowMaxBand: Number(window.FX_MAX_BAND || FX_MAX_BAND)
+  };
+
+  const refreshRateUI = () => {
+    refreshFxSeriesCache();
+    updateDropHoldBanner();
+    if (typeof window.syncAllUI === "function") window.syncAllUI();
+    else {
+     updateFxDisplay();
+     drawFxChart();
+    }
+  };
+
+  try {
+    Object.assign(appState, nextValues);
+    appState.liveRate = Number(Number(appState.liveRate).toFixed(2));
+    appState.fxMinBand = Number(Number(appState.fxMinBand).toFixed(2));
+    appState.fxMaxBand = Number(Number(appState.fxMaxBand).toFixed(2));
+    window.FX_MIN_BAND = appState.fxMinBand;
+    window.FX_MAX_BAND = appState.fxMaxBand;
+    refreshRateUI();
+    if (saveState() === false) throw new Error(t("booking_save_failed"));
+    const flush = window.TB_SCOPED_FIREBASE_READY
+     ? window.TB_FLUSH_SCOPED_FIREBASE_WRITES
+     : window.TB_FLUSH_LEGACY_FIREBASE_WRITES;
+    if (typeof flush !== "function") {
+     throw new Error("Firebase platform synchronization is unavailable.");
+    }
+    if (await flush() !== true) {
+     throw new Error("Firebase platform synchronization is not connected.");
+    }
+    lastFxPersistAt = Date.now();
+    refreshRateUI();
+    showCenterRoundedAlert(successTitle, successMessage);
+    return true;
+  } catch (error) {
+    appState.liveRate = previous.liveRate;
+    appState.fxMinBand = previous.fxMinBand;
+    appState.fxMaxBand = previous.fxMaxBand;
+    appState.fxTicks = previous.fxTicks;
+    appState.fxDropHoldUntil = previous.fxDropHoldUntil;
+    appState.fxDropHoldRate = previous.fxDropHoldRate;
+    appState.fxManualOverride = previous.fxManualOverride;
+    window.FX_MIN_BAND = previous.windowMinBand;
+    window.FX_MAX_BAND = previous.windowMaxBand;
+    const rollbackSaved = saveState();
+    try {
+     refreshRateUI();
+    } catch (uiError) {
+     console.error("Could not refresh the exchange-rate display after rollback:", uiError);
+    }
+    let rollbackSyncFailed = false;
+    const rollbackFlush = window.TB_SCOPED_FIREBASE_READY
+     ? window.TB_FLUSH_SCOPED_FIREBASE_WRITES
+     : window.TB_FLUSH_LEGACY_FIREBASE_WRITES;
+    if (rollbackSaved !== false && typeof rollbackFlush === "function") {
+     try {
+      rollbackSyncFailed = await rollbackFlush() !== true;
+     } catch (syncError) {
+      rollbackSyncFailed = true;
+      console.error("Could not synchronize the exchange-rate rollback:", syncError);
+     }
+    } else {
+     rollbackSyncFailed = true;
+    }
+    const errorMessage = formatPlatformOperationError(error);
+    const rollbackMessage = rollbackSyncFailed
+     ? "\nThe previous rate could not be confirmed on Firebase; check the live platform state before retrying."
+     : "";
+    showCenterRoundedAlert("Rate update failed", `${errorMessage}${rollbackMessage}`, true);
+    return false;
+  }
 }
 
-function confirmDollarBand() {
-  settleDollarBand();
-  document.getElementById("adminDollarEditorBox")?.classList.add("hidden");
-  if (typeof window.syncAllUI === "function") window.syncAllUI();
-  showCenterRoundedAlert("Rate Confirmed", `Platform rate is now ${formatMmk(appState.liveRate)}`);
+async function commitDollarBandInputs(successTitle) {
+  const lowInp = document.getElementById("dollarLowInput");
+  const highInp = document.getElementById("dollarHighInput");
+  const curInp = document.getElementById("dollarCurrentInput");
+  if (!lowInp || !highInp || !curInp) {
+    showCenterRoundedAlert("Rate update failed", "One or more exchange-rate controls are missing from the page.", true);
+    return false;
+  }
+  const lowVal = Number(lowInp.value);
+  const highVal = Number(highInp.value);
+  const rate = Number(curInp.value);
+  if (!Number.isFinite(lowVal) || lowVal < 100 || lowVal >= 50000
+    || !Number.isFinite(highVal) || highVal <= lowVal || highVal > 50000
+    || !Number.isFinite(rate) || rate < 100 || rate > 50000) {
+    showCenterRoundedAlert("Invalid rate settings", "Enter a valid rate from 100 to 50,000 and a valid minimum/maximum band.", true);
+    return false;
+  }
+  const previousRate = Number(appState.liveRate) || FX_BASE_RATE;
+  const roundedRate = Number(rate.toFixed(2));
+  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+  ticks.push({
+    ts: Date.now(),
+    rate: roundedRate,
+    dir: roundedRate > previousRate ? "up" : roundedRate < previousRate ? "down" : "flat"
+  });
+  if (ticks.length > 75) ticks.shift();
+  return commitAdminFxSettings({
+    liveRate: roundedRate,
+    fxMinBand: Number(lowVal.toFixed(2)),
+    fxMaxBand: Number(highVal.toFixed(2)),
+    fxTicks: ticks,
+    fxDropHoldUntil: 0,
+    fxDropHoldRate: null,
+    fxManualOverride: true
+  }, successTitle, `Platform rate: ${formatMmk(roundedRate)} · Band: ${lowVal.toFixed(2)}–${highVal.toFixed(2)}`);
 }
 
-function adminUpdateLiveRate() {
+function settleDollarBand() {
+  return commitDollarBandInputs("Settle Updated");
+}
+
+async function confirmDollarBand() {
+  const updated = await commitDollarBandInputs("Rate Confirmed");
+  if (updated) document.getElementById("adminDollarEditorBox")?.classList.add("hidden");
+}
+
+async function adminUpdateLiveRate() {
   const inp = document.getElementById("adminFxRateInput");
+  if (!inp) {
+    showCenterRoundedAlert("Rate update failed", "The exchange-rate input is missing from the page.", true);
+    return false;
+  }
   const val = Number(inp?.value);
   if (!val || Number.isNaN(val) || val < 100 || val > 50000) {
     showCenterRoundedAlert("Invalid Rate", "Please enter a valid rate between 100 and 50000.", true);
-    return;
+    return false;
   }
-  appState.fxDropHoldUntil = 0;
-  appState.fxDropHoldRate = null;
-  appState.liveRate = Number(val.toFixed(2));
-  appState.fxTicks.push({ ts: Date.now(), rate: appState.liveRate, dir: "up" });
-  if (appState.fxTicks.length > 75) appState.fxTicks.shift();
-  refreshFxSeriesCache();
-  updateDropHoldBanner();
-  saveState();
-  updateFxDisplay();
-  drawFxChart();
-  if (typeof window.syncAllUI === "function") window.syncAllUI();
-  if (inp) inp.value = "";
-  showCenterRoundedAlert("Rate Updated", `ဒီနေ့ဒေါ်လာ: ${formatMmk(appState.liveRate)}`);
+  const roundedRate = Number(val.toFixed(2));
+  const previousRate = Number(appState.liveRate) || FX_BASE_RATE;
+  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+  ticks.push({
+    ts: Date.now(),
+    rate: roundedRate,
+    dir: roundedRate > previousRate ? "up" : roundedRate < previousRate ? "down" : "flat"
+  });
+  if (ticks.length > 75) ticks.shift();
+  const updated = await commitAdminFxSettings({
+    liveRate: roundedRate,
+    fxTicks: ticks,
+    fxDropHoldUntil: 0,
+    fxDropHoldRate: null,
+    fxManualOverride: true
+  }, "Rate Updated", `ဒီနေ့ဒေါ်လာ: ${formatMmk(roundedRate)}`);
+  if (updated) inp.value = "";
+  return updated;
 }
 
-function triggerOneMinuteDropHold() {
+async function triggerOneMinuteDropHold() {
  const now = Date.now();
  const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
  const cents = (91 + Math.floor(Math.random() * 9)) / 100;
  const holdRate = Number(Math.max(low, 4490 + cents).toFixed(2));
- appState.fxDropHoldUntil = now + 60 * 1000;
- appState.fxDropHoldRate = holdRate;
- appState.liveRate = holdRate;
- appState.fxTicks.push({ ts: now, rate: holdRate, dir: "down" });
- if (appState.fxTicks.length > 75) appState.fxTicks.shift();
- refreshFxSeriesCache();
- updateDropHoldBanner();
- saveState();
- updateFxDisplay();
- drawFxChart();
- showCenterRoundedAlert("၁ မိနစ် ထိုးကျထားမှု စတင်ပြီ", `အကျဈေး ${formatMmk(holdRate)} ဝန်းကျင်တွင် ၁ မိနစ် ထိန်းထားပါမည်။`, true);
+ const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+ ticks.push({ ts: now, rate: holdRate, dir: "down" });
+ if (ticks.length > 75) ticks.shift();
+ return commitAdminFxSettings({
+  liveRate: holdRate,
+  fxTicks: ticks,
+  fxDropHoldUntil: now + 60 * 1000,
+  fxDropHoldRate: holdRate,
+  fxManualOverride: false
+ }, "1-minute rate hold started", `The platform rate is synchronized near ${formatMmk(holdRate)} for one minute.`);
 }
 
 function updateDropHoldBanner() {
@@ -6704,12 +6929,14 @@ async function adminDeleteUser(userId) {
  });
  if (!confirmed) return;
 
+ let serverDeletionCompleted = false;
  try {
   if (user.firebaseUid) {
    if (typeof window.TB_DELETE_SCOPED_USER !== "function") {
     throw new Error(t("admin_user_delete_failed"));
    }
    await window.TB_DELETE_SCOPED_USER(user.firebaseUid);
+   serverDeletionCompleted = true;
   }
 
   const accountId = String(user.accountId || "");
@@ -6774,11 +7001,26 @@ async function adminDeleteUser(userId) {
   }
   if (activeAdminCsUserId === userId) activeAdminCsUserId = "";
   if (selectedAdminControlUserId === userId) selectedAdminControlUserId = "";
-  saveState();
+  if (saveState() === false) {
+   throw new Error("The account was removed from the current view, but local state could not be saved.");
+  }
   syncAllUI();
+  if (serverDeletionCompleted) {
+   if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES !== "function") {
+    throw new Error("The account was deleted remotely, but remaining platform state could not be synchronized.");
+   }
+   const synced = await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+   if (synced !== true) {
+    throw new Error("The account was deleted remotely, but remaining platform state could not be synchronized.");
+   }
+  }
   showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
  } catch (error) {
-  showCenterRoundedAlert(t("admin_user_delete_title"), error?.message || t("admin_user_delete_failed"), true);
+  const message = formatPlatformOperationError(error);
+  const status = serverDeletionCompleted
+   ? `Firebase account deletion completed, but local cleanup or sync needs attention.\n${message}`
+   : message;
+  showCenterRoundedAlert(t("admin_user_delete_title"), status || t("admin_user_delete_failed"), true);
  }
 }
 
@@ -7913,6 +8155,19 @@ function syncUserUI() {
 }
 
 function syncAllUI() {
+ const rate = Number(appState.liveRate);
+ appState.liveRate = Number.isFinite(rate) && rate >= 100 && rate <= 50000
+  ? Number(rate.toFixed(2))
+  : FX_BASE_RATE;
+ appState.fxManualOverride = appState.fxManualOverride === true;
+ const minBand = Number(appState.fxMinBand);
+ const maxBand = Number(appState.fxMaxBand);
+ if (Number.isFinite(minBand) && minBand >= 100 && minBand < 50000) {
+  window.FX_MIN_BAND = minBand;
+ }
+ if (Number.isFinite(maxBand) && maxBand > Number(window.FX_MIN_BAND) && maxBand <= 50000) {
+  window.FX_MAX_BAND = maxBand;
+ }
  applyTranslations();
  renderHotels();
  renderHomeSearch();
@@ -7931,10 +8186,10 @@ function syncAllUI() {
 
 document.addEventListener("DOMContentLoaded", () => {
  observePasswordVisibilityInputs();
- const savedTheme = localStorage.getItem("tb_theme_mode");
+ const savedTheme = readLocalStorageItem("tb_theme_mode");
  if (savedTheme === "dark") document.body.classList.add("dark");
 
- const savedLang = localStorage.getItem("tb_preferred_lang");
+ const savedLang = readLocalStorageItem("tb_preferred_lang");
  const initialLang = isLanguageSupported(savedLang) ? savedLang : "my";
  const languageSelect = document.getElementById("language");
  if (languageSelect) languageSelect.value = initialLang;
@@ -7965,7 +8220,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // Keep User & Admin session across page refresh / reload without touching earlier code
 document.addEventListener("DOMContentLoaded", () => {
   appState.users = removePlaintextPasswordsFromUsers(Array.isArray(appState.users) ? appState.users : []);
-  const savedSessionId = localStorage.getItem(STORAGE_KEYS.session);
+  const savedSessionId = readLocalStorageItem(STORAGE_KEYS.session);
   const auth = window.TB_FIREBASE_AUTH;
   if (auth) {
     auth.onAuthStateChanged(async (firebaseUser) => {
@@ -7996,7 +8251,7 @@ document.addEventListener("DOMContentLoaded", () => {
         currentSessionUserId = null;
         isAdminLoggedIn = false;
         window.TB_DISCONNECT_SCOPED_USER?.();
-        localStorage.removeItem(STORAGE_KEYS.session);
+        removeLocalStorageItem(STORAGE_KEYS.session);
         syncAllUI();
       } catch (error) {
         console.error("Firebase authentication session could not be restored:", error);
@@ -8011,7 +8266,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (error?.code === "auth/phone-profile-mismatch" || error?.code === "auth/user-banned") {
           currentSessionUserId = null;
           isAdminLoggedIn = false;
-          localStorage.removeItem(STORAGE_KEYS.session);
+          removeLocalStorageItem(STORAGE_KEYS.session);
           showCenterRoundedAlert(error?.code === "auth/phone-profile-mismatch"
             ? SIGNIN_ERROR_MESSAGE
             : getFirebaseAuthErrorMessage(error));
@@ -8030,7 +8285,7 @@ document.addEventListener("DOMContentLoaded", () => {
     currentSessionUserId = null;
     isAdminLoggedIn = false;
     window.TB_DISCONNECT_SCOPED_USER?.();
-    localStorage.removeItem(STORAGE_KEYS.session);
+    removeLocalStorageItem(STORAGE_KEYS.session);
   }
   if (typeof syncAllUI === "function") {
     syncAllUI();

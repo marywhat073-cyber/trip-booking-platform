@@ -298,13 +298,32 @@
 
  function applyPlatform(value) {
   const incoming = safeObject(value);
+  const previousRate = Number(appState.liveRate);
   if (Array.isArray(incoming.profitTiers)) {
    incoming.profitTiers = window.TB_NORMALIZE_PROFIT_TIERS
     ? window.TB_NORMALIZE_PROFIT_TIERS(incoming.profitTiers, incoming.profitTiersVersion)
     : incoming.profitTiers;
   }
   appState = { ...appState, ...incoming };
+  const rate = Number(appState.liveRate);
+  appState.liveRate = Number.isFinite(rate) && rate >= 100 && rate <= 50000
+   ? Number(rate.toFixed(2))
+   : Number.isFinite(previousRate) && previousRate >= 100 && previousRate <= 50000
+    ? previousRate
+    : 4500;
   appState.profitTiersVersion = Number(window.TB_PROFIT_TIERS_VERSION) || 2;
+  const savedMinBand = Number(appState.fxMinBand);
+  const fxMinBand = Number.isFinite(savedMinBand) && savedMinBand >= 100 && savedMinBand < 50000
+   ? savedMinBand
+   : Number(window.FX_MIN_BAND) || 4490.91;
+  const savedMaxBand = Number(appState.fxMaxBand);
+  const fxMaxBand = Number.isFinite(savedMaxBand) && savedMaxBand > fxMinBand && savedMaxBand <= 50000
+   ? savedMaxBand
+   : Math.max(Number(window.FX_MAX_BAND) || 4799, fxMinBand + 1);
+  appState.fxMinBand = fxMinBand;
+  appState.fxMaxBand = fxMaxBand;
+  window.FX_MIN_BAND = fxMinBand;
+  window.FX_MAX_BAND = fxMaxBand;
  }
 
  function detachListeners() {
@@ -313,8 +332,27 @@
  }
 
  function watch(ref, callback) {
-  ref.on("value", callback);
-  subscriptions.push({ ref, event: "value", callback });
+  const path = ref.toString();
+  const safeCallback = (snapshot) => {
+   try {
+    callback(snapshot);
+   } catch (error) {
+    setStatus("error");
+    console.error(`Firebase value listener failed at ${path}:`, error);
+   }
+  };
+  const errorCallback = (error) => {
+   setStatus("error");
+   console.error(`Firebase subscription failed at ${path}:`, error);
+  };
+  try {
+   ref.on("value", safeCallback, errorCallback);
+   subscriptions.push({ ref, event: "value", callback: safeCallback });
+  } catch (error) {
+   setStatus("error");
+   console.error(`Could not attach Firebase listener at ${path}:`, error);
+   throw error;
+  }
  }
 
  function persistLocalState() {
@@ -787,7 +825,9 @@
   writeTimer = setTimeout(() => {
    writeTimer = null;
    writeQueue = writeQueue
-    .catch(() => {})
+    .catch((error) => {
+     console.warn("Retrying after a previous scoped Firebase write failed:", error);
+    })
     .then(persistSnapshot)
     .catch((error) => {
      setStatus("error");
@@ -797,12 +837,16 @@
  }
 
  async function flushWrites() {
-  if (!preparedUid || syncingRemote || !window.TB_FIREBASE_AUTH?.currentUser) return;
+  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+  if (!db || !preparedUid || syncingRemote || !authUser || authUser.uid !== preparedUid) return false;
   clearTimeout(writeTimer);
   writeTimer = null;
   try {
-   writeQueue = writeQueue.catch(() => {}).then(persistSnapshot);
+   writeQueue = writeQueue.catch((error) => {
+    console.warn("Retrying the scoped Firebase queue after an earlier failure:", error);
+   }).then(persistSnapshot);
    await writeQueue;
+   return true;
   } catch (error) {
    setStatus("error");
    throw error;
@@ -836,10 +880,18 @@
   }
   clearTimeout(writeTimer);
   writeTimer = null;
-  await flushWrites();
+  if (await flushWrites() !== true) {
+   throw new Error("Could not synchronize pending platform changes before account deletion.");
+  }
   try {
    const deleteAccount = functions.httpsCallable("adminDeleteUserAccount");
-   await deleteAccount({ uid });
+   const result = await deleteAccount({ uid });
+   if (result?.data?.deleted !== true
+    || result.data.database !== true
+    || result.data.storage !== true
+    || result.data.authentication !== true) {
+    throw new Error("The server did not confirm that the account was completely deleted.");
+   }
    deletedUids.add(uid);
    lastWrites.delete(uid);
    setStatus("connected");

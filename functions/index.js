@@ -15,6 +15,17 @@ function normalizeContact(value, kind) {
   return kind === "phone" ? text.replace(/\D/g, "") : text;
 }
 
+function throwAccountDeletionError(stage, error) {
+  const causeCode = String(error?.code || error?.errorInfo?.code || "unknown");
+  const causeMessage = String(error?.message || error || "Unknown error").slice(0, 500);
+  console.error(`Account deletion failed during ${stage}:`, causeCode, causeMessage);
+  throw new HttpsError(
+    "internal",
+    `Account deletion failed during ${stage}: ${causeMessage}`,
+    { stage, causeCode, causeMessage }
+  );
+}
+
 async function applyReferralToAccount(uid, field, event) {
   const accountRef = getDatabase().ref(`users/${uid}/account`);
   const result = await accountRef.transaction((account) => {
@@ -159,7 +170,7 @@ exports.adminGetAccountCreationDates = onCall(async (request) => {
   return { createdAtByUid };
 });
 
-exports.adminDeleteUserAccount = onCall(async (request) => {
+exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before deleting an account.");
   }
@@ -175,16 +186,49 @@ exports.adminDeleteUserAccount = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "Staff cannot delete their own account.");
   }
 
-  const db = getDatabase();
-  const [userSnapshot, platformUserSnapshot, allUsersSnapshot, legacySnapshot, platformSnapshot, redemptionsSnapshot] =
-    await Promise.all([
+  let db;
+  try {
+    db = getDatabase();
+  } catch (error) {
+    throwAccountDeletionError("initializing Realtime Database", error);
+  }
+  try {
+    await db.ref(`deletedAccounts/${uid}`).set({
+      deletedAt: Date.now(),
+      deletedBy: request.auth.uid
+    });
+  } catch (error) {
+    throwAccountDeletionError("blocking account access", error);
+  }
+
+  let userSnapshot;
+  let platformUserSnapshot;
+  let allUsersSnapshot;
+  let legacySnapshot;
+  let platformSnapshot;
+  let redemptionsSnapshot;
+  let reservationSnapshot;
+  try {
+    [
+      userSnapshot,
+      platformUserSnapshot,
+      allUsersSnapshot,
+      legacySnapshot,
+      platformSnapshot,
+      redemptionsSnapshot,
+      reservationSnapshot
+    ] = await Promise.all([
       db.ref(`users/${uid}`).get(),
       db.ref(`platform/users/${uid}`).get(),
       db.ref("users").get(),
       db.ref("tb_platform_state_v3").get(),
       db.ref("platform/public").get(),
-      db.ref("referralRedemptions").get()
+      db.ref("referralRedemptions").get(),
+      db.ref("tb_public_code_reservations").get()
     ]);
+  } catch (error) {
+    throwAccountDeletionError("loading account records", error);
+  }
   const userRecord = userSnapshot.val() || {};
   const platformUserRecord = platformUserSnapshot.val() || {};
   const profile = {
@@ -199,18 +243,14 @@ exports.adminDeleteUserAccount = onCall(async (request) => {
     profile.inviteCode,
     ...(Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
   ].map((code) => String(code || "").trim().toUpperCase()).filter(Boolean));
-  const deletedAt = Date.now();
-
-  await db.ref(`deletedAccounts/${uid}`).set({
-    deletedAt,
-    deletedBy: request.auth.uid
-  });
-
   try {
-    await getStorage().bucket().deleteFiles({ prefix: `users/${uid}/` });
+    const bucket = getStorage().bucket();
+    if (!bucket.name) {
+      throw new Error("Firebase Storage has no configured default bucket.");
+    }
+    await bucket.deleteFiles({ prefix: `users/${uid}/` });
   } catch (error) {
-    console.error("Could not remove uploaded files for account:", uid, error);
-    throw new HttpsError("internal", "Could not remove all uploaded account files.");
+    throwAccountDeletionError("deleting uploaded files", error);
   }
 
   const updates = {
@@ -220,17 +260,14 @@ exports.adminDeleteUserAccount = onCall(async (request) => {
     [`conversations/${uid}`]: null,
     [`transactions/${uid}`]: null
   };
-  const reservationChecks = [];
-  if (profile.accountId) reservationChecks.push(["accountIds", String(profile.accountId)]);
-  if (profile.inviteCode) reservationChecks.push(["inviteCodes", String(profile.inviteCode)]);
-  (Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
-    .forEach((code) => reservationChecks.push(["inviteCodes", String(code)]));
-  await Promise.all(reservationChecks.map(async ([namespace, code]) => {
-    if (!/^[A-Z0-9-]+$/i.test(code)) return;
-    const ref = db.ref(`tb_public_code_reservations/${namespace}/${code}`);
-    const snapshot = await ref.get();
-    if (snapshot.val()?.uid === uid) updates[`tb_public_code_reservations/${namespace}/${code}`] = null;
-  }));
+  Object.entries(reservationSnapshot.val() || {}).forEach(([namespace, entries]) => {
+    if (!/^[A-Za-z0-9_-]+$/.test(namespace)) return;
+    Object.entries(entries || {}).forEach(([code, reservation]) => {
+      if (/^[A-Za-z0-9_-]+$/.test(code) && reservation?.uid === uid) {
+        updates[`tb_public_code_reservations/${namespace}/${code}`] = null;
+      }
+    });
+  });
 
   const redemptions = redemptionsSnapshot.val() || {};
   Object.entries(redemptions).forEach(([inviteeUid, redemption]) => {
@@ -295,16 +332,18 @@ exports.adminDeleteUserAccount = onCall(async (request) => {
   if (publicState) updates["platform/public"] = removeReferences(publicState);
 
   try {
-    await db.ref().update(updates);
-    try {
-      await getAuth().deleteUser(uid);
-    } catch (error) {
-      if (error.code !== "auth/user-not-found") throw error;
-    }
+    await getAuth().deleteUser(uid);
   } catch (error) {
-    console.error("Could not completely remove account records:", uid, error);
-    throw new HttpsError("internal", "Could not completely remove the account records.");
+    if (error.code !== "auth/user-not-found") {
+      throwAccountDeletionError("deleting the Firebase Authentication user", error);
+    }
   }
 
-  return { deleted: true };
+  try {
+    await db.ref().update(updates);
+  } catch (error) {
+    throwAccountDeletionError("removing Realtime Database records", error);
+  }
+
+  return { deleted: true, database: true, storage: true, authentication: true };
 });
