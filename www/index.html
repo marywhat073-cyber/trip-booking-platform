@@ -551,29 +551,15 @@
 
   <!-- ADMIN PAGE -->
   <section id="adminPage" class="page">
-   <div id="adminLoginGate" class="panel" style="max-width:420px;margin:24px auto">
-    <h2 style="margin-bottom:10px" data-i18n="admin_login_title">Operations Console Login</h2>
-
-    <div id="adminStep1Box">
-     <div class="field">
-      <label data-i18n="lbl_admin_phone">Staff sign-in email</label>
-       <input id="adminPhoneInput" type="tel" autocomplete="username" inputmode="tel" placeholder="Phone number or staff email" />
-     </div>
-     <div class="field">
-      <label data-i18n="lbl_admin_pass">Staff sign-in password</label>
-       <input id="adminPassInput" type="password" autocomplete="current-password" placeholder="Enter password" />
-     </div>
-     <div id="adminLoginErr" class="error-text"></div>
-     <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep1()" data-i18n="btn_login_staff">Sign in</button>
-    </div>
+   <div id="adminLoginGate" class="panel hidden" style="max-width:420px;margin:24px auto">
+    <h2 style="margin-bottom:10px" data-i18n="signin_verify_title">Verify your sign-in</h2>
     <div id="adminStep2Box" class="hidden">
-      <p class="small muted" data-i18n="admin_step2_hint">Step 2: Enter your 4-digit security PIN to continue.</p>
       <div class="field">
-       <label for="adminPinInput" data-i18n="lbl_4digit_pin">4-Digit Security Code</label>
+       <label for="adminPinInput" data-i18n="signin_code_label">Security code</label>
        <input id="adminPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" oninput="clearAdminPinError()" />
       </div>
       <div id="adminPinErr" class="error-text" aria-live="polite"></div>
-      <button id="adminPinSubmitBtn" type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep2()" data-i18n="btn_login_admin">Login to staff console</button>
+      <button id="adminPinSubmitBtn" type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep2()" data-i18n="btn_continue">Continue</button>
       <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="cancelAdminLogin()" data-i18n="btn_back">Back</button>
     </div>
    </div>

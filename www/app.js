@@ -768,17 +768,13 @@ const I18N = {
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
-  admin_login_title: "Operations Console Login",
-  lbl_admin_phone: "ဝန်ထမ်းဖုန်းနံပါတ်",
-  lbl_admin_pass: "ဝန်ထမ်းဝင်ရောက်ရန် စကားဝှက်",
+  signin_verify_title: "ဝင်ရောက်မှုကို အတည်ပြုပါ",
+  signin_code_label: "လုံခြုံရေးကုဒ်",
+  signin_code_invalid: "ကုဒ် မမှန်ပါ။",
+  signin_verification_unavailable: "အတည်ပြုမှုကို ယခုမရနိုင်ပါ။ နောက်မှ ထပ်ကြိုးစားပါ။",
   btn_continue: "ဆက်သွားမယ်",
   btn_continue_to_cs: "ဆက်သွားမည်",
-  admin_step2_hint: "အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။",
-  admin_pin_invalid: "လုံခြုံရေး PIN မမှန်ပါ။",
-  admin_pin_service_unavailable: "ဒုတိယအဆင့် အတည်ပြုမှုကို ယခုမရနိုင်ပါ။ နောက်မှ ထပ်ကြိုးစားပါ။",
-  lbl_4digit_pin: "ဂဏန်း ၄ လုံး လုံခြုံရေးကုဒ်",
   btn_back: "Back",
-  btn_login_admin: "Login to staff console",
   adm_total_users: "Total Users",
   adm_online_users: "Online Users",
   adm_placing_order: "Placing Order",
@@ -846,7 +842,7 @@ const I18N = {
   th_price: "Price",
   th_view: "View",
   auth_migration_note: "ရှိပြီးသားအကောင့်ကို ပြန်လည်ချိတ်ဆက်ရန် အရင်သုံးခဲ့သော Email နှင့် ဖုန်းနံပါတ်ဖြင့် အကောင့်ဖွင့်ပြီး စကားဝှက်အသစ် သတ်မှတ်ပါ။",
-  lbl_phone_email: "Email or staff sign-in phone",
+  lbl_phone_email: "Email or phone number",
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
@@ -1011,17 +1007,13 @@ const I18N = {
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
-  admin_login_title: "Operations Console Login",
-  lbl_admin_phone: "Staff sign-in phone",
-  lbl_admin_pass: "Staff sign-in password",
+  signin_verify_title: "Verify your sign-in",
+  signin_code_label: "Security code",
+  signin_code_invalid: "That code is incorrect.",
+  signin_verification_unavailable: "Verification is temporarily unavailable. Please try again later.",
   btn_continue: "Continue",
   btn_continue_to_cs: "Continue",
-  admin_step2_hint: "Step 2: Enter your 4-digit security PIN to continue.",
-  admin_pin_invalid: "The security PIN is incorrect.",
-  admin_pin_service_unavailable: "Second-step verification is unavailable. Please try again later.",
-  lbl_4digit_pin: "4-Digit Security Code",
   btn_back: "Back",
-  btn_login_admin: "Login to staff console",
   adm_total_users: "Total Users",
   adm_online_users: "Online Users",
   adm_placing_order: "Placing Order",
@@ -1089,7 +1081,7 @@ const I18N = {
   th_price: "Price",
   th_view: "View",
   auth_migration_note: "Existing users: register with the same email and phone to restore your profile and set a new password.",
-  lbl_phone_email: "Email or staff sign-in phone",
+  lbl_phone_email: "Email or phone number",
   lbl_fullname: "Full Name",
   lbl_phone_opt: "Phone (optional if Email provided)",
   lbl_email_opt: "Email (required)",
@@ -3292,6 +3284,10 @@ function closeModal(id) {
 }
 
 function showPage(pageId, navBtnEl) {
+ if (pageId === "adminPage" && !isAdminLoggedIn && !(adminAuthFlowActive && pendingAdminAuthUser)) {
+  pageId = "homePage";
+  navBtnEl = null;
+ }
  if (getActiveUser()?.banned && !isAdminLoggedIn) {
   pageId = "supportPage";
   navBtnEl = null;
@@ -3826,13 +3822,6 @@ function getLoginEmailForPhone(phone) {
  return normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE
   ? STAFF_LOGIN_EMAIL
   : getPhoneLoginEmail(phone);
-}
-
-function getAdminLoginEmail(phoneOrEmail) {
- const value = String(phoneOrEmail || "").trim();
- return normalizePhoneForAuth(value) === STAFF_LOGIN_PHONE
-  ? STAFF_LOGIN_EMAIL
-  : value.toLowerCase();
 }
 
 function isAdminLoginUser(firebaseUser) {
@@ -6495,45 +6484,13 @@ function syncAdminVisibility() {
   consoleEl?.classList.remove("hidden");
  } else {
   consoleEl?.classList.add("hidden");
-  gate?.classList.remove("hidden");
- }
-}
-
-async function verifyAdminStep1() {
- const email = getAdminLoginEmail(document.getElementById("adminPhoneInput")?.value || "");
- const pass = document.getElementById("adminPassInput")?.value || "";
- const errEl = document.getElementById("adminLoginErr");
- const auth = window.TB_FIREBASE_AUTH;
- if (errEl) errEl.textContent = "";
- if (email !== STAFF_LOGIN_EMAIL) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
-  return;
- }
- if (!auth) {
-  if (errEl) errEl.textContent = t("auth_service_unavailable");
-  return;
- }
- adminAuthFlowActive = true;
- try {
-  if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
-  const credential = await auth.signInWithEmailAndPassword(email, pass);
-  if (!isAdminLoginUser(credential.user)) {
-   adminAuthFlowActive = false;
-   await auth.signOut();
-   if (errEl) errEl.textContent = t("auth_invalid_credentials");
-   return;
-  }
-  showAdminSecondFactor(credential.user);
- } catch (error) {
-  adminAuthFlowActive = false;
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
+  gate?.classList.toggle("hidden", !(adminAuthFlowActive && pendingAdminAuthUser));
  }
 }
 
 function showAdminSecondFactor(firebaseUser) {
  pendingAdminAuthUser = firebaseUser;
  adminAuthFlowActive = true;
- document.getElementById("adminStep1Box")?.classList.add("hidden");
  document.getElementById("adminStep2Box")?.classList.remove("hidden");
  const pinInput = document.getElementById("adminPinInput");
  if (pinInput) {
@@ -6563,12 +6520,12 @@ async function verifyAdminStep2() {
   return;
  }
  if (!/^\d{4}$/.test(pin)) {
-  if (errEl) errEl.textContent = t("admin_pin_invalid");
+  if (errEl) errEl.textContent = t("signin_code_invalid");
   document.getElementById("adminPinInput")?.focus();
   return;
  }
  if (!window.TB_FIREBASE_FUNCTIONS) {
-  if (errEl) errEl.textContent = t("admin_pin_service_unavailable");
+  if (errEl) errEl.textContent = t("signin_verification_unavailable");
   return;
  }
  if (submitButton?.disabled) return;
@@ -6594,11 +6551,11 @@ async function verifyAdminStep2() {
   console.error("Admin second-factor verification failed:", error?.code || error);
   const code = String(error?.code || "");
   if (code === "functions/permission-denied") {
-   if (errEl) errEl.textContent = t("admin_pin_invalid");
+   if (errEl) errEl.textContent = t("signin_code_invalid");
   } else if (code === "functions/resource-exhausted") {
    if (errEl) errEl.textContent = t("auth_too_many_attempts");
   } else {
-   if (errEl) errEl.textContent = t("admin_pin_service_unavailable");
+   if (errEl) errEl.textContent = t("signin_verification_unavailable");
   }
  }
  if (submitButton) submitButton.disabled = false;
@@ -6618,16 +6575,9 @@ async function cancelAdminLogin() {
  pendingAdminAuthUser = null;
  adminAuthFlowActive = false;
  document.getElementById("adminStep2Box")?.classList.add("hidden");
- document.getElementById("adminStep1Box")?.classList.remove("hidden");
- const passInput = document.getElementById("adminPassInput");
- if (passInput) passInput.value = "";
  clearAdminPinError();
  syncAdminVisibility();
  showPage("homePage");
-}
-
-function completeAdminLogin() {
- return verifyAdminStep2();
 }
 
 async function endAdminAuthorizationSession() {
@@ -6683,8 +6633,8 @@ async function logoutAdmin() {
  pendingAdminAuthUser = null;
  adminAuthFlowActive = false;
  document.getElementById("adminStep2Box")?.classList.add("hidden");
- document.getElementById("adminStep1Box")?.classList.remove("hidden");
  syncAdminVisibility();
+ showPage("homePage");
 }
 
 function switchAdminTab(tabName) {
@@ -8632,7 +8582,7 @@ document.addEventListener("DOMContentLoaded", () => {
         adminAuthFlowActive = false;
         isAdminLoggedIn = false;
         document.getElementById("adminStep2Box")?.classList.add("hidden");
-        document.getElementById("adminStep1Box")?.classList.remove("hidden");
+        syncAdminVisibility();
         window.TB_DISCONNECT_SCOPED_USER?.();
         removeLocalStorageItem(STORAGE_KEYS.session);
         syncAllUI();
