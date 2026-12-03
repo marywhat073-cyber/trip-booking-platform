@@ -66,7 +66,7 @@
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
   account: [
-   "balance", "negativeAmount", "profitBox", "cycleProfit", "bookingCapital", "bookingProfitTotal", "demoRewardCredits",
+   "balance", "negativeAmount", "profitBox", "cycleProfit", "bookingCapital", "bookingProfitTotal", "demoRewardCredits", "demoCheckin",
    "demoMarketPoints", "vipBonusCreditedMilestones", "referralBonusApplied",
    "referralRewards", "referredByUid", "referredByCode"
   ],

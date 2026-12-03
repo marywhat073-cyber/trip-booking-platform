@@ -1921,8 +1921,8 @@ const VIP_LEVELS = [
  { name: "6 Pro Level", threshold: 50000, bonusPerBlock: 15 },
  { name: "6VIP Pro Level Ultra", threshold: 100000, bonusPerBlock: 20 }
 ];
-const CHECKIN_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const CHECKIN_RESET_MS = 48 * 60 * 60 * 1000;
+const CHECKIN_DAY_MS = 24 * 60 * 60 * 1000;
+const MYANMAR_TIME_OFFSET_MS = (6 * 60 + 30) * 60 * 1000;
 const DEMO_ROUND_DURATION_MS = 60 * 1000;
 let platformAudioContext = null;
 let platformSoundEnabled = localStorage.getItem("tb_platform_sound") !== "0";
@@ -2236,18 +2236,60 @@ function renderMemberRewards(user) {
  updateProfileRewardUI(user);
 }
 
+function getMyanmarDayKey(timestamp) {
+ const localDate = new Date(timestamp + MYANMAR_TIME_OFFSET_MS);
+ return localDate.toISOString().slice(0, 10);
+}
+
+function getMyanmarDayStart(timestamp) {
+ const localDate = new Date(timestamp + MYANMAR_TIME_OFFSET_MS);
+ return Date.UTC(localDate.getUTCFullYear(), localDate.getUTCMonth(), localDate.getUTCDate()) - MYANMAR_TIME_OFFSET_MS;
+}
+
+function getMyanmarDayStartFromKey(dayKey) {
+ const timestamp = Date.parse(`${dayKey}T00:00:00.000Z`);
+ return Number.isFinite(timestamp) ? timestamp - MYANMAR_TIME_OFFSET_MS : NaN;
+}
+
+function getCheckinDayState(user, now = Date.now()) {
+ const checkin = user?.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
+ const todayKey = getMyanmarDayKey(now);
+ const lastClaimAt = Number(checkin.lastClaimAt) || 0;
+ const lastClaimDayKey = String(checkin.lastClaimDayKey || (lastClaimAt ? getMyanmarDayKey(lastClaimAt) : ""));
+ const lastDayStart = getMyanmarDayStartFromKey(lastClaimDayKey);
+ const dayDifference = Number.isFinite(lastDayStart)
+  ? Math.round((getMyanmarDayStart(now) - lastDayStart) / CHECKIN_DAY_MS)
+  : null;
+ const claimedToday = lastClaimDayKey === todayKey;
+ const savedStreakDay = Math.min(7, Math.max(0, Number(checkin.streakDay) || 0));
+ const streakDay = dayDifference === 0 || dayDifference === 1 ? savedStreakDay : 0;
+ const nextDay = claimedToday
+  ? Math.max(1, streakDay)
+  : streakDay >= 7 ? 1 : (streakDay % 7) + 1;
+ const nextMidnight = getMyanmarDayStart(now) + CHECKIN_DAY_MS;
+ return {
+  todayKey,
+  claimedToday,
+  claimedThroughDay: claimedToday || streakDay < 7 ? streakDay : 0,
+  nextDay,
+  canClaim: !claimedToday,
+  millisecondsToMidnight: Math.max(0, nextMidnight - now)
+ };
+}
+
+function formatCountdownHms(milliseconds) {
+ const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+ const hours = Math.floor(totalSeconds / 3600);
+ const minutes = Math.floor((totalSeconds % 3600) / 60);
+ const seconds = totalSeconds % 60;
+ return [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
+}
+
 function updateProfileRewardUI(user) {
- const soundButton = document.getElementById("soundPreferenceBtn");
- if (soundButton) soundButton.textContent = t(platformSoundEnabled ? "sound_on" : "sound_off");
  if (!user) return;
 
- const checkin = user.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
- const lastClaimAt = Number(checkin.lastClaimAt) || 0;
  const now = Date.now();
- const withinResetWindow = lastClaimAt && now - lastClaimAt <= CHECKIN_RESET_MS;
- const nextDay = withinResetWindow ? ((Number(checkin.streakDay) || 0) % 7) + 1 : 1;
- const cooldownRemaining = lastClaimAt ? Math.max(0, CHECKIN_COOLDOWN_MS - (now - lastClaimAt)) : 0;
- const canClaim = cooldownRemaining <= 0;
+ const checkinState = getCheckinDayState(user, now);
  const dayLabel = document.getElementById("checkinDayLabel");
  const nextLabel = document.getElementById("checkinNextLabel");
  const claimButton = document.getElementById("claimCheckinBtn");
@@ -2259,22 +2301,22 @@ function updateProfileRewardUI(user) {
  const credits = Math.max(0, Number(user.demoRewardCredits) || 0);
  const tier = getVipTierInfo(getApprovedDepositTotal(user.id));
 
- if (dayLabel) dayLabel.textContent = t("checkin_day").replace("{day}", String(nextDay));
+ if (dayLabel) dayLabel.textContent = t("checkin_day").replace("{day}", String(checkinState.nextDay));
  if (nextLabel) {
-  if (canClaim) nextLabel.textContent = t("checkin_claim_amount").replace("{amount}", CHECKIN_REWARDS[nextDay - 1].toFixed(2));
-  else {
-   const hours = Math.floor(cooldownRemaining / 3600000);
-   const minutes = Math.ceil((cooldownRemaining % 3600000) / 60000);
-   nextLabel.textContent = t("checkin_cooldown").replace("{hours}", String(hours)).replace("{minutes}", String(minutes));
-  }
+  if (checkinState.canClaim) nextLabel.textContent = t("checkin_claim_amount").replace("{amount}", CHECKIN_REWARDS[checkinState.nextDay - 1].toFixed(2));
+  else nextLabel.textContent = t("checkin_cooldown").replace("{time}", formatCountdownHms(checkinState.millisecondsToMidnight));
  }
- if (claimButton) claimButton.disabled = !canClaim;
+ if (claimButton) {
+  claimButton.disabled = !checkinState.canClaim;
+  claimButton.classList.toggle("is-claimed", !checkinState.canClaim);
+  claimButton.textContent = t(checkinState.canClaim ? "checkin_claim_button" : "checkin_claimed_button");
+ }
  if (daysBox) {
   daysBox.innerHTML = CHECKIN_REWARDS.map((_, index) => {
    const day = index + 1;
-   const claimed = withinResetWindow && day <= (Number(checkin.streakDay) || 0);
-   const current = day === nextDay;
-   return `<span class="checkin-day${claimed ? " is-claimed" : ""}${current ? " is-current" : ""}"><strong>${escapeHtml(t("checkin_day_short").replace("{day}", String(day)))}</strong><small>$${CHECKIN_REWARDS[index].toFixed(2)}</small></span>`;
+   const claimed = day <= checkinState.claimedThroughDay;
+   const current = day === checkinState.nextDay;
+   return `<span class="checkin-day${claimed ? " is-claimed" : ""}${current ? " is-current" : ""}" aria-disabled="${claimed}"><strong>${escapeHtml(t("checkin_day_short").replace("{day}", String(day)))}</strong><small>$${CHECKIN_REWARDS[index].toFixed(2)}</small></span>`;
   }).join("");
  }
  if (creditLabel) creditLabel.textContent = `$${credits.toFixed(2)}`;
@@ -2292,18 +2334,15 @@ function updateProfileRewardUI(user) {
 function claimCheckinReward() {
  if (!requireAuthenticatedUser()) return;
  const user = getActiveUser();
- const checkin = user.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
  const now = Date.now();
- const lastClaimAt = Number(checkin.lastClaimAt) || 0;
- if (lastClaimAt && now - lastClaimAt < CHECKIN_COOLDOWN_MS) {
+ const checkinState = getCheckinDayState(user, now);
+ if (!checkinState.canClaim) {
   updateProfileRewardUI(user);
   return;
  }
- const streakDay = !lastClaimAt || now - lastClaimAt > CHECKIN_RESET_MS
-  ? 1
-  : ((Number(checkin.streakDay) || 0) % 7) + 1;
+ const streakDay = checkinState.nextDay;
  const amount = CHECKIN_REWARDS[streakDay - 1];
- user.demoCheckin = { lastClaimAt: now, streakDay };
+ user.demoCheckin = { lastClaimAt: now, lastClaimDayKey: checkinState.todayKey, streakDay };
  user.demoRewardCredits = Number(((Number(user.demoRewardCredits) || 0) + amount).toFixed(2));
  user.demoRewardHistory = Array.isArray(user.demoRewardHistory) ? user.demoRewardHistory : [];
  user.demoRewardHistory.unshift({ id: `CHECKIN-${now}`, type: "checkin", amount, createdAt: now });
@@ -4291,7 +4330,7 @@ function getUserBookingProfitTotal(user) {
  );
 }
 
-function appendBookingProfitRecord(user, { orderNum, hotelName, profit, shortfall = 0, recordId = "" }) {
+function appendBookingProfitRecord(user, { orderNum, hotelName, bookingAmount = 0, profit, shortfall = 0, recordId = "" }) {
  const timestamp = formatExactHistoryDateTime(new Date());
  const id = recordId || `BOOKING-${user.id}-${Date.now()}-${orderNum}`;
  const amount = Math.max(0, Number(profit) || 0);
@@ -4306,6 +4345,7 @@ function appendBookingProfitRecord(user, { orderNum, hotelName, profit, shortfal
   type: debt > 0 ? "order_shortfall" : "profit",
   orderNum,
   hotelName,
+  bookingAmount: Math.max(0, Number(bookingAmount) || 0),
   amount,
   shortfall: debt,
   ts: timestamp,
@@ -4328,12 +4368,15 @@ function appendBookingProfitRecord(user, { orderNum, hotelName, profit, shortfal
 function addPendingBookingShortfallRecord(user, heldOrder) {
  const shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
  if (!shortfall) return null;
+ const profit = Math.max(0, Number(heldOrder.profit) || 0);
  const record = {
   id: `BOOKING-HOLD-${user.id}-${Date.now()}-${heldOrder.orderNum}`,
   type: "order_shortfall",
   status: "pending",
   orderNum: heldOrder.orderNum,
   hotelName: heldOrder.hotelName,
+  bookingAmount: Math.max(0, Number(heldOrder.amount) || 0),
+  profit,
   amount: 0,
   shortfall,
   ts: formatExactHistoryDateTime(new Date()),
@@ -4579,7 +4622,10 @@ function appendBookingHistoryRecord(orderObj) {
   if (!Array.isArray(bookingCycle.historyRecords)) bookingCycle.historyRecords = [];
   const record = {
     orderNum: orderObj.orderNum,
+    hotelName: orderObj.hotel?.name || orderObj.hotelName || "",
+    bookingAmount: Number(orderObj.amount ?? orderObj.bookingAmount) || 0,
     profit: orderObj.profit,
+    shortfall: Number(orderObj.negAmount ?? orderObj.shortfall) || 0,
     star: bookingCycle.selectedStar,
     comment: bookingCycle.selectedComment || getCurrentBookingComments()[0],
     time: formatExactHistoryDateTime(new Date())
@@ -4638,6 +4684,8 @@ function syncBookingCycleUI() {
   const ordersText = document.getElementById("taskOrdersText");
   const user = getActiveUser();
   const completedOrders = Math.min(30, Math.max(0, Number(user?.completedOrders) || 0));
+  const pendingOrderNum = Math.min(30, Math.max(0, Number(user?.pendingLuckyOrder?.orderNum) || 0));
+  const progressOrders = Math.max(completedOrders, pendingOrderNum);
   const cycleComplete = completedOrders >= 30;
   const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
   const hotel = user && !cycleComplete ? getBookingHotelForOrder(user, completedOrders + 1) : null;
@@ -4655,8 +4703,8 @@ function syncBookingCycleUI() {
     }
     closeBookingModal("centerOrderModal");
   }
-  if (ordersText) ordersText.textContent = `${completedOrders}/30`;
-  updateBookingProgressUI(completedOrders);
+  if (ordersText) ordersText.textContent = `${progressOrders}/30`;
+  updateBookingProgressUI(progressOrders);
   if (startBtn) {
     startBtn.disabled = cycleComplete || hasPendingLuckyOrder || Boolean(eligibilityKey) || bookingSubmissionInProgress;
   }
@@ -4672,7 +4720,7 @@ function syncBookingCycleUI() {
     const heldHotel = HOTELS_CATALOG.find((item) => String(item.id) === String(heldOrder.hotelId))
       || getBookingHotelForOrder(user, heldOrderNum);
     const shortfall = Math.max(0, Number(heldOrder.negAmount) || 0);
-    holdSummary.textContent = `#${heldOrderNum}/30 · ${heldOrder.hotelName || heldHotel.name}${shortfall > 0 ? ` · ${t("stat_pending_box")}: ${formatMoney(shortfall)}` : ""}`;
+    holdSummary.textContent = `#${heldOrderNum}/30 · ${heldOrder.hotelName || heldHotel.name}${shortfall > 0 ? ` · ${t("booking_negative_title")}: ${formatMoney(shortfall)}` : ""}`;
   }
   if (eligibilityMsg) {
     eligibilityMsg.style.display = eligibilityKey ? "block" : "none";
@@ -4810,9 +4858,14 @@ async function triggerGetOrder() {
   reviewCountEl.textContent = `${pendingOrderDraft.reviewCount.toLocaleString("en-US")} Good reviews`;
  }
  const amountEl = document.getElementById("bookingHotelPrice");
- if (amountEl) amountEl.textContent = formatBookingMessage("booking_amount_label", { amount: formatMoney(pendingOrderDraft.amount) });
+ if (amountEl) amountEl.textContent = formatMoney(pendingOrderDraft.amount);
  const commissionEl = document.getElementById("bookingHotelCommission");
- if (commissionEl) commissionEl.textContent = formatBookingMessage("booking_commission_label", { amount: formatMoney(orderProfit) });
+ if (commissionEl) commissionEl.textContent = formatMoney(orderProfit);
+ const negativeAmountEl = document.getElementById("bookingHotelNegativeAmount");
+ if (negativeAmountEl) {
+  negativeAmountEl.textContent = formatMoney(orderNeg);
+  negativeAmountEl.classList.toggle("is-required", orderNeg > 0);
+ }
  const luckyStatusEl = document.getElementById("bookingLuckyStatus");
  if (luckyStatusEl) {
   luckyStatusEl.style.display = rule ? "block" : "none";
@@ -5001,6 +5054,7 @@ async function submitCenterOrder() {
   const profitRecord = appendBookingProfitRecord(user, {
    orderNum: draft.orderNum,
    hotelName: draft.hotel.name,
+   bookingAmount: draft.amount,
    profit: earnedProfit,
    shortfall: draft.negAmount
   });
@@ -5095,18 +5149,13 @@ async function submitCenterOrder() {
   });
  }
  const successAmount = document.getElementById("bookingSuccessAmount");
- if (successAmount) {
-  successAmount.textContent = formatBookingMessage("booking_success_amount", { amount: formatMoney(earnedProfit) });
- }
- const guidanceEl = document.getElementById("bookingSuccessGuidance");
- if (guidanceEl) {
-  const hasShortfall = (Number(user.negativeAmount) || 0) > 0;
-  const showLuckyGuidance = hasShortfall || draft.luckyOrder;
-  guidanceEl.style.display = showLuckyGuidance ? "block" : "none";
-  guidanceEl.textContent = hasShortfall
-   ? formatBookingMessage("booking_success_negative", { amount: formatMoney(user.negativeAmount) })
-   : draft.luckyOrder ? t("booking_success_lucky")
-   : "";
+ if (successAmount) successAmount.textContent = formatMoney(earnedProfit);
+ const successBookingAmount = document.getElementById("bookingSuccessBookingAmount");
+ if (successBookingAmount) successBookingAmount.textContent = formatMoney(draft.amount);
+ const successNegative = document.getElementById("bookingSuccessNegative");
+ if (successNegative) {
+  successNegative.textContent = formatMoney(draft.negAmount);
+  successNegative.classList.toggle("is-required", Number(draft.negAmount) > 0);
  }
  clearTimeout(bookingSuccessTimer);
  openBookingModal("bookingSuccessModal");
@@ -5502,6 +5551,7 @@ function renderStoredImages(root = document) {
    if (image.isConnected && image.dataset.storagePath === path) {
     image.src = url;
     image.dataset.storageLoaded = path;
+    delete image.dataset.previewUserId;
    }
   }).catch((error) => {
    console.error("Could not load a private image:", error);
@@ -5533,16 +5583,57 @@ async function handleProfilePhotoUpload(event) {
  const user = getActiveUser();
  const file = input?.files?.[0];
  if (!user || !file) return;
+ const avatarImage = document.getElementById("profileAvatarImg");
+ const avatarPlaceholder = document.getElementById("profileAvatar");
+ const previewUrl = URL.createObjectURL(file);
+ const previousAvatarDataUrl = user.avatarDataUrl;
+ const previousAvatarStoragePath = user.avatarStoragePath;
+ let persistedPreview = false;
+ if (avatarImage && avatarPlaceholder) {
+  avatarImage.src = previewUrl;
+  avatarImage.dataset.previewUserId = String(user.id);
+  avatarImage.classList.remove("hidden");
+  avatarPlaceholder.classList.add("hidden");
+ }
  try {
   const blob = await compressUploadImage(file, 640);
-  if (!user.firebaseUid) throw new Error("image_upload_failed");
-  user.avatarStoragePath = await uploadPrivateImage(user.firebaseUid, "profile", blob);
-  delete user.avatarDataUrl;
-  saveState();
-  syncAllUI();
+  if (getActiveUser() !== user || !avatarImage?.isConnected || avatarImage.src !== previewUrl) return;
+  const dataUrl = await blobToDataUrl(blob);
+  if (getActiveUser() !== user || avatarImage.src !== previewUrl) return;
+  user.avatarDataUrl = dataUrl;
+  delete user.avatarStoragePath;
+  if (saveState() === false) throw new Error("image_upload_failed");
+  persistedPreview = true;
+  syncUserUI();
+
+  if (user.firebaseUid) {
+   try {
+    const storagePath = await uploadPrivateImage(user.firebaseUid, "profile", blob);
+    if (getActiveUser() === user && user.avatarDataUrl === dataUrl) {
+     user.avatarStoragePath = storagePath;
+     delete user.avatarDataUrl;
+     if (saveState() === false) {
+      user.avatarDataUrl = dataUrl;
+      delete user.avatarStoragePath;
+      throw new Error("image_upload_failed");
+     }
+     syncUserUI();
+    }
+   } catch (error) {
+    displayImageUploadError(error, "image_upload_failed");
+   }
+  }
  } catch (error) {
-   displayImageUploadError(error, "image_upload_failed");
+  if (!persistedPreview && getActiveUser() === user) {
+   if (previousAvatarDataUrl) user.avatarDataUrl = previousAvatarDataUrl;
+   else delete user.avatarDataUrl;
+   if (previousAvatarStoragePath) user.avatarStoragePath = previousAvatarStoragePath;
+   else delete user.avatarStoragePath;
+   syncUserUI();
+  }
+  displayImageUploadError(error, "image_processing_failed");
  } finally {
+  URL.revokeObjectURL(previewUrl);
   if (input) input.value = "";
  }
 }
@@ -6579,7 +6670,7 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  user.balance = Number(Math.max(0, balance - amount + profit).toFixed(2));
  user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
  user.negativeAmount = Number(((Number(user.negativeAmount) || 0) + shortfall).toFixed(2));
- user.completedOrders = Math.min(30, Math.max(0, Number(user.completedOrders) || 0) + 1);
+ user.completedOrders = Math.min(30, Math.max(Number(user.completedOrders) || 0, orderNum));
  delete user.pendingLuckyOrder;
  const rule = (user.catchRules || []).find((item) => item.id === ruleId);
  if (rule) rule.used = true;
@@ -6589,6 +6680,7 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  const profitRecord = appendBookingProfitRecord(user, {
   orderNum,
   hotelName,
+  bookingAmount: amount,
   profit,
   shortfall,
   recordId: pendingHistoryId
@@ -7017,7 +7109,7 @@ function getHistoryRecordCategory(item) {
  if (kind === "deposit" || text.includes("deposit") || text.includes("ငွေသွင်း")) return "deposit";
  if (kind === "withdraw" || text.includes("withdraw") || text.includes("ငွေထုတ်")) return "withdraw";
  if (
-  ["profit", "booking", "order", "commission"].includes(kind)
+  ["profit", "booking", "order", "commission", "order_shortfall", "shortfall"].includes(kind)
   || /booking|order|commission|profit/.test(text)
   || ["ဘိုကင်", "ဘွတ်ကင်", "အော်ဒါ", "ကော်မရှင်", "အမြတ်"].some((word) => text.includes(word))
  ) return "booking";
@@ -7106,28 +7198,46 @@ function renderHistoryRecords(user = getActiveUser()) {
 
   const details = document.createElement("div");
   details.className = "history-record-details";
-  const amount = Number(item.amount ?? item.profit ?? item.commission);
-  if (Number.isFinite(amount) && amount !== 0) {
+  const hotelName = String(item.hotelName || item.hotel?.name || "").trim();
+  const pendingOrder = user?.pendingLuckyOrder;
+  const pendingBookingAmount = Number(pendingOrder?.orderNum) === Number(item.orderNum)
+   ? Number(pendingOrder.amount) || 0
+   : 0;
+  const bookingAmount = Math.max(0, Number(item.bookingAmount) || pendingBookingAmount);
+  const amount = Number(item.profit ?? item.amount ?? item.commission);
+  const shortfall = Math.max(0, Number(item.shortfall) || 0);
+  const appendSummaryRow = (label, value, isShortfall = false) => {
+   const row = document.createElement("div");
+   row.className = "booking-summary-row";
+   const labelEl = document.createElement("span");
+   labelEl.textContent = label;
+   const valueEl = document.createElement("strong");
+   valueEl.textContent = value;
+   if (isShortfall) valueEl.className = "booking-shortfall-badge is-required";
+   row.append(labelEl, valueEl);
+   details.appendChild(row);
+  };
+  if (category === "booking" && bookingAmount > 0) {
+   appendSummaryRow(t("booking_amount_title"), formatMoney(bookingAmount));
+  }
+  if (category === "booking" && Number.isFinite(amount) && amount !== 0) {
+   appendSummaryRow(t("booking_commission_title"), `+${formatMoney(Math.abs(amount))}`);
+  } else if (category !== "booking" && Number.isFinite(amount) && amount !== 0) {
    const amountLine = document.createElement("span");
    amountLine.className = "history-record-amount";
    const sign = category === "withdraw" ? "-" : "+";
    amountLine.textContent = `${t("history_amount_label")}: ${sign}${formatMoney(Math.abs(amount))}`;
    details.appendChild(amountLine);
   }
-  const shortfall = Math.max(0, Number(item.shortfall) || 0);
-  if (shortfall > 0) {
-   const shortfallLine = document.createElement("span");
-   shortfallLine.className = "history-record-amount";
-   shortfallLine.textContent = `${t("stat_pending_box")}: ${formatMoney(shortfall)}`;
-   details.appendChild(shortfallLine);
+  if (category === "booking" && shortfall > 0) {
+   appendSummaryRow(t("booking_negative_title"), formatMoney(shortfall), true);
   }
   const itemText = String(item.text || item.label || "").trim();
-  const hotelName = String(item.hotelName || item.hotel?.name || "").trim();
-  const orderNumber = item.orderNum ? `#${item.orderNum}` : "";
+  const orderNumber = item.orderNum ? `#${item.orderNum}/30` : "";
   const detailText = [
    category === "booking" && hotelName && !itemText.includes(hotelName) ? hotelName : "",
-   category === "booking" && orderNumber && !itemText.includes(orderNumber) ? orderNumber : "",
-   itemText
+   category === "booking" && orderNumber ? orderNumber : "",
+   category === "booking" ? "" : itemText
   ].filter(Boolean).join(" · ");
   if (detailText) {
    const detailLine = document.createElement("span");
@@ -7171,7 +7281,6 @@ function updateBookingProgressUI(completedOrders) {
 
 function syncUserUI() {
  const user = getActiveUser();
- const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
  const headerAuthBtn = document.getElementById("headerAuthBtn");
  const guestCard = document.getElementById("guestAuthGateCard");
  const loggedCard = document.getElementById("loggedInProfileCard");
@@ -7197,40 +7306,41 @@ function syncUserUI() {
   if (phoneEl) phoneEl.textContent = user.phone || user.email || "-";
   if (balEl) {
    balEl.textContent = formatMoney(Math.max(0, Number(user.balance) || 0));
-   balEl.closest(".profile-info-box")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
   }
   if (invEl) invEl.textContent = user.inviteCode || "-";
   if (linkEl) linkEl.textContent = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(user.inviteCode || "")}`;
 
   if ((user.avatarDataUrl || user.avatarStoragePath) && avImg && avDiv) {
-   if (user.avatarStoragePath) {
-    avImg.removeAttribute("src");
-    avImg.dataset.storagePath = user.avatarStoragePath;
-   } else {
+   if (user.avatarDataUrl) {
     delete avImg.dataset.storagePath;
+    delete avImg.dataset.storageLoaded;
+    avImg.dataset.previewUserId = String(user.id);
     avImg.src = user.avatarDataUrl;
+   } else {
+    const storagePath = String(user.avatarStoragePath);
+    if (avImg.dataset.storagePath !== storagePath) {
+     avImg.dataset.storagePath = storagePath;
+     delete avImg.dataset.storageLoaded;
+     delete avImg.dataset.storageLoading;
+     if (avImg.dataset.previewUserId !== String(user.id)) avImg.removeAttribute("src");
+    }
    }
    avImg.classList.remove("hidden");
    avDiv.classList.add("hidden");
    renderStoredImages(avImg.parentElement || document);
   } else if (avImg && avDiv) {
    delete avImg.dataset.storagePath;
+   delete avImg.dataset.storageLoaded;
+   delete avImg.dataset.storageLoading;
+   delete avImg.dataset.previewUserId;
+   avImg.removeAttribute("src");
    avImg.classList.add("hidden");
    avDiv.classList.remove("hidden");
   }
   const verificationMark = document.getElementById("profileVerificationMark");
-  const verificationLabel = document.querySelector(".verification-status-row strong");
   const verified = isUserVerified(user);
   if (verificationMark) {
-   verificationMark.classList.toggle("is-verified", verified);
-   verificationMark.classList.toggle("is-unverified", !verified);
-   verificationMark.setAttribute("aria-label", t(verified ? "verification_status_verified" : "verification_status_unverified"));
-  }
-  if (verificationLabel) {
-   const key = verified ? "verification_status_verified" : user.verificationStatus === "pending"
-    ? "verification_status_pending"
-    : "verification_status_unverified";
-   verificationLabel.textContent = t(key);
+   verificationMark.classList.toggle("hidden", !verified);
   }
 
   if (suspBox && suspReason) {
@@ -7246,11 +7356,12 @@ function syncUserUI() {
   if (headerAuthBtn) headerAuthBtn.textContent = t("btn_login");
   guestCard?.classList.remove("hidden");
   loggedCard?.classList.add("hidden");
-  document.getElementById("profileBalance")?.closest(".profile-info-box")?.classList.remove("held-order-balance");
   updateProfileRewardUI(null);
  }
 
- const ordersDone = user ? Math.min(30, Math.max(0, Number(user.completedOrders) || 0)) : 0;
+ const completedOrders = user ? Math.min(30, Math.max(0, Number(user.completedOrders) || 0)) : 0;
+ const pendingOrderNum = user ? Math.min(30, Math.max(0, Number(user.pendingLuckyOrder?.orderNum) || 0)) : 0;
+ const ordersDone = Math.max(completedOrders, pendingOrderNum);
  const walletVal = user ? (Number(user.balance) || 0) : 0;
  const profitVal = user ? getUserBookingProfitTotal(user) : 0;
  const boxVal = user ? (Number(user.negativeAmount) || 0) : 0;
@@ -7264,7 +7375,6 @@ function syncUserUI() {
 
  if (tWallet) {
   tWallet.textContent = formatMoney(Math.max(0, walletVal));
-  tWallet.closest(".stat")?.classList.toggle("held-order-balance", hasPendingLuckyOrder);
  }
  if (tProfit) tProfit.textContent = formatMoney(profitVal);
  if (tPending) tPending.textContent = formatMoney(boxVal);

@@ -1337,8 +1337,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const lower = raw.toLowerCase();
   const shortfall = Math.max(0, Number(item?.shortfall) || 0);
   if (shortfall > 0) {
+   const bookingAmount = Math.max(0, Number(item.bookingAmount) || 0);
+   const profit = Math.max(0, Number(item.profit ?? item.amount) || 0);
    return t("shortfall_history_display")
     .replace("{order}", String(Number(item.orderNum) || "-"))
+    .replace("{hotel}", String(item.hotelName || item.hotel?.name || "Hotel"))
+    .replace("{bookingAmount}", bookingAmount > 0 ? safeMoney(bookingAmount) : "—")
+    .replace("{profit}", profit > 0 ? safeMoney(profit) : "—")
     .replace("{amount}", safeMoney(shortfall));
   }
   const isWithdraw = kind === "withdraw" || lower.includes("withdraw") || raw.includes("ငွေထုတ်");

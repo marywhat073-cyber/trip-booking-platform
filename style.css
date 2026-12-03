@@ -378,8 +378,28 @@ body {
  border-radius: 10px; background: rgba(239, 68, 68, 0.1); color: var(--fb-text); text-align: left;
 }
 .pending-lucky-order-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.held-order-balance { border-color: #dc2626 !important; background: rgba(220, 38, 38, 0.12) !important; color: #b91c1c !important; }
-.held-order-balance h2, .held-order-balance .profile-info-val { color: #b91c1c !important; }
+.booking-summary-rows { display: grid; gap: 7px; margin: 8px 0 12px; }
+.booking-summary-row {
+ display: grid;
+ grid-template-columns: minmax(0, 1fr) auto;
+ align-items: center;
+ gap: 12px;
+ min-height: 34px;
+ padding: 5px 9px;
+ border: 1px solid var(--fb-border);
+ border-radius: 8px;
+ background: var(--fb-surface);
+}
+.booking-summary-row > span { color: var(--fb-muted); font-size: 13px; font-weight: 700; }
+.booking-summary-row > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.booking-shortfall-badge { color: var(--fb-muted); }
+.booking-shortfall-badge.is-required {
+ padding: 3px 8px;
+ border: 1px solid #fca5a5;
+ border-radius: 999px;
+ background: #fee2e2;
+ color: #b91c1c;
+}
 .admin-booking-progress { width: 84px; height: 5px; margin-top: 4px; }
 .catch-rule-actions { white-space: nowrap; }
 .catch-rule-actions .btn { margin: 2px; }
@@ -484,6 +504,7 @@ th { background: var(--fb-surface); font-weight: 700; white-space: nowrap; }
 .history-record-status--rejected { background: rgba(228, 30, 63, 0.12); color: var(--fb-danger); }
 .history-record-details { display: grid; gap: 4px; overflow-wrap: anywhere; font-size: 13.5px; }
 .history-record-amount { font-weight: 700; }
+.history-record-details .booking-summary-row { min-height: 30px; margin: 0; padding: 4px 8px; }
 .history-record-date { color: var(--fb-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 480px) {
  .history-filter-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1035,8 +1056,7 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  box-shadow: none;
 }
 .demo-market-heading,
-.demo-market-footer,
-.profile-notification-controls {
+.demo-market-footer {
  display: flex;
  align-items: center;
  justify-content: space-between;
@@ -1127,13 +1147,22 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 }
 .checkin-day small { font-size: 10px; font-weight: 700; }
 .checkin-day.is-claimed {
- border-color: var(--fb-success);
+ border-color: var(--fb-border);
  background: var(--fb-surface);
- color: var(--fb-success);
+ color: var(--fb-muted);
+ opacity: 0.5;
+ filter: grayscale(0.45);
 }
-.checkin-day.is-current {
+.checkin-day.is-current:not(.is-claimed) {
  border-color: var(--fb-primary);
  color: var(--fb-primary);
+}
+.checkin-day.is-claimed small { color: inherit; }
+#claimCheckinBtn:disabled,
+#claimCheckinBtn.is-claimed {
+ opacity: 0.55;
+ filter: grayscale(0.45);
+ cursor: not-allowed;
 }
 .vip-progress-track {
  height: 8px;
@@ -1149,7 +1178,6 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  background: linear-gradient(90deg, var(--fb-primary), var(--fb-success));
  transition: width 0.25s ease;
 }
-.profile-notification-controls { justify-content: flex-start; margin-top: 14px; }
 .admin-demo-market-panel { border-color: var(--fb-primary); }
 .app-event-toast {
  position: fixed;
@@ -1201,60 +1229,23 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 .finance-trend-intro h1 { margin-bottom: 5px; }
 .finance-trend-intro p { margin: 0; }
 .demo-market-footer strong { margin-right: auto; }
-.verification-request-card {
- display: grid;
- gap: 8px;
- margin-top: 10px;
- padding: 8px 0;
- border: 0;
- border-radius: 0;
- border-top: 1px solid var(--fb-border);
- border-bottom: 1px solid var(--fb-border);
- background: var(--fb-surface);
-}
-.verification-status-row { display: flex; align-items: center; gap: 10px; }
-.verification-mark {
- display: grid;
+.profile-verified-mark {
+ display: inline-grid;
  place-items: center;
- flex: 0 0 30px;
- width: 30px;
- height: 30px;
- border: 2px solid #8a929e;
+ width: 19px;
+ height: 19px;
  border-radius: 50%;
- color: #777f8a;
- font-size: 18px;
+ background: #1687ff;
+ color: #fff;
+ font-size: 13px;
  font-weight: 900;
+ vertical-align: middle;
 }
-.verification-mark.is-unverified { background: rgba(120, 128, 140, 0.1); }
-.verification-mark.is-verified {
- border-color: #1687ff;
- background: rgba(22, 135, 255, 0.12);
- color: #0876e8;
- box-shadow: 0 0 0 3px rgba(22, 135, 255, 0.1);
-}
-.verification-request-button {
- width: fit-content;
- max-width: 100%;
- padding: 7px 10px;
- border: 1px solid var(--fb-border);
- border-radius: 8px;
- background: var(--fb-card);
- color: var(--fb-primary);
- font-size: 12px;
- font-weight: 700;
- cursor: pointer;
- animation: none;
-}
-.verification-request-button:hover { animation-play-state: paused; }
 .local-sample-profiles h2 { margin-bottom: 4px; }
 .local-sample-profile-grid { display: grid; gap: 8px; }
 .local-sample-profile { justify-content: flex-start; }
 .local-sample-profile img { flex: 0 0 44px; border-radius: 50%; }
 .local-sample-profile .small { margin-top: 2px; }
-@keyframes verificationPulse {
- 0%, 100% { transform: scale(1); }
- 50% { transform: scale(1.035); }
-}
 @media (max-width: 600px) {
  .bottom-nav button { min-width: 0; padding: 5px 1px; font-size: 9px; }
  .bottom-nav button .outline-icon { width: 19px; height: 19px; }
@@ -1265,10 +1256,6 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }
 }
-@media (prefers-reduced-motion: reduce) {
- .verification-request-button { animation: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
  .chat-now-button,
  .chat-photo-upload-status::before { animation: none; }

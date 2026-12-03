@@ -468,7 +468,7 @@
       </div>
 
       <div style="flex:1;min-width:220px">
-       <h2 id="profileName" style="margin-bottom:10px">Member</h2>
+       <h2 style="margin-bottom:10px"><span id="profileName">Member</span> <span id="profileVerificationMark" class="profile-verified-mark hidden" role="img" aria-label="Verified">✓</span></h2>
        <div class="profile-info-grid">
         <div class="profile-info-box">
          <div class="small muted" data-i18n="lbl_account_id">Account ID</div>
@@ -501,17 +501,6 @@
        </div>
       </div>
      </div>
-
-     <section class="verification-request-card" aria-live="polite">
-      <div class="verification-status-row">
-       <span id="profileVerificationMark" class="verification-mark is-unverified" aria-label="Not verified">✓</span>
-       <div>
-        <strong data-i18n="verification_status_unverified">Account not verified</strong>
-        <div class="small muted" data-i18n="verification_privacy_note">For your safety, do not upload identity documents in this chat.</div>
-       </div>
-      </div>
-      <button type="button" class="verification-request-button" onclick="requestAccountVerification()" data-i18n="verification_contact_button">Contact Customer Service about verification</button>
-     </section>
 
      <div class="profile-actions" aria-label="Account actions">
       <button type="button" class="btn btn-secondary" onclick="openBindBankModal()" data-i18n="btn_bind_bank">Bind Bank</button>
@@ -550,10 +539,6 @@
          <div id="vipProgressLabel" class="small muted" data-i18n="vip_progress_loading">VIP progress loading...</div>
          <div class="vip-progress-track"><div id="vipProgressBar" class="vip-progress-fill"></div></div>
         </div>
-       </div>
-       <div class="profile-notification-controls">
-        <button type="button" id="soundPreferenceBtn" class="btn btn-secondary btn-sm" onclick="togglePlatformSound()">Sounds: On</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="enableBrowserNotifications()" data-i18n="enable_notifications">Enable browser notifications</button>
        </div>
       </section>
 
@@ -1080,15 +1065,18 @@
   <div class="modal-card">
    <div class="modal-header">
     <h3 id="centerOrderTitle" data-i18n="order_modal_title">Booking Order</h3>
-    <button type="button" class="close-x" onclick="cancelCenterOrderModal()">✕</button>
+    <button type="button" class="close-x" onclick="cancelCenterOrderModal(true)">✕</button>
    </div>
    <div id="centerOrderBody" style="line-height:1.55;font-size:14.5px;">
     <img id="bookingModalHotelImg" src="" alt="Hotel" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />
     <h4 id="bookingHotelName" style="margin:0 0 4px;"></h4>
     <div id="bookingHotelLocation" class="small muted"></div>
     <div id="bookingReviewCount" class="small muted" style="margin:4px 0 10px;"></div>
-    <div id="bookingHotelPrice" class="small" style="margin-bottom:4px;"></div>
-    <div id="bookingHotelCommission" class="small" style="margin-bottom:10px;"></div>
+    <div class="booking-summary-rows">
+     <div class="booking-summary-row"><span data-i18n="booking_amount_title">Booking amount</span><strong id="bookingHotelPrice">$0.00</strong></div>
+     <div class="booking-summary-row"><span data-i18n="booking_commission_title">Commission / Profit</span><strong id="bookingHotelCommission">$0.00</strong></div>
+     <div class="booking-summary-row"><span data-i18n="booking_negative_title">Negative dollar</span><strong id="bookingHotelNegativeAmount" class="booking-shortfall-badge">$0.00</strong></div>
+    </div>
     <div id="bookingLuckyStatus" class="small" role="status" style="display:none;margin-bottom:10px;"></div>
     <div id="bookingReviewFields">
      <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
@@ -1122,8 +1110,11 @@
    </div>
    <div id="bookingSuccessHotel" style="font-weight:700;margin-bottom:8px;"></div>
    <div id="bookingSuccessOrder" class="small muted" style="margin-bottom:4px;"></div>
-   <div id="bookingSuccessAmount" class="small" style="margin-bottom:10px;"></div>
-   <div id="bookingSuccessGuidance" class="small" role="status" style="display:none;margin-bottom:12px;"></div>
+   <div class="booking-summary-rows">
+    <div class="booking-summary-row"><span data-i18n="booking_amount_title">Booking amount</span><strong id="bookingSuccessBookingAmount">$0.00</strong></div>
+    <div class="booking-summary-row"><span data-i18n="booking_commission_title">Commission / Profit</span><strong id="bookingSuccessAmount">$0.00</strong></div>
+    <div class="booking-summary-row"><span data-i18n="booking_negative_title">Negative dollar</span><strong id="bookingSuccessNegative" class="booking-shortfall-badge">$0.00</strong></div>
+   </div>
   </div>
  </div>
 
