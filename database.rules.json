@@ -45,6 +45,10 @@
         ".read": "auth != null",
         ".write": "auth != null && auth.token.staff === true"
       },
+      "fx": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.staff === true"
+      },
       "users": {
         ".read": "auth != null && auth.token.staff === true",
         ".write": "auth != null && auth.token.staff === true",

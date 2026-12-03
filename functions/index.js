@@ -263,14 +263,22 @@ async function performAdminDeleteUserAccount(request) {
     profile.inviteCode,
     ...(Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
   ].map((code) => String(code || "").trim().toUpperCase()).filter(Boolean));
+  let storageDeleted = false;
+  let storageError = null;
   try {
     const bucket = getAccountStorageBucket();
     if (!bucket.name) {
       throw new Error("The configured Firebase Storage bucket has no name.");
     }
-    await bucket.deleteFiles({ prefix: `users/${uid}/` });
+    await bucket.deleteFiles({ prefix: `users/${uid}/`, force: true, ignoreNotFound: true });
+    storageDeleted = true;
   } catch (error) {
-    throwAccountDeletionError("deleting uploaded files", error);
+    storageError = error;
+    console.error(
+      "Account deletion failed during deleting uploaded files:",
+      error?.code || "unknown",
+      String(error?.message || error).slice(0, 500)
+    );
   }
 
   const updates = {
@@ -351,21 +359,76 @@ async function performAdminDeleteUserAccount(request) {
   const publicState = platformSnapshot.val();
   if (publicState) updates["platform/public"] = removeReferences(publicState);
 
+  let databaseDeleted = false;
+  let databaseError = null;
+  try {
+    // Commit database cleanup before deleting Auth so failures leave a retryable account.
+    await db.ref().update(updates);
+    databaseDeleted = true;
+  } catch (error) {
+    databaseError = error;
+    console.error(
+      "Account deletion failed during removing Realtime Database records:",
+      error?.code || "unknown",
+      String(error?.message || error).slice(0, 500)
+    );
+  }
+
+  if (!storageDeleted || !databaseDeleted) {
+    const errors = [];
+    if (storageError) errors.push({
+      stage: "deleting uploaded files",
+      code: String(storageError.code || "unknown"),
+      message: String(storageError.message || storageError).slice(0, 500)
+    });
+    if (databaseError) errors.push({
+      stage: "removing Realtime Database records",
+      code: String(databaseError.code || "unknown"),
+      message: String(databaseError.message || databaseError).slice(0, 500)
+    });
+    return {
+      deleted: false,
+      database: databaseDeleted,
+      storage: storageDeleted,
+      authentication: false,
+      errors
+    };
+  }
+
+  let authenticationDeleted = false;
   try {
     await getAuth().deleteUser(uid);
+    authenticationDeleted = true;
   } catch (error) {
-    if (error.code !== "auth/user-not-found") {
-      throwAccountDeletionError("deleting the Firebase Authentication user", error);
+    if (error.code === "auth/user-not-found") {
+      authenticationDeleted = true;
+    } else {
+      console.error(
+        "Account deletion failed during deleting the Firebase Authentication user:",
+        error?.code || "unknown",
+        String(error?.message || error).slice(0, 500)
+      );
+      return {
+        deleted: false,
+        database: true,
+        storage: true,
+        authentication: false,
+        errors: [{
+          stage: "deleting the Firebase Authentication user",
+          code: String(error.code || "unknown"),
+          message: String(error.message || error).slice(0, 500)
+        }]
+      };
     }
   }
 
-  try {
-    await db.ref().update(updates);
-  } catch (error) {
-    throwAccountDeletionError("removing Realtime Database records", error);
-  }
-
-  return { deleted: true, database: true, storage: true, authentication: true };
+  return {
+    deleted: authenticationDeleted,
+    database: true,
+    storage: true,
+    authentication: authenticationDeleted,
+    errors: []
+  };
 }
 
 exports.adminDeleteUserAccount = onCall({ timeoutSeconds: 300 }, async (request) => {

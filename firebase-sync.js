@@ -3,6 +3,11 @@
 
  const db = window.TB_FIREBASE_DB;
  const statePath = "tb_platform_state_v3";
+ const fxStatePath = "platform/fx";
+ const FX_STATE_KEYS = [
+  "liveRate", "fxMinBand", "fxMaxBand", "fxTicks",
+  "fxDropHoldUntil", "fxDropHoldRate", "fxManualOverride"
+ ];
  let preparedUid = "";
  let preparedStaff = false;
  let preparedBanned = false;
@@ -110,8 +115,17 @@
   const value = { ...appState };
   [
    "users", "messages", "txRequests", "luckyOrderEvents", "typing",
-   "currentUserId", "publicCodeMigrationVersion", "csReadState"
+   "currentUserId", "publicCodeMigrationVersion", "csReadState",
+   ...FX_STATE_KEYS
   ].forEach((key) => delete value[key]);
+  return clean(value);
+ }
+
+ function fxSnapshot() {
+  const value = {};
+  FX_STATE_KEYS.forEach((key) => {
+   if (Object.prototype.hasOwnProperty.call(appState, key)) value[key] = appState[key];
+  });
   return clean(value);
  }
 
@@ -298,32 +312,48 @@
 
  function applyPlatform(value) {
   const incoming = safeObject(value);
-  const previousRate = Number(appState.liveRate);
   if (Array.isArray(incoming.profitTiers)) {
    incoming.profitTiers = window.TB_NORMALIZE_PROFIT_TIERS
     ? window.TB_NORMALIZE_PROFIT_TIERS(incoming.profitTiers, incoming.profitTiersVersion)
     : incoming.profitTiers;
   }
+  FX_STATE_KEYS.forEach((key) => delete incoming[key]);
   appState = { ...appState, ...incoming };
-  const rate = Number(appState.liveRate);
-  appState.liveRate = Number.isFinite(rate) && rate >= 100 && rate <= 50000
-   ? Number(rate.toFixed(2))
-   : Number.isFinite(previousRate) && previousRate >= 100 && previousRate <= 50000
-    ? previousRate
-    : 4500;
   appState.profitTiersVersion = Number(window.TB_PROFIT_TIERS_VERSION) || 2;
-  const savedMinBand = Number(appState.fxMinBand);
+ }
+
+ function applyFxSettings(value) {
+  const incoming = safeObject(value);
+  if (!FX_STATE_KEYS.some((key) => Object.prototype.hasOwnProperty.call(incoming, key))) return;
+  const currentRate = Number(appState.liveRate);
+  const rate = Number(incoming.liveRate);
+  const liveRate = Number.isFinite(rate) && rate >= 100 && rate <= 50000
+   ? Number(rate.toFixed(2))
+   : Number.isFinite(currentRate) && currentRate >= 100 && currentRate <= 50000
+    ? currentRate
+    : 4500;
+  const savedMinBand = Number(incoming.fxMinBand ?? appState.fxMinBand);
   const fxMinBand = Number.isFinite(savedMinBand) && savedMinBand >= 100 && savedMinBand < 50000
    ? savedMinBand
    : Number(window.FX_MIN_BAND) || 4490.91;
-  const savedMaxBand = Number(appState.fxMaxBand);
+  const savedMaxBand = Number(incoming.fxMaxBand ?? appState.fxMaxBand);
   const fxMaxBand = Number.isFinite(savedMaxBand) && savedMaxBand > fxMinBand && savedMaxBand <= 50000
    ? savedMaxBand
    : Math.max(Number(window.FX_MAX_BAND) || 4799, fxMinBand + 1);
-  appState.fxMinBand = fxMinBand;
-  appState.fxMaxBand = fxMaxBand;
+  appState = {
+   ...appState,
+   liveRate,
+   fxMinBand,
+   fxMaxBand,
+   fxTicks: Array.isArray(incoming.fxTicks) ? incoming.fxTicks.slice(-75) : appState.fxTicks,
+   fxDropHoldUntil: Number(incoming.fxDropHoldUntil) || 0,
+   fxDropHoldRate: incoming.fxDropHoldRate !== undefined ? incoming.fxDropHoldRate : null,
+   fxManualOverride: incoming.fxManualOverride === true
+  };
   window.FX_MIN_BAND = fxMinBand;
   window.FX_MAX_BAND = fxMaxBand;
+  if (typeof window.refreshFxSeriesCache === "function") window.refreshFxSeriesCache();
+  if (typeof window.updateDropHoldBanner === "function") window.updateDropHoldBanner();
  }
 
  function detachListeners() {
@@ -441,12 +471,13 @@
 
  async function loadStaffData() {
   await migrateLegacyState();
-  const [usersSnapshot, conversationsSnapshot, transactionsSnapshot, platformSnapshotValue, platformUsersSnapshot] = await Promise.all([
+  const [usersSnapshot, conversationsSnapshot, transactionsSnapshot, platformSnapshotValue, platformUsersSnapshot, fxSnapshotValue] = await Promise.all([
    db.ref("users").once("value"),
    db.ref("conversations").once("value"),
    db.ref("transactions").once("value"),
    db.ref("platform/public").once("value"),
-   db.ref("platform/users").once("value")
+   db.ref("platform/users").once("value"),
+   db.ref(fxStatePath).once("value")
   ]);
   const platformUsers = safeObject(platformUsersSnapshot.val());
   const rawUsers = safeObject(usersSnapshot.val());
@@ -467,7 +498,14 @@
    const lucky = rawUsers[uid]?.orders?.luckyOrderEvents;
    if (Array.isArray(lucky)) appState.luckyOrderEvents.push(...lucky);
   });
-  applyPlatform(platformSnapshotValue.val());
+  const publicState = safeObject(platformSnapshotValue.val());
+  applyPlatform(publicState);
+  if (fxSnapshotValue.exists()) {
+   applyFxSettings(fxSnapshotValue.val());
+  } else {
+   applyFxSettings(publicState);
+   await db.ref(fxStatePath).set(fxSnapshot());
+  }
  }
 
  async function loadOwnData(firebaseUser) {
@@ -477,12 +515,13 @@
   const localUser = localUsers.find((item) =>
    item.firebaseUid === uid || (email && String(item.email || "").toLowerCase() === email)
   );
-  const [recordSnapshot, conversationSnapshot, transactionSnapshot, platformSnapshotValue, platformUserSnapshot] = await Promise.all([
+  const [recordSnapshot, conversationSnapshot, transactionSnapshot, platformSnapshotValue, platformUserSnapshot, fxSnapshotValue] = await Promise.all([
    db.ref(`users/${uid}`).once("value"),
    db.ref(`conversations/${uid}`).once("value"),
    db.ref(`transactions/${uid}`).once("value"),
    db.ref("platform/public").once("value"),
-   db.ref(`platform/users/${uid}`).once("value")
+   db.ref(`platform/users/${uid}`).once("value"),
+   db.ref(fxStatePath).once("value")
   ]);
   const record = recordSnapshot.val();
   const platformRecord = platformUserSnapshot.val();
@@ -501,7 +540,9 @@
      }))
    : [];
   appState.luckyOrderEvents = asArray(user?.luckyOrderEvents);
-  applyPlatform(platformSnapshotValue.val());
+  const publicState = safeObject(platformSnapshotValue.val());
+  applyPlatform(publicState);
+  applyFxSettings(fxSnapshotValue.exists() ? fxSnapshotValue.val() : publicState);
  }
 
  function connectListeners(firebaseUser) {
@@ -596,6 +637,7 @@
    }));
   }
   watch(db.ref("platform/public"), (snapshot) => applyRemoteUpdate(() => applyPlatform(snapshot.val())));
+  watch(db.ref(fxStatePath), (snapshot) => applyRemoteUpdate(() => applyFxSettings(snapshot.val())));
  }
 
  function purgeLocallyDeletedUser(uid) {
@@ -814,6 +856,7 @@
    updates[`transactions/${uid}`] = transactionsFor(user);
   });
   if (preparedStaff) updates["platform/public"] = platformSnapshot();
+  if (preparedStaff) updates[fxStatePath] = fxSnapshot();
   if (!Object.keys(updates).length) return true;
 
   await db.ref().update(updates);
@@ -896,15 +939,22 @@
   try {
    const deleteAccount = functions.httpsCallable("adminDeleteUserAccount");
    const result = await deleteAccount({ uid });
-   if (result?.data?.deleted !== true
-    || result.data.database !== true
-    || result.data.storage !== true
-    || result.data.authentication !== true) {
-    throw new Error("The server did not confirm that the account was completely deleted.");
+   const data = result?.data;
+   if (!data || typeof data.deleted !== "boolean"
+    || typeof data.database !== "boolean"
+    || typeof data.storage !== "boolean"
+    || typeof data.authentication !== "boolean") {
+    throw new Error("The server returned an invalid account-deletion status.");
    }
-   deletedUids.add(uid);
-   lastWrites.delete(uid);
+   if (data.deleted !== (data.database && data.storage && data.authentication)) {
+    throw new Error("The server returned inconsistent account-deletion status.");
+   }
+   if (data.database) {
+    deletedUids.add(uid);
+    lastWrites.delete(uid);
+   }
    setStatus("connected");
+   return data;
   } catch (error) {
    setStatus("error");
    throw error;

@@ -3,14 +3,15 @@ const PROMO_CYCLE_DAYS = 3;
 const PROMO_DAY_MS = 24 * 60 * 60 * 1000;
 const PROMO_SLIDE_INTERVAL_MS = 8000;
 const TARGET_HOTEL_TOTAL = 489;
+const HOTEL_PHOTO_PLACEHOLDER_URL = "hotel-image-placeholder.svg";
 
 const UNIQUE_HOTEL_PHOTOS = Array.isArray(window.TB_HOTEL_PHOTOS) ? window.TB_HOTEL_PHOTOS : [];
 
 function getUniqueHotelPhotoUrl(index) {
- return UNIQUE_HOTEL_PHOTOS[index]?.url || "";
+ return UNIQUE_HOTEL_PHOTOS[index]?.url || HOTEL_PHOTO_PLACEHOLDER_URL;
 }
 
-function getHotelPhotoFallbackUrl() { return ""; }
+function getHotelPhotoFallbackUrl() { return HOTEL_PHOTO_PLACEHOLDER_URL; }
 
 const hotelReviewBandCounts = [0, 0, 0, 0];
 
@@ -48,10 +49,20 @@ function getHotelPhotoAltText(hotel) {
 function configureHotelImageSource(image, source, fallbacks) {
  if (!image) return;
  const primary = String(source || "");
- const primaryUrl = primary ? new URL(primary, document.baseURI).href : "";
+ const resolveUrl = (url) => {
+  try {
+   return url ? new URL(url, document.baseURI).href : "";
+  } catch (error) {
+   return "";
+  }
+ };
+ const primaryUrl = resolveUrl(primary);
  const candidates = [...(fallbacks || [])]
   .filter((url, index, list) => url && list.indexOf(url) === index)
-  .filter((url) => new URL(url, document.baseURI).href !== primaryUrl);
+  .filter((url) => {
+   const resolvedUrl = resolveUrl(url);
+   return resolvedUrl && resolvedUrl !== primaryUrl;
+  });
  if (!primary && !candidates.length) {
   image.removeAttribute("src");
   image.classList.add("image-unavailable");
@@ -68,7 +79,7 @@ function configureHotelImageSource(image, source, fallbacks) {
   image.removeAttribute("src");
   image.classList.add("image-unavailable");
  };
- image.src = primary || candidates[fallbackIndex++] || "";
+ image.src = primaryUrl ? primary : candidates[fallbackIndex++] || "";
 }
 
 function setHotelImageWithFallback(image, source, fallback) {
@@ -730,6 +741,11 @@ const I18N = {
   admin_user_deleted: "အကောင့်နှင့် ဆက်စပ်ဒေတာကို ဖျက်ပြီးပါပြီ။",
   admin_user_delete_failed: "အကောင့်ကို အပြီးဖျက်၍ မရပါ။",
   admin_user_delete_missing_uid: "Firebase အကောင့် ID မရှိသောကြောင့် cloud ဒေတာနှင့် အကောင့်ကို အပြီးဖျက်၍မရပါ။ အသုံးပြုသူစာရင်းကို ပြန်လည်ရယူပြီး ထပ်စမ်းပါ။",
+  admin_user_delete_blaze_required: "Firebase Authentication အကောင့်ကို ဖျက်ရန် Firebase Cloud Function လိုအပ်ပြီး Cloud Functions ကို အသုံးပြု/တင်ရန် Blaze (pay-as-you-go) အစီအစဉ်လိုအပ်သည်။ Server-side ဖျက်မှုကို အတည်မပြုနိုင်သဖြင့် cloud ဒေတာနှင့် ဖိုင်များကို ဖျက်ပြီးဟု မယူဆပါနှင့်။ Blaze ကိုဖွင့်ပြီး adminDeleteUserAccount ကို deploy လုပ်ကာ ထပ်စမ်းပါ။",
+  admin_user_delete_auth_blaze_required: "Firebase Authentication အကောင့်ဖျက်မှုအတွက် Blaze အစီအစဉ်ပေါ်တွင် Firebase Cloud Function လိုအပ်သည်။ အထက်ပါ Database နှင့် Storage အခြေအနေများသည် အမှန်တကယ်ပြီးမြောက်မှုကို ပြသပြီး Authentication ဖျက်မှု မအောင်မြင်သေးပါ။ Blaze ကိုဖွင့်ပြီး Cloud Function ကို ပြင်ဆင်ကာ ထပ်စမ်းပါ။",
+  admin_user_delete_partial: "အကောင့်ဖျက်မှု မပြီးစီးပါ။ Realtime Database: {database}; Storage: {storage}; Firebase Authentication: {authentication}.{error}",
+  admin_user_delete_not_confirmed: "Server-side ဖျက်မှုကို အတည်မပြုနိုင်ပါ။ Database၊ uploaded files သို့မဟုတ် Authentication အကောင့်ကို အပြီးဖျက်ပြီးဟု မယူဆပါနှင့်။",
+  admin_user_delete_local_only: "အကောင့်ကို ဤစက်ရှိ local platform state မှသာ ဖယ်ရှားထားသည်။ Firebase cloud data၊ uploaded files နှင့် Authentication account ကို မဖျက်ထားပါ။",
   admin_verification_update_failed: "အတည်ပြုမှု အခြေအနေကို သိမ်း၍ မရပါ။",
   th_user: "အသုံးပြုသူ",
   th_balance: "လက်ကျန်ငွေ ($)",
@@ -966,6 +982,11 @@ const I18N = {
   admin_user_deleted: "The account and its related data were deleted.",
   admin_user_delete_failed: "The account could not be completely deleted.",
   admin_user_delete_missing_uid: "This account has no Firebase UID, so its cloud data and Authentication account cannot be verified or deleted. Refresh the user list before retrying.",
+  admin_user_delete_blaze_required: "Deleting a Firebase Authentication account requires a deployed Firebase Cloud Function, and deploying/using Cloud Functions requires the Blaze (pay-as-you-go) plan. Server-side deletion was not confirmed, so do not assume cloud data or files were removed. Enable Blaze, deploy adminDeleteUserAccount, then retry.",
+  admin_user_delete_auth_blaze_required: "Deleting the Firebase Authentication account requires a Firebase Cloud Function deployed on the Blaze plan. The Database and Storage statuses above report what actually completed; Authentication deletion has not completed. Enable Blaze, configure the Cloud Function, then retry.",
+  admin_user_delete_partial: "Account deletion is incomplete. Realtime Database: {database}; Storage: {storage}; Firebase Authentication: {authentication}.{error}",
+  admin_user_delete_not_confirmed: "The server could not confirm deletion. Do not assume the database records, uploaded files, or Authentication account were fully deleted.",
+  admin_user_delete_local_only: "The account was removed from this device's local platform state only. Firebase cloud data, uploaded files, and the Authentication account were not deleted.",
   admin_verification_update_failed: "Could not save the verification status.",
   th_user: "User",
   th_balance: "Balance ($)",
@@ -6959,6 +6980,47 @@ async function adminSetUserVerified(userId, verified) {
  }
 }
 
+function formatAccountDeletionProgress(result, extraError = "") {
+ const errors = Array.isArray(result?.errors)
+  ? result.errors.map((item) => {
+   const stage = String(item?.stage || "Deletion");
+   const code = String(item?.code || "unknown");
+   const message = String(item?.message || "");
+   return `${stage} [${code}]${message ? `: ${message}` : ""}`;
+  })
+  : [];
+ if (extraError) errors.push(extraError);
+ const errorText = errors.length ? `\n${errors.join("\n")}` : "";
+ const status = t("admin_user_delete_partial")
+  .replace("{database}", result?.database === true ? "complete" : "not confirmed")
+  .replace("{storage}", result?.storage === true ? "complete" : "not confirmed")
+  .replace("{authentication}", result?.authentication === true ? "complete" : "not confirmed")
+  .replace("{error}", errorText);
+ const diagnostic = errors.join(" ");
+ return /billing|blaze|pay-as-you-go|cloud functions.*not enabled/i.test(diagnostic)
+  ? `${status}\n${t("admin_user_delete_auth_blaze_required")}`
+  : status;
+}
+
+function isCloudFunctionSetupError(error) {
+ const code = String(error?.code || "").replace(/^functions\//, "");
+ const diagnostic = [
+  error?.message,
+  error?.details?.causeCode,
+  error?.details?.causeMessage,
+  error?.customData?.details?.causeCode,
+  error?.customData?.details?.causeMessage
+ ].filter(Boolean).join(" ");
+ return code === "not-found" || /billing|blaze|pay-as-you-go|cloud functions.*not enabled/i.test(diagnostic);
+}
+
+function getAccountDeletionCallErrorMessage(error) {
+ if (isCloudFunctionSetupError(error)) {
+  return `${t("admin_user_delete_blaze_required")}\n${t("admin_user_delete_not_confirmed")}`;
+ }
+ return `${t("admin_user_delete_not_confirmed")}\n${formatPlatformOperationError(error)}`;
+}
+
 async function adminDeleteUser(userId) {
  if (!isAdminLoggedIn) return;
  const user = (appState.users || []).find((item) => item.id === userId);
@@ -6983,14 +7045,22 @@ async function adminDeleteUser(userId) {
   return;
  }
 
- let serverDeletionCompleted = false;
+ let serverDeletionResult = null;
+ const localOnlyDeletion = !firebaseUid;
  try {
   if (firebaseUid) {
    if (typeof window.TB_DELETE_SCOPED_USER !== "function") {
-    throw new Error(t("admin_user_delete_failed"));
+    throw new Error("The server-side account deletion function is unavailable.");
    }
-   await window.TB_DELETE_SCOPED_USER(firebaseUid);
-   serverDeletionCompleted = true;
+   serverDeletionResult = await window.TB_DELETE_SCOPED_USER(firebaseUid);
+   if (serverDeletionResult?.database !== true) {
+    showCenterRoundedAlert(
+     t("admin_user_delete_title"),
+     formatAccountDeletionProgress(serverDeletionResult),
+     true
+    );
+    return;
+   }
   }
 
   const accountId = String(user.accountId || "");
@@ -7059,22 +7129,48 @@ async function adminDeleteUser(userId) {
    throw new Error("The account was removed from the current view, but local state could not be saved.");
   }
   syncAllUI();
-  if (serverDeletionCompleted) {
+  let stateSyncError = "";
+  if (serverDeletionResult?.database === true) {
    if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES !== "function") {
-    throw new Error("The account was deleted remotely, but remaining platform state could not be synchronized.");
+    stateSyncError = "Remote account records were cleaned, but the remaining platform state could not be synchronized.";
+   } else {
+    try {
+     const synced = await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+     if (synced !== true) {
+      stateSyncError = "Remote account records were cleaned, but the remaining platform state could not be synchronized.";
+     }
+    } catch (error) {
+     stateSyncError = `Remote account records were cleaned, but platform state sync failed: ${formatPlatformOperationError(error)}`;
+    }
    }
-   const synced = await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-   if (synced !== true) {
-    throw new Error("The account was deleted remotely, but remaining platform state could not be synchronized.");
-   }
+  }
+  if (serverDeletionResult && serverDeletionResult.deleted !== true || stateSyncError) {
+   showCenterRoundedAlert(
+    t("admin_user_delete_title"),
+    formatAccountDeletionProgress(serverDeletionResult, stateSyncError),
+    true
+   );
+   return;
+  }
+  if (localOnlyDeletion) {
+   showCenterRoundedAlert(t("admin_user_delete_title"), t("admin_user_delete_local_only"), true);
+   return;
   }
   showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
  } catch (error) {
-  const message = formatPlatformOperationError(error);
-  const status = serverDeletionCompleted
-   ? `Firebase account deletion completed, but local cleanup or sync needs attention.\n${message}`
-   : message;
-  showCenterRoundedAlert(t("admin_user_delete_title"), status || t("admin_user_delete_failed"), true);
+  if (serverDeletionResult?.database === true) {
+   showCenterRoundedAlert(
+    t("admin_user_delete_title"),
+    formatAccountDeletionProgress(serverDeletionResult, formatPlatformOperationError(error)),
+    true
+   );
+   return;
+  }
+  showCenterRoundedAlert(
+   t("admin_user_delete_title"),
+   firebaseUid ? getAccountDeletionCallErrorMessage(error) : formatPlatformOperationError(error) || t("admin_user_delete_failed"),
+   true
+  );
  }
 }
 
