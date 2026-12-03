@@ -525,7 +525,8 @@ setInterval(() => {
 const STORAGE_KEYS = {
  state: "tb_platform_state_v3",
  session: "tb_platform_session_v3",
- loginPhone: "tb_remembered_login_phone"
+ loginPhone: "tb_remembered_login_phone",
+ bookingCycle: "tb_booking_cycle_v1"
 };
 
 function readLocalStorageItem(key) {
@@ -4575,7 +4576,7 @@ function getBookingEligibilityMessageKey(user, hotel) {
 function persistBookingCycleState() {
   try {
     localStorage.setItem(
-      BOOKING_STORAGE_KEY,
+      STORAGE_KEYS.bookingCycle,
       JSON.stringify({
         orderCount: bookingCycle.orderCount,
         maxOrders: bookingCycle.maxOrders,
@@ -4594,7 +4595,7 @@ function persistBookingCycleState() {
 
 function restoreBookingCycleState() {
   try {
-    const raw = localStorage.getItem(BOOKING_STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEYS.bookingCycle);
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== "object") return;

@@ -52,6 +52,12 @@
           ".read": "auth != null && (auth.token.staff === true || auth.uid === $uid)",
           ".write": "auth != null && !root.child('deletedAccounts').child($uid).exists() && (auth.token.staff === true || auth.uid === $uid)"
         }
+      },
+      "migrations": {
+        "scopedUsersV1": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.staff === true"
+        }
       }
     },
     "tb_platform_state_v3": {
