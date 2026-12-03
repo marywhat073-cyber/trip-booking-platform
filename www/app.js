@@ -769,12 +769,14 @@ const I18N = {
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
   admin_login_title: "Operations Console Login",
-  lbl_admin_phone: "09775191427",
-  lbl_admin_pass: "12344321",
+  lbl_admin_phone: "ဝန်ထမ်းဖုန်းနံပါတ်",
+  lbl_admin_pass: "ဝန်ထမ်းဝင်ရောက်ရန် စကားဝှက်",
   btn_continue: "ဆက်သွားမယ်",
   btn_continue_to_cs: "ဆက်သွားမည်",
   admin_step2_hint: "အဆင့် (၂): ဆက်လက်ဝင်ရောက်ရန် ဂဏန်း ၄ လုံး (PIN) ထည့်ပါ။",
-  lbl_4digit_pin: "1245",
+  admin_pin_invalid: "လုံခြုံရေး PIN မမှန်ပါ။",
+  admin_pin_service_unavailable: "ဒုတိယအဆင့် အတည်ပြုမှုကို ယခုမရနိုင်ပါ။ နောက်မှ ထပ်ကြိုးစားပါ။",
+  lbl_4digit_pin: "ဂဏန်း ၄ လုံး လုံခြုံရေးကုဒ်",
   btn_back: "Back",
   btn_login_admin: "Login to staff console",
   adm_total_users: "Total Users",
@@ -1015,6 +1017,8 @@ const I18N = {
   btn_continue: "Continue",
   btn_continue_to_cs: "Continue",
   admin_step2_hint: "Step 2: Enter your 4-digit security PIN to continue.",
+  admin_pin_invalid: "The security PIN is incorrect.",
+  admin_pin_service_unavailable: "Second-step verification is unavailable. Please try again later.",
   lbl_4digit_pin: "4-Digit Security Code",
   btn_back: "Back",
   btn_login_admin: "Login to staff console",
@@ -1927,6 +1931,8 @@ if (profitTiersMigrationPending) saveState();
 let currentSessionUserId = null;
 let firebaseRegistrationInProgress = false;
 let phoneLoginInProgress = false;
+let adminAuthFlowActive = false;
+let pendingAdminAuthUser = null;
 let isAdminLoggedIn = false;
 let showAllHotelsFlag = false;
 let heroSlideIndex = 0;
@@ -3771,8 +3777,17 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
  if (code === "auth/too-many-requests") {
   return t("auth_too_many_attempts");
  }
- if (purpose === "signin") {
+ if (purpose === "signin" && [
+  "auth/invalid-credential",
+  "auth/invalid-login-credentials",
+  "auth/user-not-found",
+  "auth/wrong-password",
+  "auth/invalid-email"
+ ].includes(code)) {
   return SIGNIN_ERROR_MESSAGE;
+ }
+ if (["PERMISSION_DENIED", "permission_denied"].includes(code)) {
+  return t("auth_service_unavailable");
  }
  if ([
   "auth/invalid-phone-number",
@@ -3792,6 +3807,7 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
   "auth/network-request-failed": t("auth_network_error")
  };
  if (messages[code]) return messages[code];
+ if (purpose === "signin") return t("auth_service_unavailable");
  console.error("Firebase authentication failed:", code || "unknown");
  return t("auth_service_unavailable");
 }
@@ -3810,6 +3826,17 @@ function getLoginEmailForPhone(phone) {
  return normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE
   ? STAFF_LOGIN_EMAIL
   : getPhoneLoginEmail(phone);
+}
+
+function getAdminLoginEmail(phoneOrEmail) {
+ const value = String(phoneOrEmail || "").trim();
+ return normalizePhoneForAuth(value) === STAFF_LOGIN_PHONE
+  ? STAFF_LOGIN_EMAIL
+  : value.toLowerCase();
+}
+
+function isAdminLoginUser(firebaseUser) {
+ return String(firebaseUser?.email || "").trim().toLowerCase() === STAFF_LOGIN_EMAIL;
 }
 
 function getPhoneFromLoginEmail(email) {
@@ -4380,22 +4407,29 @@ async function loginUser() {
 
  const auth = window.TB_FIREBASE_AUTH;
  if (!auth) {
-  if (errEl) errEl.textContent = SIGNIN_ERROR_MESSAGE;
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
+ const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
  const submitButton = document.getElementById("loginSubmitBtn");
  if (submitButton?.disabled) return;
  if (submitButton) submitButton.disabled = true;
  phoneLoginInProgress = true;
+ if (mappedStaffEmail) adminAuthFlowActive = true;
  let credential = null;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
-  const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
+  if (mappedStaffEmail) {
+   showAdminSecondFactor(credential.user);
+   updateRememberedLoginPhone(phone, true);
+   return;
+  }
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
   updateRememberedLoginPhone(phone, true);
  } catch (error) {
+  if (mappedStaffEmail) adminAuthFlowActive = false;
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
    isAdminLoggedIn = false;
    currentSessionUserId = null;
@@ -4431,6 +4465,7 @@ async function logoutUser() {
    showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
   }
  }
+ await endAdminAuthorizationSession();
  if (auth && auth.currentUser) {
   try {
    await auth.signOut();
@@ -4441,6 +4476,8 @@ async function logoutUser() {
   }
  }
  currentSessionUserId = null;
+ pendingAdminAuthUser = null;
+ adminAuthFlowActive = false;
  removeLocalStorageItem(STORAGE_KEYS.session);
  saveState();
  syncAllUI();
@@ -6463,41 +6500,150 @@ function syncAdminVisibility() {
 }
 
 async function verifyAdminStep1() {
- const email = ["09775191427", "959775191427", "9775191427"].includes((document.getElementById("adminPhoneInput")?.value || "").replace(/[^\d]/g, "")) ? "jupiterwhat8@gmail.com" : (document.getElementById("adminPhoneInput")?.value || "").trim().toLowerCase();
+ const email = getAdminLoginEmail(document.getElementById("adminPhoneInput")?.value || "");
  const pass = document.getElementById("adminPassInput")?.value || "";
  const errEl = document.getElementById("adminLoginErr");
  const auth = window.TB_FIREBASE_AUTH;
  if (errEl) errEl.textContent = "";
- if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+ if (email !== STAFF_LOGIN_EMAIL) {
   if (errEl) errEl.textContent = t("auth_invalid_credentials");
   return;
  }
  if (!auth) {
-  if (errEl) errEl.textContent = t("auth_invalid_credentials");
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
+ adminAuthFlowActive = true;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   const credential = await auth.signInWithEmailAndPassword(email, pass);
-  const token = await credential.user.getIdTokenResult(true);
-  if (token.claims.staff !== true) {
+  if (!isAdminLoginUser(credential.user)) {
+   adminAuthFlowActive = false;
    await auth.signOut();
    if (errEl) errEl.textContent = t("auth_invalid_credentials");
    return;
   }
-  isAdminLoggedIn = true;
-  await setFirebaseUserSession(credential.user, false);
+  showAdminSecondFactor(credential.user);
+ } catch (error) {
+  adminAuthFlowActive = false;
+  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
+ }
+}
+
+function showAdminSecondFactor(firebaseUser) {
+ pendingAdminAuthUser = firebaseUser;
+ adminAuthFlowActive = true;
+ document.getElementById("adminStep1Box")?.classList.add("hidden");
+ document.getElementById("adminStep2Box")?.classList.remove("hidden");
+ const pinInput = document.getElementById("adminPinInput");
+ if (pinInput) {
+  pinInput.value = "";
+  pinInput.focus();
+ }
+ clearAdminPinError();
+ closeModal("authModal");
+ showPage("adminPage");
+ syncAdminVisibility();
+}
+
+function clearAdminPinError() {
+ const errEl = document.getElementById("adminPinErr");
+ if (errEl) errEl.textContent = "";
+}
+
+async function verifyAdminStep2() {
+ const auth = window.TB_FIREBASE_AUTH;
+ const firebaseUser = pendingAdminAuthUser || auth?.currentUser;
+ const pin = document.getElementById("adminPinInput")?.value || "";
+ const errEl = document.getElementById("adminPinErr");
+ const submitButton = document.getElementById("adminPinSubmitBtn");
+ if (errEl) errEl.textContent = "";
+ if (!firebaseUser || !isAdminLoginUser(firebaseUser) || auth?.currentUser?.uid !== firebaseUser.uid) {
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
+  return;
+ }
+ if (!/^\d{4}$/.test(pin)) {
+  if (errEl) errEl.textContent = t("admin_pin_invalid");
+  document.getElementById("adminPinInput")?.focus();
+  return;
+ }
+ if (!window.TB_FIREBASE_FUNCTIONS) {
+  if (errEl) errEl.textContent = t("admin_pin_service_unavailable");
+  return;
+ }
+ if (submitButton?.disabled) return;
+ if (submitButton) submitButton.disabled = true;
+ try {
+  const verifyPin = window.TB_FIREBASE_FUNCTIONS.httpsCallable("verifyAdminSecondFactor");
+  const result = await verifyPin({ pin });
+  if (result.data?.verified !== true) {
+   throw new Error("The server did not confirm the admin second factor.");
+  }
+  const token = await firebaseUser.getIdTokenResult(true);
+  if (token.claims.staff !== true) {
+   throw new Error("The server did not grant the staff authorization claim.");
+  }
+  await setFirebaseUserSession(firebaseUser, false);
+  document.getElementById("adminStep2Box")?.classList.add("hidden");
+  pendingAdminAuthUser = null;
   closeModal("authModal");
   showPage("adminPage");
   syncAdminVisibility();
   renderAdminAll();
  } catch (error) {
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error, "signin");
+  console.error("Admin second-factor verification failed:", error?.code || error);
+  const code = String(error?.code || "");
+  if (code === "functions/permission-denied") {
+   if (errEl) errEl.textContent = t("admin_pin_invalid");
+  } else if (code === "functions/resource-exhausted") {
+   if (errEl) errEl.textContent = t("auth_too_many_attempts");
+  } else {
+   if (errEl) errEl.textContent = t("admin_pin_service_unavailable");
+  }
  }
+ if (submitButton) submitButton.disabled = false;
+}
+
+async function cancelAdminLogin() {
+ const auth = window.TB_FIREBASE_AUTH;
+ try {
+  await endAdminAuthorizationSession();
+  if (auth?.currentUser) await auth.signOut();
+ } catch (error) {
+  console.error("Could not cancel the admin sign-in:", error?.code || error);
+  const errEl = document.getElementById("adminPinErr");
+  if (errEl) errEl.textContent = t("auth_service_unavailable");
+  return;
+ }
+ pendingAdminAuthUser = null;
+ adminAuthFlowActive = false;
+ document.getElementById("adminStep2Box")?.classList.add("hidden");
+ document.getElementById("adminStep1Box")?.classList.remove("hidden");
+ const passInput = document.getElementById("adminPassInput");
+ if (passInput) passInput.value = "";
+ clearAdminPinError();
+ syncAdminVisibility();
+ showPage("homePage");
 }
 
 function completeAdminLogin() {
- return verifyAdminStep1();
+ return verifyAdminStep2();
+}
+
+async function endAdminAuthorizationSession() {
+ const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+ const functions = window.TB_FIREBASE_FUNCTIONS;
+ if (!authUser || !isAdminLoginUser(authUser)) return;
+ if (!functions) {
+  console.error("Could not end the admin authorization session: Firebase Functions is unavailable.");
+  return;
+ }
+ try {
+  const endSession = functions.httpsCallable("endAdminSession");
+  await endSession({});
+ } catch (error) {
+  console.error("Could not end the admin authorization session:", error?.code || error);
+ }
 }
 
 async function logoutAdmin() {
@@ -6515,6 +6661,7 @@ async function logoutAdmin() {
   }
  }
  try {
+  await endAdminAuthorizationSession();
   if (auth?.currentUser) await auth.signOut();
  } catch (error) {
   console.error("Staff sign-out failed:", error);
@@ -6533,6 +6680,10 @@ async function logoutAdmin() {
   console.warn("Could not clear the staff session:", error);
  }
  isAdminLoggedIn = false;
+ pendingAdminAuthUser = null;
+ adminAuthFlowActive = false;
+ document.getElementById("adminStep2Box")?.classList.add("hidden");
+ document.getElementById("adminStep1Box")?.classList.remove("hidden");
  syncAdminVisibility();
 }
 
@@ -8448,11 +8599,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const auth = window.TB_FIREBASE_AUTH;
   if (auth) {
     auth.onAuthStateChanged(async (firebaseUser) => {
-      if (firebaseUser && phoneLoginInProgress) return;
+      if (firebaseUser && (phoneLoginInProgress || adminAuthFlowActive)) return;
       try {
         if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
         if (firebaseUser && firebaseRegistrationInProgress) return;
         if (firebaseUser) {
+          if (isAdminLoginUser(firebaseUser)) {
+            showAdminSecondFactor(firebaseUser);
+            return;
+          }
           const requiresPhoneProfile = String(firebaseUser.email || "")
             .trim()
             .toLowerCase()
@@ -8473,7 +8628,11 @@ document.addEventListener("DOMContentLoaded", () => {
           saveState();
         }
         currentSessionUserId = null;
+        pendingAdminAuthUser = null;
+        adminAuthFlowActive = false;
         isAdminLoggedIn = false;
+        document.getElementById("adminStep2Box")?.classList.add("hidden");
+        document.getElementById("adminStep1Box")?.classList.remove("hidden");
         window.TB_DISCONNECT_SCOPED_USER?.();
         removeLocalStorageItem(STORAGE_KEYS.session);
         syncAllUI();
@@ -8500,7 +8659,7 @@ document.addEventListener("DOMContentLoaded", () => {
           );
           currentSessionUserId = cachedUser?.id || savedSessionId || null;
           isAdminLoggedIn = false;
-          showCenterRoundedAlert(t("auth_session_restore_offline"));
+          window.TB_FIREBASE_SYNC_STATUS = "error";
         }
         syncAllUI();
       }

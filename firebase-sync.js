@@ -21,6 +21,7 @@
  const deletedUids = new Set();
  let initialStateResolved = false;
  let notificationBaseline = false;
+ let optionalFxReadFailed = false;
 
  function setStatus(status) {
   window.TB_FIREBASE_SYNC_STATUS = status;
@@ -46,6 +47,17 @@
 
  function safeObject(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+ }
+
+ async function readOptionalFxSnapshot() {
+  try {
+   return await db.ref(fxStatePath).once("value");
+  } catch (error) {
+   optionalFxReadFailed = true;
+   setStatus("error");
+   console.error("Could not read optional Firebase exchange-rate settings; retaining the local rate:", error);
+   return null;
+  }
  }
 
  function toUserRecord(record, uid, fallbackRecord = null) {
@@ -477,7 +489,7 @@
    db.ref("transactions").once("value"),
    db.ref("platform/public").once("value"),
    db.ref("platform/users").once("value"),
-   db.ref(fxStatePath).once("value")
+   readOptionalFxSnapshot()
   ]);
   const platformUsers = safeObject(platformUsersSnapshot.val());
   const rawUsers = safeObject(usersSnapshot.val());
@@ -500,9 +512,9 @@
   });
   const publicState = safeObject(platformSnapshotValue.val());
   applyPlatform(publicState);
-  if (fxSnapshotValue.exists()) {
+  if (fxSnapshotValue?.exists()) {
    applyFxSettings(fxSnapshotValue.val());
-  } else {
+  } else if (fxSnapshotValue) {
    applyFxSettings(publicState);
    await db.ref(fxStatePath).set(fxSnapshot());
   }
@@ -521,7 +533,7 @@
    db.ref(`transactions/${uid}`).once("value"),
    db.ref("platform/public").once("value"),
    db.ref(`platform/users/${uid}`).once("value"),
-   db.ref(fxStatePath).once("value")
+   readOptionalFxSnapshot()
   ]);
   const record = recordSnapshot.val();
   const platformRecord = platformUserSnapshot.val();
@@ -542,7 +554,7 @@
   appState.luckyOrderEvents = asArray(user?.luckyOrderEvents);
   const publicState = safeObject(platformSnapshotValue.val());
   applyPlatform(publicState);
-  applyFxSettings(fxSnapshotValue.exists() ? fxSnapshotValue.val() : publicState);
+  if (fxSnapshotValue?.exists()) applyFxSettings(fxSnapshotValue.val());
  }
 
  function connectListeners(firebaseUser) {
@@ -686,6 +698,7 @@
 
  async function prepareUser(firebaseUser) {
   if (!db || !firebaseUser) return null;
+  optionalFxReadFailed = false;
   const token = await firebaseUser.getIdTokenResult();
   preparedUid = firebaseUser.uid;
   preparedStaff = token.claims.staff === true;
@@ -715,7 +728,7 @@
   if (user) user.firebaseUid = firebaseUser.uid;
   preparedBanned = Boolean(user?.banned && !preparedStaff);
   persistLocalState();
-  setStatus("connected");
+  setStatus(optionalFxReadFailed ? "error" : "connected");
   notificationBaseline = false;
   return user || null;
  }

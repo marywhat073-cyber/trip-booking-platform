@@ -1,15 +1,22 @@
 "use strict";
 
+const { timingSafeEqual } = require("node:crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getDatabase } = require("firebase-admin/database");
 const { getStorage } = require("firebase-admin/storage");
+const { defineSecret } = require("firebase-functions/params");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 const firebaseApp = initializeApp();
 
 const REFERRAL_BONUS = 18;
 const DEFAULT_STORAGE_BUCKET = "trip-boooking-b0cd2.firebasestorage.app";
+const STAFF_LOGIN_EMAIL = "jupiterwhat8@gmail.com";
+const ADMIN_SECOND_FACTOR_PIN = defineSecret("ADMIN_SECOND_FACTOR_PIN");
+const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+const ADMIN_PIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const ADMIN_PIN_MAX_ATTEMPTS = 5;
 
 function getAccountStorageBucket() {
   let runtimeConfig = {};
@@ -33,6 +40,38 @@ function getAccountStorageBucket() {
 function normalizeContact(value, kind) {
   const text = String(value || "").trim().toLowerCase();
   return kind === "phone" ? text.replace(/\D/g, "") : text;
+}
+
+async function requireActiveAdmin(request) {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in before using staff tools.");
+  }
+  if (request.auth.token.staff !== true) {
+    throw new HttpsError("permission-denied", "Staff access is required.");
+  }
+  const sessionSnapshot = await getDatabase().ref(`adminSessions/${request.auth.uid}`).once("value");
+  if (Number(sessionSnapshot.val()) <= Date.now()) {
+    throw new HttpsError("permission-denied", "Complete staff second-step verification first.");
+  }
+}
+
+async function reserveAdminPinAttempt(uid) {
+  const now = Date.now();
+  const result = await getDatabase().ref(`adminPinAttempts/${uid}`).transaction((current) => {
+    const record = current && typeof current === "object" ? current : {};
+    if (Number(record.lockedUntil) > now) return;
+    const startedAt = Number(record.windowStartedAt);
+    const inWindow = Number.isFinite(startedAt) && now - startedAt < ADMIN_PIN_ATTEMPT_WINDOW_MS;
+    const attempts = inWindow ? Number(record.attempts) || 0 : 0;
+    if (attempts >= ADMIN_PIN_MAX_ATTEMPTS) return;
+    const nextAttempts = attempts + 1;
+    return {
+      attempts: nextAttempts,
+      windowStartedAt: inWindow ? startedAt : now,
+      lockedUntil: nextAttempts >= ADMIN_PIN_MAX_ATTEMPTS ? now + ADMIN_PIN_ATTEMPT_WINDOW_MS : 0
+    };
+  }, undefined, false);
+  return { committed: result.committed, record: result.snapshot.val() };
 }
 
 function throwAccountDeletionError(stage, error) {
@@ -163,13 +202,61 @@ exports.applyReferralBonus = onCall(async (request) => {
   return { credited: true, amount: REFERRAL_BONUS };
 });
 
-exports.adminGetAccountCreationDates = onCall(async (request) => {
+exports.verifyAdminSecondFactor = onCall({ secrets: [ADMIN_SECOND_FACTOR_PIN] }, async (request) => {
   if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in before viewing account metadata.");
+    throw new HttpsError("unauthenticated", "Sign in before verifying staff access.");
   }
-  if (request.auth.token.staff !== true) {
-    throw new HttpsError("permission-denied", "Staff access is required.");
+  if (normalizeContact(request.auth.token.email, "email") !== STAFF_LOGIN_EMAIL) {
+    throw new HttpsError("permission-denied", "This account is not permitted to access staff tools.");
   }
+
+  const expectedPin = String(ADMIN_SECOND_FACTOR_PIN.value() || "").trim();
+  if (!/^\d{4}$/.test(expectedPin)) {
+    throw new HttpsError("failed-precondition", "The staff second-step secret is not configured.");
+  }
+
+  const uid = request.auth.uid;
+  const attemptRef = getDatabase().ref(`adminPinAttempts/${uid}`);
+  const attempt = await reserveAdminPinAttempt(uid);
+  if (!attempt.committed) {
+    throw new HttpsError("resource-exhausted", "Too many incorrect staff PIN attempts.");
+  }
+
+  const submittedPin = String(request.data?.pin || "");
+  const submittedBuffer = Buffer.from(submittedPin);
+  const expectedBuffer = Buffer.from(expectedPin);
+  const pinMatches = /^\d{4}$/.test(submittedPin) &&
+    submittedBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(submittedBuffer, expectedBuffer);
+  if (!pinMatches) {
+    if (Number(attempt.record?.lockedUntil) > Date.now()) {
+      throw new HttpsError("resource-exhausted", "Too many incorrect staff PIN attempts.");
+    }
+    throw new HttpsError("permission-denied", "The staff second-step credential is invalid.");
+  }
+
+  await attemptRef.remove();
+  const auth = getAuth();
+  const user = await auth.getUser(uid);
+  await auth.setCustomUserClaims(uid, { ...(user.customClaims || {}), staff: true });
+  const expiresAt = Date.now() + ADMIN_SESSION_DURATION_MS;
+  await getDatabase().ref(`adminSessions/${uid}`).set(expiresAt);
+  return { verified: true, expiresAt };
+});
+
+exports.endAdminSession = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in before ending the staff session.");
+  }
+  if (normalizeContact(request.auth.token.email, "email") !== STAFF_LOGIN_EMAIL) {
+    throw new HttpsError("permission-denied", "This account is not permitted to access staff tools.");
+  }
+  await getDatabase().ref(`adminSessions/${request.auth.uid}`).remove();
+  return { ended: true };
+});
+
+exports.adminGetAccountCreationDates = onCall(async (request) => {
+  await requireActiveAdmin(request);
 
   const uids = Array.isArray(request.data?.uids)
     ? [...new Set(request.data.uids.map((uid) => String(uid || "").trim()))]
@@ -191,12 +278,7 @@ exports.adminGetAccountCreationDates = onCall(async (request) => {
 });
 
 async function performAdminDeleteUserAccount(request) {
-  if (!request.auth) {
-    throw new HttpsError("unauthenticated", "Sign in before deleting an account.");
-  }
-  if (request.auth.token.staff !== true) {
-    throw new HttpsError("permission-denied", "Staff access is required.");
-  }
+  await requireActiveAdmin(request);
 
   const uid = String(request.data?.uid || "").trim();
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
