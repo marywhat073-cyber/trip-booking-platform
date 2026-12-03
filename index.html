@@ -15,48 +15,7 @@
  <title data-i18n="app_title">Trip Booking — Real-Time Platform</title>
  <link rel="stylesheet" href="style.css" />
 </head>
-<body class="welcome-splash-active">
- <div id="welcomeSplash" class="welcome-splash" role="status" aria-live="polite">
-  <div class="welcome-splash__artwork" aria-hidden="true">
-   <div class="welcome-splash__artwork-wordmark">
-    <img src="logo.png" alt="" />
-    <span>TRIP BOOKING</span>
-   </div>
-   <svg class="welcome-splash__artwork-route" viewBox="0 0 900 180">
-    <path d="M95 132C222 20 335 164 464 85S668 28 800 78" />
-    <circle cx="95" cy="132" r="4" />
-    <circle cx="464" cy="85" r="4" />
-    <circle cx="800" cy="78" r="4" />
-   </svg>
-  </div>
-  <section id="welcomeSplashWelcome" class="welcome-splash__stage" aria-label="Welcome to the platform">
-   <div class="welcome-splash__card">
-    <div class="welcome-splash__brand-badge" aria-hidden="true">
-     <img src="logo.png" alt="" />
-    </div>
-    <p class="welcome-splash__eyebrow" data-splash-text>WELCOME TO THE PLATFORM</p>
-    <h1 data-splash-text>Trip Booking</h1>
-    <button id="welcomeSplashStart" class="welcome-splash__cta" type="button" aria-label="GET STARTED">
-     <span class="welcome-splash__cta-text" data-splash-text aria-hidden="true">GET STARTED</span>
-    </button>
-   </div>
-  </section>
-  <section id="experienceLoading" class="welcome-splash__stage welcome-splash__loading" aria-hidden="true">
-   <div class="welcome-splash__loading-content">
-    <div class="welcome-splash__brand-loader" aria-hidden="true">
-     <img class="welcome-splash__brand-mark" src="logo.png" alt="" />
-    </div>
-    <p class="welcome-splash__loading-title">Loading.....</p>
-    <p class="welcome-splash__loading-subtitle">Please wait a moment..Connecting to TripBooking.....</p>
-    <div class="welcome-splash__progress-wrap">
-     <div class="welcome-splash__progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <div id="welcomeProgressFill" class="welcome-splash__progress-fill"></div>
-     </div>
-    </div>
-    <span id="welcomeProgressValue" class="welcome-splash__progress-value">0%</span>
-   </div>
-  </section>
- </div>
+<body>
 
  <header class="topbar">
   <div class="brand" role="button" tabindex="0" aria-label="Trip Booking"
@@ -110,6 +69,7 @@
      <h1 data-i18n="hero_title">Premium Stay &amp; Travel Booking</h1>
      <p data-i18n="hero_sub">Discover featured stays and plan your next trip.</p>
      <span id="heroHotelNameLabel" class="hero-hotel-tag" data-i18n="hero_loading">Featured stay loading...</span>
+     <span id="heroHotelPhotoCredit"></span>
     </div>
    </div>
 
@@ -1095,6 +1055,7 @@
     <button type="button" class="close-x" onclick="closeModal('hotelDetailModal')">✕</button>
    </div>
    <img id="detailHotelImg" alt="Hotel" style="width:100%;height:190px;object-fit:cover;border-radius:10px;margin-bottom:10px" />
+    <div id="detailHotelPhotoCredit"></div>
    <div id="detailHotelMeta" class="small muted" style="margin-bottom:8px"></div>
    <p id="detailHotelDesc" class="small" style="line-height:1.5;margin-bottom:14px"></p>
    <button type="button" id="detailBookNowBtn" class="btn btn-primary" style="width:100%" data-i18n="btn_book_now">Book Now</button>
@@ -1110,6 +1071,7 @@
    </div>
    <div id="centerOrderBody" style="line-height:1.55;font-size:14.5px;">
     <img id="bookingModalHotelImg" src="" alt="Hotel" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />
+    <div id="bookingHotelPhotoCredit"></div>
     <h4 id="bookingHotelName" style="margin:0 0 4px;"></h4>
     <div id="bookingHotelLocation" class="small muted"></div>
     <div id="bookingReviewCount" class="small muted" style="margin:4px 0 10px;"></div>
@@ -1425,6 +1387,7 @@
  <script src="phone-country-metadata.js"></script>
  <script src="language-translations.js"></script>
  <script src="language-translation-bundle.js"></script>
+ <script src="hotel-photo-manifest.js"></script>
  <script src="app.js"></script>
  <script src="finance-terminal.js"></script>
  <script src="firebase-sync.js"></script>

@@ -232,8 +232,8 @@ window.approveTxRequest = async function (reqId) {
   req.status = "approved";
   req.decidedAt = nowTimeStr();
   req.__approvingLock = false;
-  const demoBonus = req.type === "deposit" && typeof window.creditVipDemoBonuses === "function"
-   ? window.creditVipDemoBonuses(user, previousApprovedDeposits, previousApprovedDeposits + amt)
+  const depositBonus = req.type === "deposit" && typeof window.creditDepositBonuses === "function"
+   ? window.creditDepositBonuses(user, previousApprovedDeposits, previousApprovedDeposits + amt)
    : 0;
   saveState();
   syncAllUI();
@@ -242,7 +242,7 @@ window.approveTxRequest = async function (reqId) {
    window.notifyPlatformEvent({
     id: `admin-approval:${req.id}`,
     title: req.type === "deposit" ? "Deposit approved" : "Withdrawal approved",
-    message: `${user.name} · ${formatMoney(amt)}${demoBonus ? ` · ${demoBonus.toFixed(2)} virtual VIP credits` : ""}`,
+    message: `${user.name} · ${formatMoney(amt)}${depositBonus ? ` · ${depositBonus.toFixed(2)} virtual deposit bonus` : ""}`,
     sound: "approved",
     vibrate: true
    });

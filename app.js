@@ -1,77 +1,40 @@
 const PROMO_CYCLE_ANCHOR_MS = Date.UTC(2026, 10, 26, 0, 0, 0);
 const PROMO_CYCLE_DAYS = 3;
+const PROMO_DAY_MS = 24 * 60 * 60 * 1000;
 const PROMO_SLIDE_INTERVAL_MS = 8000;
 const TARGET_HOTEL_TOTAL = 489;
 
-const UNIQUE_HOTEL_PHOTOS = [
- "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1455587734955-081b22074882?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1564501049412-61c2a3083791?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1561501900-3701fa6a0864?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1568084680786-a84f91d1153c?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1560624052-449f5ddf0c31?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1519046904884-53103b34b206?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1529260830199-42c24126f198?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1534430480872-3498386e7856?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1539037116277-4db20889f2d4?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1528164344705-47542687000d?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1525625293386-3f8f99389edd?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1508062878650-88b52897f298?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=900&q=80",
- "https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=900&q=80"
-];
+const UNIQUE_HOTEL_PHOTOS = Array.isArray(window.TB_HOTEL_PHOTOS) ? window.TB_HOTEL_PHOTOS : [];
 
 function getUniqueHotelPhotoUrl(index) {
- const base = UNIQUE_HOTEL_PHOTOS[index % UNIQUE_HOTEL_PHOTOS.length];
- const sep = base.includes("?") ? "&" : "?";
- return `${base}${sep}stay=${index + 1}`;
+ return UNIQUE_HOTEL_PHOTOS[index]?.url || "";
 }
 
-function getHotelPhotoFallbackUrl(hotel) {
- const hotelIndex = Math.max(0, Number(String(hotel?.id || "").replace(/\D/g, "")) - 1);
- return UNIQUE_HOTEL_PHOTOS[hotelIndex % UNIQUE_HOTEL_PHOTOS.length];
+function getHotelPhotoFallbackUrl() { return ""; }
+
+function renderHotelPhotoCredit(hotel, stopPropagation = false) {
+ const photo = hotel?.photoCredit;
+ if (!photo?.sourceUrl || !photo?.licenseUrl) return "";
+ const stopClick = stopPropagation ? ' onclick="event.stopPropagation()"' : "";
+ return `<small class="hotel-photo-credit"${stopClick}><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</a> · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a></small>`;
+}
+
+function getHotelPhotoAltText(hotel) {
+ return hotel?.photoCredit?.title || `${hotel?.name || "Hotel"} photo`;
 }
 
 function configureHotelImageSource(image, source, fallbacks) {
  if (!image) return;
  const primary = String(source || "");
  const primaryUrl = primary ? new URL(primary, document.baseURI).href : "";
- const candidates = [...(fallbacks || []), UNIQUE_HOTEL_PHOTOS[0]]
+ const candidates = [...(fallbacks || [])]
   .filter((url, index, list) => url && list.indexOf(url) === index)
   .filter((url) => new URL(url, document.baseURI).href !== primaryUrl);
+ if (!primary && !candidates.length) {
+  image.removeAttribute("src");
+  image.classList.add("image-unavailable");
+  return;
+ }
  let fallbackIndex = 0;
  image.onerror = () => {
   const next = candidates[fallbackIndex++];
@@ -80,6 +43,7 @@ function configureHotelImageSource(image, source, fallbacks) {
    return;
   }
   image.onerror = null;
+  image.removeAttribute("src");
   image.classList.add("image-unavailable");
  };
  image.src = primary || candidates[fallbackIndex++] || "";
@@ -222,6 +186,7 @@ function buildHotelsCatalog489() {
   const idx = catalog.length;
   const stars = Math.min(5, Math.max(1, Number(raw.stars) || 4));
   const price = Math.max(45, Number(raw.price) || 120);
+  const photo = UNIQUE_HOTEL_PHOTOS[idx] || {};
   const photoUrl = getUniqueHotelPhotoUrl(idx);
 
   catalog.push({
@@ -232,6 +197,7 @@ function buildHotelsCatalog489() {
    stars,
    price,
    img: photoUrl,
+   photoCredit: photo,
    desc: `${cleanName} in ${raw.city}, ${raw.country} offers ${stars}-star hospitality, curated rooms, and direct booking confirmation.`
   });
  }
@@ -340,6 +306,7 @@ function buildActivePromoDeals(nowMs = Date.now()) {
    hotel,
    discountPct: slotObj.discountPct,
    daysLeft: slotObj.daysLeft,
+   expiresAt: PROMO_CYCLE_ANCHOR_MS + cycleIdx * PROMO_CYCLE_DAYS * PROMO_DAY_MS + slotObj.daysLeft * PROMO_DAY_MS,
    windowLabel: slotObj.windowLabel,
    oldPrice,
    newPrice,
@@ -351,6 +318,7 @@ function buildActivePromoDeals(nowMs = Date.now()) {
 let promoDealsData = buildActivePromoDeals();
 let promoCurrentIndex = 0;
 let promoAutoTimer = null;
+let promoCountdownTimer = null;
 let promoIsDragging = false;
 let promoDragStartX = 0;
 let promoDragDeltaX = 0;
@@ -474,14 +442,15 @@ function renderPromoCarousel() {
  track.innerHTML = promoDealsData.map((item) => `
   <article class="promo-slide-card" onclick="openHotelDetail('${item.hotel.id}')">
    <div class="promo-img-box">
-    <img src="${escapeHtml(item.hotel.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(item.hotel))}" alt="${escapeHtml(item.hotel.name)}" loading="lazy" />
+    <img src="${escapeHtml(item.hotel.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(item.hotel))}" alt="${escapeHtml(getHotelPhotoAltText(item.hotel))}" loading="lazy" />
     <span class="promo-disc-tag">-${item.discountPct}% OFF</span>
-    <span class="promo-days-tag">${item.daysLeft}d left</span>
+    <span class="promo-days-tag" data-promo-expires-at="${item.expiresAt}"></span>
    </div>
    <div class="promo-card-body">
     <div>
      <div class="promo-hotel-name">${escapeHtml(item.hotel.name)}</div>
      <div class="promo-loc-line">${escapeHtml(item.hotel.city)}, ${escapeHtml(item.hotel.country)} · ${"★".repeat(item.hotel.stars)}</div>
+     ${renderHotelPhotoCredit(item.hotel, true)}
      <div class="promo-date-window">${escapeHtml(item.windowLabel)}</div>
     </div>
     <div class="promo-price-row">
@@ -492,6 +461,8 @@ function renderPromoCarousel() {
   </article>
  `).join("");
  bindHotelImageFallbacks(track);
+ updatePromoCountdowns();
+ if (!promoCountdownTimer) promoCountdownTimer = setInterval(updatePromoCountdowns, 1000);
 
  if (dotsWrap) {
   dotsWrap.innerHTML = promoDealsData.map((_, idx) => `
@@ -502,6 +473,16 @@ function renderPromoCarousel() {
  bindPromoDragEvents();
  applyPromoTransform(false, 0);
  startPromoAutoSlide();
+}
+
+function updatePromoCountdowns(now = Date.now()) {
+ document.querySelectorAll("[data-promo-expires-at]").forEach((tag) => {
+  const remainingSeconds = Math.max(0, Math.floor((Number(tag.dataset.promoExpiresAt) - now) / 1000));
+  const hours = Math.floor(remainingSeconds / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const seconds = remainingSeconds % 60;
+  tag.textContent = `${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
+ });
 }
 
 function goToPromoSlide(idx) {
@@ -1884,7 +1865,8 @@ function unlockPlatformAudio() {
 document.addEventListener("pointerdown", unlockPlatformAudio, { once: true, passive: true });
 document.addEventListener("keydown", unlockPlatformAudio, { once: true });
 
-function playPlatformSound(kind = "message") {
+function playPlatformSound(kind = "message", vibrationPattern = 20) {
+ vibratePlatformDevice(vibrationPattern);
  if (!platformSoundEnabled) return;
  const patterns = {
   register: [523, 659, 784],
@@ -1926,10 +1908,11 @@ function playPlatformSound(kind = "message") {
 window.playPlatformSound = playPlatformSound;
 
 function vibratePlatformDevice(pattern = 40) {
- const vibrate = window.navigator?.vibrate;
- if (typeof vibrate !== "function") return false;
  try {
-  return vibrate.call(window.navigator, pattern);
+  const platformNavigator = window.navigator;
+  const vibrate = platformNavigator?.vibrate;
+  if (typeof vibrate !== "function") return false;
+  return vibrate.call(platformNavigator, pattern);
  } catch (error) {
   console.warn("Platform vibration could not be triggered:", error);
   return false;
@@ -1938,8 +1921,7 @@ function vibratePlatformDevice(pattern = 40) {
 window.vibratePlatformDevice = vibratePlatformDevice;
 
 function playPlatformFeedback(kind, pattern = [35, 30, 35]) {
- playPlatformSound(kind);
- vibratePlatformDevice(pattern);
+ playPlatformSound(kind, pattern);
 }
 window.playPlatformFeedback = playPlatformFeedback;
 
@@ -2006,8 +1988,7 @@ function notifyPlatformEvent({ id = "", title, message, sound = "message", vibra
   localStorage.setItem(storageKey, JSON.stringify(seen.slice(-200)));
  }
  showPlatformToast(title || "Trip Booking", message || "", onClick);
- playPlatformSound(sound);
- if (vibrate) vibratePlatformDevice(vibrate === true ? [40, 35, 40] : vibrate);
+ playPlatformSound(sound, vibrate === true ? [40, 35, 40] : vibrate || 20);
  if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
   try {
    new Notification(title || "Trip Booking", { body: message || "" });
@@ -2155,27 +2136,19 @@ function getVipTierInfo(depositTotal) {
 }
 window.getVipTierInfo = getVipTierInfo;
 
-function creditVipDemoBonuses(user, previousTotal, currentTotal) {
- const previousMilestone = Math.floor(Math.max(0, Number(previousTotal) || 0) / 500);
- const targetMilestone = Math.floor(Math.max(0, Number(currentTotal) || 0) / 500);
- if (!Number.isFinite(Number(user.vipBonusCreditedMilestones))) {
-  user.vipBonusCreditedMilestones = previousMilestone;
- }
- let credited = 0;
- for (let milestone = Math.max(previousMilestone, Number(user.vipBonusCreditedMilestones)) + 1; milestone <= targetMilestone; milestone++) {
-  const tierAtMilestone = getVipTierInfo(milestone * 500);
-  credited += tierAtMilestone.bonusPerBlock;
-  user.vipBonusCreditedMilestones = milestone;
- }
+function creditDepositBonuses(user, previousTotal, currentTotal) {
+ const previousBonus = Math.round(Math.max(0, Number(previousTotal) || 0) * 0.128 * 100) / 100;
+ const currentBonus = Math.round(Math.max(0, Number(currentTotal) || 0) * 0.128 * 100) / 100;
+ const credited = Number(Math.max(0, currentBonus - previousBonus).toFixed(2));
  if (credited > 0) {
   user.demoRewardCredits = Number(((Number(user.demoRewardCredits) || 0) + credited).toFixed(2));
   user.demoRewardHistory = Array.isArray(user.demoRewardHistory) ? user.demoRewardHistory : [];
-  user.demoRewardHistory.unshift({ id: `VIP-${Date.now()}-${user.id}`, type: "vip", amount: credited, createdAt: Date.now() });
+  user.demoRewardHistory.unshift({ id: `DEPOSIT-BONUS-${Date.now()}-${user.id}`, type: "deposit_bonus", amount: credited, createdAt: Date.now() });
   user.demoRewardHistory = user.demoRewardHistory.slice(0, 50);
  }
  return credited;
 }
-window.creditVipDemoBonuses = creditVipDemoBonuses;
+window.creditDepositBonuses = creditDepositBonuses;
 
 function renderMemberRewards(user) {
  if (!user) return;
@@ -2489,10 +2462,11 @@ function renderHotels() {
 
  grid.innerHTML = visibleList.map((h) => `
   <article class="hotel-card">
-   <img src="${escapeHtml(h.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(h))}" alt="${escapeHtml(h.name)}" loading="lazy" />
+   <img src="${escapeHtml(h.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(h))}" alt="${escapeHtml(getHotelPhotoAltText(h))}" loading="lazy" />
    <div class="hotel-body">
     <div class="hotel-title">${escapeHtml(h.name)}</div>
     <div class="small muted">${escapeHtml(h.city)}, ${escapeHtml(h.country)}</div>
+     ${renderHotelPhotoCredit(h)}
     <div class="stars">${"★".repeat(h.stars)}${"☆".repeat(Math.max(0, 5 - h.stars))}</div>
     <div class="price-row">
      <span class="price">$${h.price}<span class="small muted" style="font-weight:500"> / night</span></span>
@@ -2629,14 +2603,16 @@ function openHotelDetail(hotelId) {
  const titleEl = document.getElementById("detailHotelTitle");
  const imgEl = document.getElementById("detailHotelImg");
  const metaEl = document.getElementById("detailHotelMeta");
+ const photoCreditEl = document.getElementById("detailHotelPhotoCredit");
  const descEl = document.getElementById("detailHotelDesc");
  const bookBtn = document.getElementById("detailBookNowBtn");
 
  if (titleEl) titleEl.textContent = hotel.name;
  if (imgEl) {
   setHotelImageWithFallback(imgEl, hotel.img, getHotelPhotoFallbackUrl(hotel));
-  imgEl.alt = hotel.name;
+  imgEl.alt = getHotelPhotoAltText(hotel);
  }
+ if (photoCreditEl) photoCreditEl.innerHTML = renderHotelPhotoCredit(hotel);
  if (metaEl) metaEl.textContent = `${hotel.city}, ${hotel.country} · ${"★".repeat(hotel.stars)} · $${hotel.price} / night`;
  if (descEl) descEl.textContent = hotel.desc;
  if (bookBtn) {
@@ -2652,16 +2628,18 @@ function openHotelDetail(hotelId) {
 function updateHeroBanner() {
  const hero = document.getElementById("homeHotelHeroBanner");
  const label = document.getElementById("heroHotelNameLabel");
+ const photoCredit = document.getElementById("heroHotelPhotoCredit");
  const featuredPool = HOTELS_CATALOG.slice(0, 12);
  if (!featuredPool.length) return;
  const h = featuredPool[heroSlideIndex % featuredPool.length];
  heroSlideIndex = (heroSlideIndex + 1) % featuredPool.length;
  if (hero) {
-  hero.style.backgroundImage = `url("${h.img}"), url("${getHotelPhotoFallbackUrl(h)}")`;
+  hero.style.backgroundImage = h.img ? `url("${h.img}")` : "";
  }
  if (label) {
   label.textContent = `${h.name} · ${h.city}, ${h.country} ($${h.price}/night)`;
  }
+ if (photoCredit) photoCredit.innerHTML = renderHotelPhotoCredit(h);
 }
 
 function pushFxTick() {
@@ -3725,8 +3703,8 @@ async function registerUser() {
  firebaseRegistrationInProgress = true;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
-  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const credential = await auth.createUserWithEmailAndPassword(getPhoneLoginEmail(phone), password);
+  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const phoneRegionDetails = getPhoneRegionDetails(phone, region);
   const user = {
    id: "USR-" + String(credential.user.uid).toUpperCase(),
@@ -4045,9 +4023,9 @@ async function loginUser() {
  let credential = null;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
-  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const mappedStaffEmail = normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
+  if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
   updateRememberedLoginPhone(phone, true);
  } catch (error) {
@@ -4118,15 +4096,6 @@ function getTierProfitForBalance(bal, orderNum = 1, alreadyEarned = 0) {
 
  return { tier: selected, perOrder: amount, total30 };
 }
-const BOOKING_EXTERNAL_PHOTOS = [
-  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1582719508461-905c673771fd?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1455587734955-081b22074882?auto=format&fit=crop&w=1000&q=80",
-  "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1000&q=80"
-];
-
 const STAR_COMMENT_BANK = {
   1: [
     "Room was not ready at check-in and AC needed attention.",
@@ -4164,36 +4133,12 @@ const bookingCycle = window.bookingCycle || {
   orderCount: 0,
   maxOrders: 30,
   isLocked: false,
-  usedPhotoIndexes: [],
-  prevCyclePhotoIndexes: [],
   usedProfits: [],
   selectedStar: 5,
   selectedComment: STAR_COMMENT_BANK[5][0],
   currentOrder: null
 };
 window.bookingCycle = bookingCycle;
-
-function pickUniquePhotoIndex() {
-  const total = BOOKING_EXTERNAL_PHOTOS.length;
-  let pool = [];
-  for (let i = 0; i < total; i++) {
-    if (!bookingCycle.usedPhotoIndexes.includes(i) && !bookingCycle.prevCyclePhotoIndexes.includes(i)) {
-      pool.push(i);
-    }
-  }
-  if (!pool.length) {
-    for (let i = 0; i < total; i++) {
-      if (!bookingCycle.usedPhotoIndexes.includes(i)) pool.push(i);
-    }
-  }
-  if (!pool.length) {
-    bookingCycle.usedPhotoIndexes = [];
-    for (let i = 0; i < total; i++) pool.push(i);
-  }
-  const chosen = pool[(bookingCycle.orderCount * 3 + pool.length) % pool.length];
-  bookingCycle.usedPhotoIndexes.push(chosen);
-  return chosen;
-}
 
 function pickUniqueProfit(orderNum) {
   let val = Number((24.5 + ((orderNum * 11) % 27) + (((orderNum * 17) % 89) + 10) / 100).toFixed(2));
@@ -4350,8 +4295,6 @@ function persistBookingCycleState() {
         orderCount: bookingCycle.orderCount,
         maxOrders: bookingCycle.maxOrders,
         isLocked: bookingCycle.isLocked,
-        usedPhotoIndexes: bookingCycle.usedPhotoIndexes,
-        prevCyclePhotoIndexes: bookingCycle.prevCyclePhotoIndexes,
         usedProfits: bookingCycle.usedProfits,
         selectedStar: bookingCycle.selectedStar,
         selectedComment: bookingCycle.selectedComment,
@@ -4371,36 +4314,12 @@ function restoreBookingCycleState() {
     bookingCycle.orderCount = Number(saved.orderCount) || 0;
     bookingCycle.maxOrders = Number(saved.maxOrders) || 30;
     bookingCycle.isLocked = Boolean(saved.isLocked) || bookingCycle.orderCount >= bookingCycle.maxOrders;
-    bookingCycle.usedPhotoIndexes = Array.isArray(saved.usedPhotoIndexes) ? saved.usedPhotoIndexes : [];
-    bookingCycle.prevCyclePhotoIndexes = Array.isArray(saved.prevCyclePhotoIndexes) ? saved.prevCyclePhotoIndexes : [];
     bookingCycle.usedProfits = Array.isArray(saved.usedProfits) ? saved.usedProfits : [];
     bookingCycle.selectedStar = Math.min(5, Math.max(1, Number(saved.selectedStar) || 5));
     bookingCycle.selectedComment = saved.selectedComment || getStarComments(bookingCycle.selectedStar)[0];
     bookingCycle.currentOrder = saved.currentOrder || null;
     bookingCycle.historyRecords = Array.isArray(saved.historyRecords) ? saved.historyRecords : [];
   } catch (_) {}
-}
-
-function pickUniquePhotoIndex() {
-  const total = BOOKING_EXTERNAL_PHOTOS.length;
-  let pool = [];
-  for (let i = 0; i < total; i++) {
-    if (!bookingCycle.usedPhotoIndexes.includes(i) && !bookingCycle.prevCyclePhotoIndexes.includes(i)) {
-      pool.push(i);
-    }
-  }
-  if (!pool.length) {
-    for (let i = 0; i < total; i++) {
-      if (!bookingCycle.usedPhotoIndexes.includes(i)) pool.push(i);
-    }
-  }
-  if (!pool.length) {
-    bookingCycle.usedPhotoIndexes = [];
-    for (let i = 0; i < total; i++) pool.push(i);
-  }
-  const chosen = pool[(bookingCycle.orderCount * 3 + pool.length) % pool.length];
-  bookingCycle.usedPhotoIndexes.push(chosen);
-  return chosen;
 }
 
 function pickUniqueProfit(orderNum) {
@@ -4611,10 +4530,8 @@ function completeBookingOrder() {
 }
 
 function adminResetBookingCycle() {
-  bookingCycle.prevCyclePhotoIndexes = [...bookingCycle.usedPhotoIndexes];
   bookingCycle.orderCount = 0;
   bookingCycle.isLocked = false;
-  bookingCycle.usedPhotoIndexes = [];
   bookingCycle.usedProfits = [];
   bookingCycle.currentOrder = null;
   setBookingStar(5);
@@ -4789,9 +4706,11 @@ async function triggerGetOrder() {
  if (titleEl) titleEl.textContent = `#${nextOrderNum}/30 · ${hotel.name}`;
  const imgEl = document.getElementById("bookingModalHotelImg");
  if (imgEl) {
-  imgEl.alt = hotel.name;
+  imgEl.alt = getHotelPhotoAltText(hotel);
   configureHotelImageSource(imgEl, hotel.img, [getHotelPhotoFallbackUrl(hotel)]);
  }
+ const photoCreditEl = document.getElementById("bookingHotelPhotoCredit");
+ if (photoCreditEl) photoCreditEl.innerHTML = renderHotelPhotoCredit(hotel);
  const hotelNameEl = document.getElementById("bookingHotelName");
  if (hotelNameEl) hotelNameEl.textContent = hotel.name;
  const locationEl = document.getElementById("bookingHotelLocation");
@@ -7303,110 +7222,7 @@ function syncAllUI() {
  }
 }
 
-function startWelcomeSplash() {
- const splash = document.getElementById("welcomeSplash");
- const welcome = document.getElementById("welcomeSplashWelcome");
- const loading = document.getElementById("experienceLoading");
- if (!splash || !welcome || !loading || splash.dataset.started === "1") return;
-
- splash.dataset.started = "1";
- const textSequences = [
-  { selector: ".welcome-splash__eyebrow", startDelay: 0 },
-  { selector: ".welcome-splash__card h1", startDelay: 340 },
-  { selector: ".welcome-splash__cta-text", startDelay: 650 }
- ];
- const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]];
- textSequences.forEach((sequence, sequenceIndex) => {
-  const element = welcome.querySelector(sequence.selector);
-  if (!element) return;
-  const text = element.textContent || "";
-  if (!element.classList.contains("welcome-splash__cta-text")) {
-   element.setAttribute("aria-label", text.trim());
-  }
-  element.replaceChildren(...Array.from(text).map((character, characterIndex) => {
-   if (/\s/.test(character)) return document.createTextNode(character);
-   const span = document.createElement("span");
-   const direction = directions[(characterIndex + sequenceIndex) % directions.length];
-   const distance = 18 + (characterIndex * 11 + sequenceIndex * 7) % 13;
-   const drift = ((characterIndex * 13 + sequenceIndex * 5) % 13) - 6;
-   span.className = "welcome-splash__character";
-   span.setAttribute("aria-hidden", "true");
-   span.textContent = character;
-   span.style.setProperty("--fly-x", `${direction[0] * distance + (direction[1] === 0 ? drift : 0)}px`);
-   span.style.setProperty("--fly-y", `${direction[1] * distance + (direction[0] === 0 ? drift : 0)}px`);
-   span.style.setProperty("--fly-rotate", `${((characterIndex * 17 + sequenceIndex * 13) % 25) - 12}deg`);
-   span.style.setProperty("--character-delay", `${sequence.startDelay + characterIndex * 30}ms`);
-   return span;
-  }));
- });
-
- const startButton = document.getElementById("welcomeSplashStart");
- let welcomeTimer;
- const showLoading = () => {
-  if (splash.dataset.loading === "1") return;
-  splash.dataset.loading = "1";
-  clearTimeout(welcomeTimer);
-  splash.classList.add("is-loading");
-  welcome.setAttribute("aria-hidden", "true");
-  loading.setAttribute("aria-hidden", "false");
-  const progressBar = loading.querySelector('[role="progressbar"]');
-  const progressFill = document.getElementById("welcomeProgressFill");
-  const progressValue = document.getElementById("welcomeProgressValue");
-  const progressWrap = loading.querySelector(".welcome-splash__progress-wrap");
-  const progressTimeline = [{ at: 0, value: 0 }];
-  const randomBetween = (minimum, maximum) => minimum + Math.random() * (maximum - minimum);
-  let elapsedTime = 0;
-  [
-   { minimum: 7, maximum: 14, surge: [500, 700], pause: [320, 500] },
-   { minimum: 22, maximum: 40, surge: [560, 780], pause: [280, 460] },
-   { minimum: 61, maximum: 81, surge: [660, 900], pause: [260, 440] }
-  ].forEach((checkpoint) => {
-   elapsedTime += randomBetween(checkpoint.surge[0], checkpoint.surge[1]);
-   const value = Math.round(randomBetween(checkpoint.minimum, checkpoint.maximum));
-   progressTimeline.push({ at: elapsedTime, value });
-   elapsedTime += randomBetween(checkpoint.pause[0], checkpoint.pause[1]);
-   progressTimeline.push({ at: elapsedTime, value });
-  });
-  elapsedTime += randomBetween(650, 850);
-  progressTimeline.push({ at: elapsedTime, value: 100 });
-  const duration = progressTimeline[progressTimeline.length - 1].at;
-  const startedAt = performance.now();
-  const updateProgress = (timestamp) => {
-   const elapsed = Math.max(0, Math.min(timestamp - startedAt, duration));
-   let segmentIndex = 0;
-   while (segmentIndex < progressTimeline.length - 2 && elapsed > progressTimeline[segmentIndex + 1].at) {
-    segmentIndex++;
-   }
-   const from = progressTimeline[segmentIndex];
-   const to = progressTimeline[segmentIndex + 1];
-   const segmentProgress = (elapsed - from.at) / (to.at - from.at);
-   const progressPercent = from.value + (to.value - from.value) * segmentProgress;
-   const percent = Math.round(progressPercent);
-   if (progressFill) progressFill.style.width = `${progressPercent}%`;
-   if (progressWrap) progressWrap.style.setProperty("--progress", `${progressPercent}%`);
-   if (progressBar) progressBar.setAttribute("aria-valuenow", String(percent));
-   if (progressValue) progressValue.textContent = `${percent}%`;
-   if (elapsed < duration) {
-    requestAnimationFrame(updateProgress);
-   } else {
-    requestAnimationFrame(() => {
-     splash.remove();
-     document.body.classList.remove("welcome-splash-active");
-    });
-   }
-  };
-  if (progressFill) progressFill.style.width = "0%";
-  if (progressWrap) progressWrap.style.setProperty("--progress", "0%");
-  if (progressBar) progressBar.setAttribute("aria-valuenow", "0");
-  if (progressValue) progressValue.textContent = "0%";
-  requestAnimationFrame(updateProgress);
- };
- if (startButton) startButton.addEventListener("click", showLoading);
- welcomeTimer = setTimeout(showLoading, 2600);
-}
-
 document.addEventListener("DOMContentLoaded", () => {
- startWelcomeSplash();
  observePasswordVisibilityInputs();
  const savedTheme = localStorage.getItem("tb_theme_mode");
  if (savedTheme === "dark") document.body.classList.add("dark");
