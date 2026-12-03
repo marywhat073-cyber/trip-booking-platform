@@ -11,6 +11,9 @@
  let writeQueue = Promise.resolve();
  let lastWrites = new Map();
  let subscriptions = [];
+ let activePresenceRef = null;
+ let latestPresence = {};
+ const deletedUids = new Set();
  let initialStateResolved = false;
  let notificationBaseline = false;
 
@@ -63,6 +66,7 @@
   profile: [
    "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
    "legacyInviteCodes", "referredBy", "avatarDataUrl", "avatarStoragePath", "boundBank", "online",
+   "createdAt", "lastOfflineAt",
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
   account: [
@@ -262,6 +266,36 @@
   appState.txRequests = [...others, ...incoming];
  }
 
+ function serverTimestamp() {
+  return window.firebase?.database?.ServerValue?.TIMESTAMP || Date.now();
+ }
+
+ function applyPresence(value) {
+  const presence = safeObject(value);
+  const updates = {};
+  applyRemoteUpdate(() => {
+   (Array.isArray(appState.users) ? appState.users : []).forEach((user) => {
+    const uid = String(user.firebaseUid || "");
+    if (!uid) return;
+    const connected = Object.keys(safeObject(presence[uid])).length > 0;
+    const nextOnline = connected;
+    if (user.online === nextOnline) return;
+    const wasOnline = user.online === true;
+    user.online = nextOnline;
+    updates[`users/${uid}/profile/online`] = nextOnline;
+    if (!nextOnline && wasOnline) {
+     user.lastOfflineAt = Date.now();
+     updates[`users/${uid}/profile/lastOfflineAt`] = serverTimestamp();
+    }
+   });
+  });
+  if (Object.keys(updates).length) {
+   db.ref().update(updates).catch((error) => {
+    console.error("Could not sync live account presence:", error);
+   });
+  }
+ }
+
  function applyPlatform(value) {
   const incoming = safeObject(value);
   if (Array.isArray(incoming.profitTiers)) {
@@ -437,16 +471,23 @@
   if (!db || !firebaseUser) return;
   const uid = firebaseUser.uid;
   if (preparedStaff) {
-   watch(db.ref("users"), (snapshot) => applyRemoteUpdate(() => {
-    const records = safeObject(snapshot.val());
-    const previousUsers = appState.users || [];
-    const nextUsers = Object.entries(records).map(([key, value]) => toUserRecord(value, key));
-    notifyAdminAccountChanges(previousUsers, nextUsers);
-    appState.users = nextUsers;
-    appState.luckyOrderEvents = Object.values(records).flatMap((record) =>
-     Array.isArray(record?.orders?.luckyOrderEvents) ? record.orders.luckyOrderEvents : []
-    );
-   }));
+   watch(db.ref("users"), (snapshot) => {
+    applyRemoteUpdate(() => {
+     const records = safeObject(snapshot.val());
+     const previousUsers = appState.users || [];
+     const nextUsers = Object.entries(records).map(([key, value]) => toUserRecord(value, key));
+     notifyAdminAccountChanges(previousUsers, nextUsers);
+     appState.users = nextUsers;
+     appState.luckyOrderEvents = Object.values(records).flatMap((record) =>
+      Array.isArray(record?.orders?.luckyOrderEvents) ? record.orders.luckyOrderEvents : []
+     );
+    });
+    applyPresence(latestPresence);
+   });
+   watch(db.ref("presence"), (snapshot) => {
+    latestPresence = safeObject(snapshot.val());
+    applyPresence(latestPresence);
+   });
    watch(db.ref("conversations"), (snapshot) => applyRemoteUpdate(() => {
     const previous = appState.messages || {};
     const incoming = safeObject(snapshot.val());
@@ -519,14 +560,77 @@
   watch(db.ref("platform/public"), (snapshot) => applyRemoteUpdate(() => applyPlatform(snapshot.val())));
  }
 
+ function purgeLocallyDeletedUser(uid) {
+  const removedUsers = (Array.isArray(appState.users) ? appState.users : [])
+   .filter((user) => user.firebaseUid === uid);
+  const internalIds = new Set(removedUsers.map((user) => String(user.id || "")).filter(Boolean));
+  internalIds.add(uid);
+  const accountIds = new Set(removedUsers.map((user) => String(user.accountId || "")).filter(Boolean));
+  appState.users = (appState.users || []).filter((user) => user.firebaseUid !== uid);
+  Object.keys(safeObject(appState.messages)).forEach((id) => {
+   if (internalIds.has(id)) delete appState.messages[id];
+  });
+  const isDeletedReference = (item) =>
+   item?.firebaseUid === uid ||
+   internalIds.has(String(item?.userId || "")) ||
+   accountIds.has(String(item?.accountId || ""));
+  appState.txRequests = (appState.txRequests || []).filter((item) => !isDeletedReference(item));
+  appState.luckyOrderEvents = (appState.luckyOrderEvents || []).filter((item) => !isDeletedReference(item));
+  Object.keys(safeObject(appState.typing)).forEach((id) => {
+   if (internalIds.has(id)) delete appState.typing[id];
+  });
+  Object.keys(safeObject(appState.csReadState)).forEach((id) => {
+   if (internalIds.has(id)) delete appState.csReadState[id];
+  });
+  if (internalIds.has(String(appState.currentUserId || ""))) appState.currentUserId = null;
+  let savedSession = "";
+  try {
+   savedSession = localStorage.getItem(STORAGE_KEYS.session) || "";
+  } catch (error) {
+   console.warn("Could not inspect the saved account session:", error);
+  }
+  if (internalIds.has(String(currentSessionUserId || "")) ||
+   String(currentSessionUserId || "") === uid ||
+   internalIds.has(savedSession) ||
+   savedSession === uid) {
+   currentSessionUserId = null;
+   try {
+    localStorage.removeItem(STORAGE_KEYS.session);
+   } catch (error) {
+    console.warn("Could not clear the deleted account's saved session:", error);
+   }
+  }
+  persistLocalState();
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+ }
+
  async function prepareUser(firebaseUser) {
   if (!db || !firebaseUser) return null;
   const token = await firebaseUser.getIdTokenResult();
   preparedUid = firebaseUser.uid;
   preparedStaff = token.claims.staff === true;
   setStatus("connecting");
-  if (preparedStaff) await loadStaffData();
-  else await loadOwnData(firebaseUser);
+  if (!preparedStaff) {
+   const deletedSnapshot = await db.ref(`deletedAccounts/${firebaseUser.uid}`).once("value");
+   if (deletedSnapshot.exists()) {
+    purgeLocallyDeletedUser(firebaseUser.uid);
+    preparedUid = "";
+    preparedStaff = false;
+    setStatus("error");
+    const error = new Error("This account has been permanently deleted.");
+    error.code = "auth/user-deleted";
+    if (window.TB_FIREBASE_AUTH?.currentUser?.uid === firebaseUser.uid) {
+     await window.TB_FIREBASE_AUTH.signOut();
+    }
+    throw error;
+   }
+  }
+  if (preparedStaff) {
+   await loadStaffData();
+   void hydrateAccountCreationDates();
+  } else {
+   await loadOwnData(firebaseUser);
+  }
   const user = appState.users.find((item) => item.firebaseUid === firebaseUser.uid);
   if (user) user.firebaseUid = firebaseUser.uid;
   preparedBanned = Boolean(user?.banned && !preparedStaff);
@@ -536,17 +640,87 @@
   return user || null;
  }
 
+ async function hydrateAccountCreationDates() {
+  const missingUids = (Array.isArray(appState.users) ? appState.users : [])
+   .filter((user) => user.firebaseUid && !user.createdAt)
+   .map((user) => String(user.firebaseUid));
+  if (!missingUids.length) return;
+  const functions = window.TB_FIREBASE_FUNCTIONS;
+  if (!functions) {
+   console.error("Could not load exact account creation dates: Firebase Functions is unavailable.");
+   return;
+  }
+  try {
+   const lookup = functions.httpsCallable("adminGetAccountCreationDates");
+   const result = await lookup({ uids: missingUids });
+   const dates = safeObject(result.data?.createdAtByUid);
+   applyRemoteUpdate(() => {
+    (Array.isArray(appState.users) ? appState.users : []).forEach((user) => {
+     const createdAt = Number(dates[user.firebaseUid]);
+     if (!user.createdAt && Number.isFinite(createdAt) && createdAt > 0) user.createdAt = createdAt;
+    });
+   });
+  } catch (error) {
+   console.error("Could not load exact account creation dates:", error);
+  }
+ }
+
+ function connectPresence(firebaseUser) {
+  const uid = firebaseUser.uid;
+  const profileRef = db.ref(`users/${uid}/profile`);
+  watch(db.ref(".info/connected"), (snapshot) => {
+   if (snapshot.val() !== true) {
+    activePresenceRef = null;
+    return;
+   }
+   const connectionRef = db.ref(`presence/${uid}`).push();
+   activePresenceRef = connectionRef;
+   Promise.all([
+    connectionRef.onDisconnect().remove(),
+    profileRef.onDisconnect().update({
+     online: false,
+     lastOfflineAt: serverTimestamp()
+    })
+   ]).then(() => Promise.all([
+    connectionRef.set(true),
+    profileRef.update({ online: true })
+   ])).catch((error) => {
+    console.error("Could not register live account presence:", error);
+   });
+  });
+ }
+
+ async function markScopedUserOffline() {
+  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+  if (!db || !preparedUid || !authUser || authUser.uid !== preparedUid) return;
+  await flushWrites();
+  await db.ref(`users/${preparedUid}/profile`).update({
+   online: false,
+   lastOfflineAt: serverTimestamp()
+  });
+  if (activePresenceRef) {
+   await activePresenceRef.remove();
+   activePresenceRef = null;
+  }
+ }
+
  function connect(firebaseUser) {
   connectListeners(firebaseUser);
-  if (!preparedStaff && !preparedBanned) {
-   db.ref(`users/${firebaseUser.uid}/profile/online`).onDisconnect().set(false)
-    .catch((error) => console.error("Could not register online presence cleanup:", error));
+  if (!preparedBanned) {
+   connectPresence(firebaseUser);
   }
   setTimeout(() => { notificationBaseline = true; }, 1200);
  }
 
  function disconnect() {
+  if (activePresenceRef) {
+   activePresenceRef.remove().catch((error) => {
+    console.error("Could not remove the account presence record:", error);
+   });
+   activePresenceRef = null;
+  }
   detachListeners();
+  latestPresence = {};
   preparedUid = "";
   preparedStaff = false;
   preparedBanned = false;
@@ -576,7 +750,7 @@
    : (Array.isArray(appState.users) ? appState.users.filter((item) => item.firebaseUid === preparedUid) : []);
   users.forEach((user) => {
    const uid = String(user.firebaseUid || "");
-   if (!uid || (!preparedStaff && uid !== preparedUid)) return;
+   if (!uid || deletedUids.has(uid) || (!preparedStaff && uid !== preparedUid)) return;
    const record = splitUser(user);
    const changedSnapshot = JSON.stringify({
     record,
@@ -653,42 +827,26 @@
   return conversationArray(result.snapshot.val());
  }
 
- async function deleteStorageFolder(ref) {
-  const listing = await ref.listAll();
-  await Promise.all(listing.items.map((item) => item.delete()));
-  await Promise.all(listing.prefixes.map(deleteStorageFolder));
- }
-
  async function deleteScopedUser(uid) {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
-  const storage = window.TB_FIREBASE_STORAGE;
-  if (!db || !storage || typeof uid !== "string" || !uid || /[.#$\[\]\/]/.test(uid) || !preparedUid || !authUser
+  const functions = window.TB_FIREBASE_FUNCTIONS;
+  if (!db || !functions || typeof uid !== "string" || !uid || !preparedUid || !authUser
    || authUser.uid !== preparedUid || !preparedStaff) {
    throw new Error("User deletion is unavailable for this account.");
   }
-
   clearTimeout(writeTimer);
   writeTimer = null;
-  writeQueue = writeQueue.catch(() => {}).then(async () => {
-   try {
-    const root = storage.ref(`users/${uid}`);
-    await Promise.all(["chat", "profile", "verification"].map((folder) =>
-     deleteStorageFolder(root.child(folder))
-    ));
-    await db.ref().update({
-     [`users/${uid}`]: null,
-     [`platform/users/${uid}`]: null,
-     [`conversations/${uid}`]: null,
-     [`transactions/${uid}`]: null
-    });
-    lastWrites.delete(uid);
-    setStatus("connected");
-   } catch (error) {
-    setStatus("error");
-    throw error;
-   }
-  });
-  await writeQueue;
+  await flushWrites();
+  try {
+   const deleteAccount = functions.httpsCallable("adminDeleteUserAccount");
+   await deleteAccount({ uid });
+   deletedUids.add(uid);
+   lastWrites.delete(uid);
+   setStatus("connected");
+  } catch (error) {
+   setStatus("error");
+   throw error;
+  }
  }
 
  function installSaveHook() {
@@ -707,6 +865,7 @@
  window.TB_CONNECT_SCOPED_USER = connect;
  window.TB_DISCONNECT_SCOPED_USER = disconnect;
  window.TB_FLUSH_SCOPED_FIREBASE_WRITES = flushWrites;
+ window.TB_MARK_SCOPED_USER_OFFLINE = markScopedUserOffline;
  window.TB_APPEND_SCOPED_CHAT_MESSAGE = appendChatMessage;
  window.TB_DELETE_SCOPED_USER = deleteScopedUser;
  window.TB_SCOPED_FIREBASE_READY = Boolean(db);

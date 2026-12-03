@@ -1,7 +1,9 @@
 "use strict";
 
 const { initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getDatabase } = require("firebase-admin/database");
+const { getStorage } = require("firebase-admin/storage");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 initializeApp();
@@ -128,4 +130,181 @@ exports.applyReferralBonus = onCall(async (request) => {
   const profileRef = db.ref(`users/${inviteeUid}/profile`);
   await profileRef.update({ referredBy: code });
   return { credited: true, amount: REFERRAL_BONUS };
+});
+
+exports.adminGetAccountCreationDates = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in before viewing account metadata.");
+  }
+  if (request.auth.token.staff !== true) {
+    throw new HttpsError("permission-denied", "Staff access is required.");
+  }
+
+  const uids = Array.isArray(request.data?.uids)
+    ? [...new Set(request.data.uids.map((uid) => String(uid || "").trim()))]
+    : [];
+  if (uids.length > 1000 || uids.some((uid) => !/^[A-Za-z0-9_-]{1,128}$/.test(uid))) {
+    throw new HttpsError("invalid-argument", "The account list is invalid.");
+  }
+
+  const createdAtByUid = {};
+  const auth = getAuth();
+  for (let offset = 0; offset < uids.length; offset += 100) {
+    const batch = await auth.getUsers(uids.slice(offset, offset + 100).map((uid) => ({ uid })));
+    batch.users.forEach((user) => {
+      const createdAt = Date.parse(user.metadata.creationTime);
+      if (Number.isFinite(createdAt)) createdAtByUid[user.uid] = createdAt;
+    });
+  }
+  return { createdAtByUid };
+});
+
+exports.adminDeleteUserAccount = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in before deleting an account.");
+  }
+  if (request.auth.token.staff !== true) {
+    throw new HttpsError("permission-denied", "Staff access is required.");
+  }
+
+  const uid = String(request.data?.uid || "").trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+    throw new HttpsError("invalid-argument", "A valid account ID is required.");
+  }
+  if (uid === request.auth.uid) {
+    throw new HttpsError("failed-precondition", "Staff cannot delete their own account.");
+  }
+
+  const db = getDatabase();
+  const [userSnapshot, platformUserSnapshot, allUsersSnapshot, legacySnapshot, platformSnapshot, redemptionsSnapshot] =
+    await Promise.all([
+      db.ref(`users/${uid}`).get(),
+      db.ref(`platform/users/${uid}`).get(),
+      db.ref("users").get(),
+      db.ref("tb_platform_state_v3").get(),
+      db.ref("platform/public").get(),
+      db.ref("referralRedemptions").get()
+    ]);
+  const userRecord = userSnapshot.val() || {};
+  const platformUserRecord = platformUserSnapshot.val() || {};
+  const profile = {
+    ...(platformUserRecord.profile || platformUserRecord),
+    ...(userRecord.profile || userRecord)
+  };
+  const userId = String(profile.id || `USR-${uid.toUpperCase()}`);
+  const accountId = String(profile.accountId || "");
+  const internalIds = new Set([userId, uid, `USR-${uid.toUpperCase()}`]);
+  const codes = new Set([
+    profile.accountId,
+    profile.inviteCode,
+    ...(Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
+  ].map((code) => String(code || "").trim().toUpperCase()).filter(Boolean));
+  const deletedAt = Date.now();
+
+  await db.ref(`deletedAccounts/${uid}`).set({
+    deletedAt,
+    deletedBy: request.auth.uid
+  });
+
+  try {
+    await getStorage().bucket().deleteFiles({ prefix: `users/${uid}/` });
+  } catch (error) {
+    console.error("Could not remove uploaded files for account:", uid, error);
+    throw new HttpsError("internal", "Could not remove all uploaded account files.");
+  }
+
+  const updates = {
+    [`users/${uid}`]: null,
+    [`platform/users/${uid}`]: null,
+    [`presence/${uid}`]: null,
+    [`conversations/${uid}`]: null,
+    [`transactions/${uid}`]: null
+  };
+  const reservationChecks = [];
+  if (profile.accountId) reservationChecks.push(["accountIds", String(profile.accountId)]);
+  if (profile.inviteCode) reservationChecks.push(["inviteCodes", String(profile.inviteCode)]);
+  (Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
+    .forEach((code) => reservationChecks.push(["inviteCodes", String(code)]));
+  await Promise.all(reservationChecks.map(async ([namespace, code]) => {
+    if (!/^[A-Z0-9-]+$/i.test(code)) return;
+    const ref = db.ref(`tb_public_code_reservations/${namespace}/${code}`);
+    const snapshot = await ref.get();
+    if (snapshot.val()?.uid === uid) updates[`tb_public_code_reservations/${namespace}/${code}`] = null;
+  }));
+
+  const redemptions = redemptionsSnapshot.val() || {};
+  Object.entries(redemptions).forEach(([inviteeUid, redemption]) => {
+    if (inviteeUid === uid || redemption?.inviterUid === uid) {
+      updates[`referralRedemptions/${inviteeUid}`] = null;
+    }
+  });
+
+  Object.entries(allUsersSnapshot.val() || {}).forEach(([otherUid, record]) => {
+    if (otherUid === uid) return;
+    const account = record?.account || {};
+    const rewards = account.referralRewards;
+    if (rewards && typeof rewards === "object") {
+      if (Array.isArray(rewards)) {
+        const filtered = rewards.filter((reward) => reward?.inviteeFirebaseUid !== uid);
+        if (filtered.length !== rewards.length) {
+          updates[`users/${otherUid}/account/referralRewards`] = filtered;
+        }
+      } else if (Object.prototype.hasOwnProperty.call(rewards, uid)) {
+        const filtered = { ...rewards };
+        delete filtered[uid];
+        updates[`users/${otherUid}/account/referralRewards`] = filtered;
+      }
+    }
+    if (account.referredByUid === uid) {
+      updates[`users/${otherUid}/account/referredByUid`] = null;
+      updates[`users/${otherUid}/account/referredByCode`] = null;
+    }
+    if (codes.has(String(record?.profile?.referredBy || "").toUpperCase())) {
+      updates[`users/${otherUid}/profile/referredBy`] = null;
+    }
+  });
+
+  function removeReferences(state) {
+    if (!state || typeof state !== "object") return state;
+    const next = { ...state };
+    const belongsToDeletedAccount = (item) =>
+      item?.firebaseUid === uid ||
+      internalIds.has(String(item?.userId || "")) ||
+      Boolean(accountId && item?.accountId === accountId);
+    if (Array.isArray(next.users)) {
+      next.users = next.users.filter((item) =>
+        item?.firebaseUid !== uid &&
+        !internalIds.has(String(item?.id || "")) &&
+        !(accountId && item?.accountId === accountId)
+      );
+    }
+    ["txRequests", "luckyOrderEvents"].forEach((key) => {
+      if (Array.isArray(next[key])) next[key] = next[key].filter((item) => !belongsToDeletedAccount(item));
+    });
+    ["messages", "typing", "csReadState"].forEach((key) => {
+      if (!next[key] || typeof next[key] !== "object" || Array.isArray(next[key])) return;
+      next[key] = { ...next[key] };
+      internalIds.forEach((id) => delete next[key][id]);
+    });
+    return next;
+  }
+
+  const legacyState = legacySnapshot.val();
+  if (legacyState) updates.tb_platform_state_v3 = removeReferences(legacyState);
+  const publicState = platformSnapshot.val();
+  if (publicState) updates["platform/public"] = removeReferences(publicState);
+
+  try {
+    await db.ref().update(updates);
+    try {
+      await getAuth().deleteUser(uid);
+    } catch (error) {
+      if (error.code !== "auth/user-not-found") throw error;
+    }
+  } catch (error) {
+    console.error("Could not completely remove account records:", uid, error);
+    throw new HttpsError("internal", "Could not completely remove the account records.");
+  }
+
+  return { deleted: true };
 });

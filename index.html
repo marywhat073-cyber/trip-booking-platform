@@ -569,6 +569,9 @@
     <div id="adminLiveOrderBanner" class="live-order-banner hidden"></div>
 
     <div id="adminControlTab" class="hidden">
+    <div class="admin-control-backbar">
+     <button type="button" class="btn btn-secondary btn-sm" onclick="exitAdminControl()" data-i18n="adm_control_exit">နောက်သို့ / ထိန်းချုပ်ခန်းမှ ထွက်ရန်</button>
+    </div>
     <div class="stats" style="margin-top:12px">
      <div class="stat">
       <div class="small muted" data-i18n="adm_total_users">Total Users</div>
@@ -699,7 +702,13 @@
       <h3 data-i18n="adm_control_orders_title">Order controls</h3>
       <span class="small muted" data-i18n="adm_control_orders_sub">Manage account order rules and shortfalls.</span>
      </div>
-     <div id="adminControlAccounts" class="admin-control-accounts"></div>
+     <div id="adminControlAccounts" class="admin-control-accounts">
+      <aside class="admin-control-account-sidebar">
+       <input id="adminControlSearch" type="search" class="search-input" data-i18n-placeholder="adm_control_search_ph" placeholder="Search account ID or name..." />
+       <div id="adminControlAccountList" class="admin-control-account-list"></div>
+      </aside>
+      <div id="adminControlAccountDetails" class="admin-control-account-details" aria-live="polite"></div>
+     </div>
     </div>
     </div>
 

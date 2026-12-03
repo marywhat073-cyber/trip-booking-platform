@@ -405,7 +405,49 @@ body {
 .admin-booking-progress { width: 84px; height: 5px; margin-top: 4px; }
 .catch-rule-actions { white-space: nowrap; }
 .catch-rule-actions .btn { margin: 2px; }
-.admin-control-accounts { display: grid; gap: 14px; }
+.admin-control-backbar { display: flex; justify-content: flex-start; margin: 10px 0; }
+.admin-control-accounts {
+ display: grid;
+ grid-template-columns: minmax(230px, 0.8fr) minmax(0, 2fr);
+ gap: 14px;
+ align-items: start;
+}
+.admin-control-account-sidebar,
+.admin-control-account-details {
+ min-width: 0;
+ padding: 12px;
+ border: 1px solid var(--fb-border);
+ border-radius: 12px;
+ background: var(--fb-surface);
+}
+.admin-control-account-sidebar { display: grid; gap: 10px; }
+.admin-control-account-list { display: grid; gap: 7px; max-height: 68vh; overflow-y: auto; }
+.admin-control-account-option {
+ width: 100%;
+ padding: 10px;
+ border: 1px solid var(--fb-border);
+ border-radius: 9px;
+ background: var(--fb-card);
+ color: var(--fb-text);
+ text-align: left;
+ cursor: pointer;
+}
+.admin-control-account-option[aria-pressed="true"] {
+ border-color: var(--fb-primary);
+ box-shadow: 0 0 0 1px var(--fb-primary);
+}
+.admin-control-account-option-head,
+.admin-control-account-option-meta,
+.admin-control-account-dates {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+}
+.admin-control-account-option-meta,
+.admin-control-account-dates { margin-top: 5px; font-size: 11px; }
+.admin-control-account-dates { align-items: flex-start; flex-direction: column; }
+.admin-control-account-details > .small { padding: 12px 2px; }
 .admin-control-account {
  min-width: 0;
  padding: 14px;
@@ -422,6 +464,24 @@ body {
  margin-bottom: 12px;
 }
 .admin-control-account-balance { font-size: 13px; font-variant-numeric: tabular-nums; }
+.admin-control-account-values {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(130px, 1fr)) auto;
+ align-items: end;
+ gap: 8px;
+ margin-bottom: 12px;
+}
+.admin-control-account-values label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
+.admin-control-account-values input {
+ width: 100%;
+ min-height: 34px;
+ padding: 5px 7px;
+ border: 1px solid var(--fb-border);
+ border-radius: 7px;
+ background: var(--fb-surface);
+ color: var(--fb-text);
+ font: inherit;
+}
 .admin-control-new-rule {
  display: grid;
  grid-template-columns: repeat(3, minmax(110px, 1fr)) auto;
@@ -1298,6 +1358,12 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .checkin-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
  .member-rewards-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
  .admin-control-new-rule { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+ .admin-control-accounts { grid-template-columns: 1fr; }
+ .admin-control-account-list { max-height: 34vh; }
+ .admin-control-account-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .admin-control-account-values button { grid-column: 1 / -1; }
  .lang-select { max-width: min(112px, 34vw); }
  .home-search-result { align-items: flex-start; }
  .home-search-result .btn { flex: 0 0 auto; padding: 7px 8px; font-size: 11px; }

@@ -3149,6 +3149,7 @@ let bookingSuccessTimer = null;
 const bookingModalCloseTimers = {};
 let pendingNegContext = null;
 let activeAdminCsUserId = null;
+let selectedAdminControlUserId = "";
 let selectedAdminBankProviderId = null;
 let editingAdminBankAccountId = null;
 let editingProfitTierIndex = null;
@@ -3567,6 +3568,7 @@ const SIGNIN_ERROR_MESSAGE = "အကောင့်အချက်အလက် �
 
 function getFirebaseAuthErrorMessage(error, purpose = "general") {
  const code = typeof error?.code === "string" ? error.code : "";
+ if (code === "auth/user-deleted") return t("auth_account_deleted");
  if (purpose === "signin") {
   console.error("Firebase sign-in failed:", error?.code || error, error?.message || "");
  }
@@ -3673,6 +3675,7 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
  );
 
  if (!user) {
+  const authCreatedAt = Date.parse(firebaseUser.metadata?.creationTime || "");
   user = {
    id: "USR-" + String(firebaseUser.uid || Date.now().toString(36)).toUpperCase(),
    name: (firebaseUser.displayName || email.split("@")[0] || "Traveler").trim(),
@@ -3681,6 +3684,7 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
    phoneCountryCode: "",
    email,
    firebaseUid: firebaseUser.uid,
+   createdAt: Number.isFinite(authCreatedAt) ? authCreatedAt : null,
    accountId: "",
    inviteCode: "",
    referredBy: "",
@@ -3704,6 +3708,8 @@ function getOrCreateFirebaseUserProfile(firebaseUser) {
  }
 
  user.firebaseUid = firebaseUser.uid;
+ const authCreatedAt = Date.parse(firebaseUser.metadata?.creationTime || "");
+ if (!user.createdAt && Number.isFinite(authCreatedAt)) user.createdAt = authCreatedAt;
  if (email) user.email = email;
  if (!Number.isFinite(Number(user.demoRewardCredits))) user.demoRewardCredits = 0;
  if (!Number.isFinite(Number(user.demoMarketPoints))) user.demoMarketPoints = 1000;
@@ -3782,6 +3788,7 @@ async function setFirebaseUserSession(
  if (user.banned && !staffClaim) {
   isAdminLoggedIn = false;
   user.online = false;
+  user.lastOfflineAt = Date.now();
   currentSessionUserId = user.id;
   localStorage.setItem(STORAGE_KEYS.session, user.id);
   appState.messages[user.id] = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
@@ -3877,6 +3884,7 @@ async function registerUser() {
    phoneCountryCode: phoneRegionDetails.callingCode,
    email: "",
    firebaseUid: credential.user.uid,
+   createdAt: Date.parse(credential.user.metadata?.creationTime || "") || Date.now(),
    accountId: "",
    inviteCode: "",
    referredBy: inviteCode.toUpperCase(),
@@ -4216,6 +4224,17 @@ async function loginUser() {
 async function logoutUser() {
  const u = getActiveUser();
  const auth = window.TB_FIREBASE_AUTH;
+ if (u) {
+  u.online = false;
+  u.lastOfflineAt = Date.now();
+  saveState();
+  try {
+   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
+  } catch (error) {
+   console.error("Could not sync account offline status:", error);
+   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
+  }
+ }
  if (auth && auth.currentUser) {
   try {
    await auth.signOut();
@@ -4225,7 +4244,6 @@ async function logoutUser() {
    return;
   }
  }
- if (u) u.online = false;
  currentSessionUserId = null;
  localStorage.removeItem(STORAGE_KEYS.session);
  saveState();
@@ -6230,12 +6248,35 @@ function completeAdminLogin() {
 
 async function logoutAdmin() {
  const auth = window.TB_FIREBASE_AUTH;
+ const user = getActiveUser();
+ if (user) {
+  user.online = false;
+  user.lastOfflineAt = Date.now();
+  saveState();
+  try {
+   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
+  } catch (error) {
+   console.error("Could not sync staff offline status:", error);
+   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
+  }
+ }
  try {
   if (auth?.currentUser) await auth.signOut();
  } catch (error) {
   console.error("Staff sign-out failed:", error);
+  if (user) {
+   user.online = true;
+   saveState();
+   window.TB_CONNECT_SCOPED_USER?.(auth.currentUser);
+  }
   showCenterRoundedAlert("Sign out failed. Please try again.", "", true);
   return;
+ }
+ currentSessionUserId = null;
+ try {
+  localStorage.removeItem(STORAGE_KEYS.session);
+ } catch (error) {
+  console.warn("Could not clear the staff session:", error);
  }
  isAdminLoggedIn = false;
  syncAdminVisibility();
@@ -6256,6 +6297,11 @@ function switchAdminTab(tabName) {
  if (tabName === "tiers") renderProfitTiersTable();
  if (tabName === "transactions") renderAdminTransactions();
  if (tabName === "hotels") renderAdminHotels();
+}
+
+function exitAdminControl() {
+ switchAdminTab("users");
+ showPage("adminPage");
 }
 
 function renderAdminTransactions() {
@@ -6666,17 +6712,68 @@ async function adminDeleteUser(userId) {
    await window.TB_DELETE_SCOPED_USER(user.firebaseUid);
   }
 
-  appState.users = (appState.users || []).filter((item) => item.id !== userId);
-  if (appState.messages) delete appState.messages[userId];
-  appState.txRequests = (appState.txRequests || []).filter((item) =>
-   item.userId !== userId && (!user.firebaseUid || item.firebaseUid !== user.firebaseUid)
+  const accountId = String(user.accountId || "");
+  const inviteCodes = new Set([user.inviteCode, ...(Array.isArray(user.legacyInviteCodes) ? user.legacyInviteCodes : [])]
+   .map((code) => String(code || "").trim().toUpperCase())
+   .filter(Boolean));
+  const accountIds = new Set((appState.users || [])
+   .filter((item) =>
+    item.id === userId ||
+    (user.firebaseUid && item.firebaseUid === user.firebaseUid) ||
+    (accountId && item.accountId === accountId)
+   )
+   .map((item) => String(item.id || ""))
+   .filter(Boolean));
+  if (user.firebaseUid) accountIds.add(String(user.firebaseUid));
+  const matchesDeletedAccount = (item) =>
+   item?.userId === userId ||
+   accountIds.has(String(item?.userId || "")) ||
+   Boolean(user.firebaseUid && item?.firebaseUid === user.firebaseUid) ||
+   Boolean(accountId && item?.accountId === accountId);
+  appState.users = (appState.users || []).filter((item) =>
+   item.id !== userId &&
+   (!user.firebaseUid || item.firebaseUid !== user.firebaseUid) &&
+   (!accountId || item.accountId !== accountId)
   );
-  appState.luckyOrderEvents = (appState.luckyOrderEvents || []).filter((item) =>
-   item.userId !== userId && (!user.firebaseUid || item.firebaseUid !== user.firebaseUid)
-  );
-  if (appState.typing) delete appState.typing[userId];
-  if (appState.currentUserId === userId) appState.currentUserId = null;
+  (appState.users || []).forEach((item) => {
+   if (user.firebaseUid && Array.isArray(item.referralRewards)) {
+    item.referralRewards = item.referralRewards.filter((reward) =>
+     reward?.inviteeFirebaseUid !== user.firebaseUid
+    );
+   } else if (user.firebaseUid && item.referralRewards && typeof item.referralRewards === "object") {
+    delete item.referralRewards[user.firebaseUid];
+   }
+   if (user.firebaseUid && item.referredByUid === user.firebaseUid) {
+    delete item.referredByUid;
+    delete item.referredByCode;
+   }
+   if (inviteCodes.has(String(item.referredBy || "").toUpperCase())) delete item.referredBy;
+  });
+  if (appState.messages) accountIds.forEach((id) => delete appState.messages[id]);
+  appState.txRequests = (appState.txRequests || []).filter((item) => !matchesDeletedAccount(item));
+  appState.luckyOrderEvents = (appState.luckyOrderEvents || []).filter((item) => !matchesDeletedAccount(item));
+  if (appState.typing) accountIds.forEach((id) => delete appState.typing[id]);
+  if (appState.csReadState) accountIds.forEach((id) => delete appState.csReadState[id]);
+  if (appState.currentUserId === userId || accountIds.has(String(appState.currentUserId || ""))) {
+   appState.currentUserId = null;
+  }
+  if (currentSessionUserId === userId || accountIds.has(String(currentSessionUserId || ""))) {
+   currentSessionUserId = null;
+  }
+  try {
+   const savedSession = localStorage.getItem(STORAGE_KEYS.session);
+   if (savedSession === userId || accountIds.has(String(savedSession || "")) || savedSession === user.firebaseUid) {
+    localStorage.removeItem(STORAGE_KEYS.session);
+   }
+   const rememberedPhone = localStorage.getItem(STORAGE_KEYS.loginPhone);
+   if (rememberedPhone && normalizePhoneForAuth(rememberedPhone) === normalizePhoneForAuth(user.phone)) {
+    localStorage.removeItem(STORAGE_KEYS.loginPhone);
+   }
+  } catch (error) {
+   console.warn("Could not clear the deleted account's saved session:", error);
+  }
   if (activeAdminCsUserId === userId) activeAdminCsUserId = "";
+  if (selectedAdminControlUserId === userId) selectedAdminControlUserId = "";
   saveState();
   syncAllUI();
   showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
@@ -6717,7 +6814,10 @@ function adminToggleBanUser(userId) {
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
  u.banned = !u.banned;
- if (u.banned) u.online = false;
+ if (u.banned) {
+  u.online = false;
+  u.lastOfflineAt = Date.now();
+ }
  saveState();
  syncAllUI();
 }
@@ -6801,74 +6901,153 @@ function bindAdminControlEvents(host) {
  if (host.dataset.eventsBound === "true") return;
  host.dataset.eventsBound = "true";
  host.addEventListener("input", (event) => {
+  if (event.target.id === "adminControlSearch") {
+   renderAdminControl();
+   return;
+  }
   const input = event.target.closest("[data-control-negative]");
   if (input) updateCatchRuleNegativeLive(input.dataset.userId, input.dataset.ruleId, input.value);
  });
  host.addEventListener("click", (event) => {
+  const accountButton = event.target.closest("[data-control-select]");
+  if (accountButton) {
+   selectedAdminControlUserId = accountButton.dataset.controlSelect || "";
+   renderAdminControl();
+   return;
+  }
   const button = event.target.closest("[data-control-action]");
   if (!button) return;
   const { controlAction, userId, ruleId } = button.dataset;
-  if (controlAction === "new-rule") void saveAdminCatchRule(userId);
+  if (controlAction === "save-account-values") void saveAdminControlAccountValues(userId);
+  else if (controlAction === "new-rule") void saveAdminCatchRule(userId);
   else if (controlAction === "save-rule") void saveAdminCatchRule(userId, ruleId);
   else if (controlAction === "remove-rule") void deleteAutoCatchRule(userId, ruleId);
   else if (controlAction === "confirm-order") void adminConfirmHeldOrder(userId, ruleId);
  });
 }
 
+function formatAdminAccountTimestamp(value) {
+ if (value === null || value === undefined || value === "") return "—";
+ const numericValue = Number(value);
+ const timestamp = Number.isFinite(numericValue) && numericValue > 0
+  ? numericValue
+  : Date.parse(String(value));
+ if (!Number.isFinite(timestamp)) return "—";
+ return new Date(timestamp).toLocaleString(getCurrentLang() || undefined, {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit"
+ });
+}
+
+function renderAdminControlAccountDetails(user) {
+ if (!user) return `<div class="small muted">${escapeHtml(t("adm_control_select_account"))}</div>`;
+ const userId = escapeHtml(String(user.id));
+ const displayName = escapeHtml(String(user.name || user.accountId || user.id));
+ const accountId = escapeHtml(String(user.accountId || user.id));
+ const rules = Array.isArray(user.catchRules) ? user.catchRules : [];
+ const rows = rules.length ? rules.map((rule) => {
+  const ruleId = escapeHtml(String(rule.id));
+  const held = user.pendingLuckyOrder?.ruleId === rule.id;
+  const status = rule.used ? t("history_status_approved") : held ? t("booking_hold_status") : t("history_status_pending");
+  return `<tr>
+   <td><input type="number" min="1" max="30" step="1" value="${Number(rule.orderNum) || 1}" data-control-order data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_number"))}" /></td>
+   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.negAmount) || 0).toFixed(2)}" data-control-negative data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_negative_amount"))}" /></td>
+   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.profit) || 0).toFixed(2)}" data-control-profit data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_profit"))}" /></td>
+   <td>${escapeHtml(status)}</td>
+   <td class="catch-rule-actions">
+    <button type="button" class="btn btn-primary btn-xs" data-control-action="save-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_save_rule"))}</button>
+    <button type="button" class="btn btn-danger btn-xs" data-control-action="remove-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_remove_rule"))}</button>
+    <button type="button" class="btn btn-success btn-xs" data-control-action="confirm-order" data-user-id="${userId}" data-rule-id="${ruleId}" ${held ? "" : "disabled"}>${escapeHtml(t("btn_confirm"))}</button>
+   </td>
+  </tr>`;
+ }).join("") : `<tr><td colspan="5" class="muted">${escapeHtml(t("adm_control_no_rules"))}</td></tr>`;
+ const online = user.online === true;
+ const statusLabel = online ? t("adm_account_online") : t("adm_account_offline");
+ const statusClass = online ? "pill-online" : "pill-offline";
+ const lastOffline = online ? "—" : formatAdminAccountTimestamp(user.lastOfflineAt);
+ return `<section class="admin-control-account" data-control-account="${userId}">
+  <header class="admin-control-account-head">
+   <div><strong>${displayName}</strong><div class="small muted">${accountId}</div></div>
+   <span class="status-pill ${statusClass}">${escapeHtml(statusLabel)}</span>
+  </header>
+  <div class="admin-control-account-balance">
+   ${escapeHtml(t("th_balance"))}: ${formatMoney(user.balance)} · ${escapeHtml(t("booking_negative_title"))}:
+   <strong data-control-current-shortfall="${userId}">${formatMoney(user.negativeAmount)}</strong>
+  </div>
+  <div class="admin-control-account-dates">
+   <span><strong>${escapeHtml(t("adm_account_created_at"))}:</strong> ${escapeHtml(formatAdminAccountTimestamp(user.createdAt))}</span>
+   <span><strong>${escapeHtml(t("adm_account_last_offline"))}:</strong> ${escapeHtml(lastOffline)}</span>
+  </div>
+  <div class="admin-control-account-values">
+   <label>${escapeHtml(t("adm_control_balance"))}<input type="number" min="0" step="0.01" value="${Math.max(0, Number(user.balance) || 0).toFixed(2)}" data-control-account-balance data-user-id="${userId}" /></label>
+   <label>${escapeHtml(t("adm_control_account_negative"))}<input type="number" min="0" step="0.01" value="${Math.max(0, Number(user.negativeAmount) || 0).toFixed(2)}" data-control-account-negative data-user-id="${userId}" /></label>
+   <button type="button" class="btn btn-primary btn-sm" data-control-action="save-account-values" data-user-id="${userId}">${escapeHtml(t("adm_control_save_values"))}</button>
+  </div>
+  <div class="admin-control-new-rule">
+   <label>${escapeHtml(t("adm_control_order_number"))}<input type="number" min="1" max="30" step="1" data-control-new-order="${userId}" /></label>
+   <label>${escapeHtml(t("adm_control_negative_amount"))}<input type="number" min="0" step="0.01" data-control-new-negative="${userId}" /></label>
+   <label>${escapeHtml(t("adm_control_order_profit"))}<input type="number" min="0" step="0.01" data-control-new-profit="${userId}" /></label>
+   <button type="button" class="btn btn-primary btn-sm" data-control-action="new-rule" data-user-id="${userId}">${escapeHtml(t("adm_control_save_rule"))}</button>
+  </div>
+  <div class="table-wrap">
+   <table class="admin-control-rule-table">
+    <thead><tr>
+     <th>${escapeHtml(t("adm_control_order_number"))}</th>
+     <th>${escapeHtml(t("adm_control_negative_amount"))}</th>
+     <th>${escapeHtml(t("adm_control_order_profit"))}</th>
+     <th>${escapeHtml(t("adm_control_status"))}</th>
+     <th>${escapeHtml(t("th_actions"))}</th>
+    </tr></thead>
+    <tbody>${rows}</tbody>
+   </table>
+  </div>
+ </section>`;
+}
+
 function renderAdminControl() {
  const host = document.getElementById("adminControlAccounts");
  if (!host) return;
  bindAdminControlEvents(host);
+ const list = document.getElementById("adminControlAccountList");
+ const details = document.getElementById("adminControlAccountDetails");
+ if (!list || !details) return;
  const users = Array.isArray(appState.users) ? appState.users : [];
  if (!users.length) {
-  host.innerHTML = `<div class="small muted">${escapeHtml(t("adm_control_empty"))}</div>`;
+  list.innerHTML = `<div class="small muted">${escapeHtml(t("adm_control_empty"))}</div>`;
+  details.innerHTML = "";
   return;
  }
- host.innerHTML = users.map((user) => {
+ const query = String(document.getElementById("adminControlSearch")?.value || "").trim().toLowerCase();
+ const filteredUsers = users.filter((user) => {
+  const searchable = [user.accountId, user.name, user.id].map((value) => String(value || "").toLowerCase());
+  return !query || searchable.some((value) => value.includes(query));
+ });
+ if (!filteredUsers.some((user) => user.id === selectedAdminControlUserId)) {
+  selectedAdminControlUserId = filteredUsers[0]?.id || "";
+ }
+ list.innerHTML = filteredUsers.length ? filteredUsers.map((user) => {
   const userId = escapeHtml(String(user.id));
-  const displayName = escapeHtml(String(user.name || user.accountId || user.id));
-  const rules = Array.isArray(user.catchRules) ? user.catchRules : [];
-  const rows = rules.length ? rules.map((rule) => {
-   const ruleId = escapeHtml(String(rule.id));
-   const held = user.pendingLuckyOrder?.ruleId === rule.id;
-   const status = rule.used ? t("history_status_approved") : held ? t("booking_hold_status") : t("history_status_pending");
-   return `<tr>
-    <td><input type="number" min="1" max="30" step="1" value="${Number(rule.orderNum) || 1}" data-control-order data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_number"))}" /></td>
-    <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.negAmount) || 0).toFixed(2)}" data-control-negative data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_negative_amount"))}" /></td>
-    <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.profit) || 0).toFixed(2)}" data-control-profit data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_profit"))}" /></td>
-    <td>${escapeHtml(status)}</td>
-    <td class="catch-rule-actions">
-     <button type="button" class="btn btn-primary btn-xs" data-control-action="save-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_save_rule"))}</button>
-     <button type="button" class="btn btn-danger btn-xs" data-control-action="remove-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_remove_rule"))}</button>
-     <button type="button" class="btn btn-success btn-xs" data-control-action="confirm-order" data-user-id="${userId}" data-rule-id="${ruleId}" ${held ? "" : "disabled"}>${escapeHtml(t("btn_confirm"))}</button>
-    </td>
-   </tr>`;
-  }).join("") : `<tr><td colspan="5" class="muted">${escapeHtml(t("adm_control_no_rules"))}</td></tr>`;
-  return `<section class="admin-control-account" data-control-account="${userId}">
-   <header class="admin-control-account-head">
-    <div><strong>${displayName}</strong><div class="small muted">${escapeHtml(String(user.accountId || user.phone || user.email || ""))}</div></div>
-    <div class="admin-control-account-balance">${escapeHtml(t("th_balance"))}: ${formatMoney(user.balance)} · ${escapeHtml(t("booking_negative_title"))}: <strong data-control-current-shortfall="${userId}">${formatMoney(user.negativeAmount)}</strong></div>
-   </header>
-   <div class="admin-control-new-rule">
-    <label>${escapeHtml(t("adm_control_order_number"))}<input type="number" min="1" max="30" step="1" data-control-new-order="${userId}" /></label>
-    <label>${escapeHtml(t("adm_control_negative_amount"))}<input type="number" min="0" step="0.01" data-control-new-negative="${userId}" /></label>
-    <label>${escapeHtml(t("adm_control_order_profit"))}<input type="number" min="0" step="0.01" data-control-new-profit="${userId}" /></label>
-    <button type="button" class="btn btn-primary btn-sm" data-control-action="new-rule" data-user-id="${userId}">${escapeHtml(t("adm_control_save_rule"))}</button>
-   </div>
-   <div class="table-wrap">
-    <table class="admin-control-rule-table">
-     <thead><tr>
-      <th>${escapeHtml(t("adm_control_order_number"))}</th>
-      <th>${escapeHtml(t("adm_control_negative_amount"))}</th>
-      <th>${escapeHtml(t("adm_control_order_profit"))}</th>
-      <th>${escapeHtml(t("adm_control_status"))}</th>
-      <th>${escapeHtml(t("th_actions"))}</th>
-     </tr></thead>
-     <tbody>${rows}</tbody>
-    </table>
-   </div>
-  </section>`;
- }).join("");
+  const online = user.online === true;
+  const statusLabel = online ? t("adm_account_online") : t("adm_account_offline");
+  const statusClass = online ? "pill-online" : "pill-offline";
+  const lastOffline = online ? "—" : formatAdminAccountTimestamp(user.lastOfflineAt);
+  return `<button type="button" class="admin-control-account-option" data-control-select="${userId}" aria-pressed="${String(user.id === selectedAdminControlUserId)}">
+   <span class="admin-control-account-option-head">
+    <strong>${escapeHtml(String(user.name || user.accountId || user.id))}</strong>
+    <span class="status-pill ${statusClass}">${escapeHtml(statusLabel)}</span>
+   </span>
+   <span class="admin-control-account-option-meta small muted">${escapeHtml(String(user.accountId || user.id))} · ${Math.min(30, Math.max(0, Number(user.completedOrders) || 0))}/30</span>
+   <span class="admin-control-account-dates small muted">
+    <span>${escapeHtml(t("adm_account_created_at"))}: ${escapeHtml(formatAdminAccountTimestamp(user.createdAt))}</span>
+    <span>${escapeHtml(t("adm_account_last_offline"))}: ${escapeHtml(lastOffline)}</span>
+   </span>
+  </button>`;
+ }).join("") : `<div class="small muted">${escapeHtml(t("adm_control_no_search_results"))}</div>`;
+ const selectedUser = filteredUsers.find((user) => user.id === selectedAdminControlUserId);
+ details.innerHTML = renderAdminControlAccountDetails(selectedUser);
 }
 
 function getAdminControlInput(attribute, userId, ruleId = "") {
@@ -6876,6 +7055,42 @@ function getAdminControlInput(attribute, userId, ruleId = "") {
   element.dataset.userId === String(userId)
    && (!ruleId || element.dataset.ruleId === String(ruleId))
  );
+}
+
+async function saveAdminControlAccountValues(userId) {
+ if (!isAdminLoggedIn) return;
+ const user = (appState.users || []).find((item) => item.id === userId);
+ if (!user) return;
+ const balance = Number(getAdminControlInput("data-control-account-balance", userId)?.value);
+ const negativeAmount = Number(getAdminControlInput("data-control-account-negative", userId)?.value);
+ if (!Number.isFinite(balance) || balance < 0 || !Number.isFinite(negativeAmount) || negativeAmount < 0) {
+  showCenterRoundedAlert("Invalid account values", "Balance and negative amount must be non-negative numbers.", true);
+  return;
+ }
+ const previous = JSON.parse(JSON.stringify(user));
+ user.balance = Number(balance.toFixed(2));
+ user.negativeAmount = Number(negativeAmount.toFixed(2));
+ if (user.pendingLuckyOrder) {
+  user.pendingLuckyOrder.negAmount = user.negativeAmount;
+  const rule = user.catchRules?.find((item) => item.id === user.pendingLuckyOrder.ruleId);
+  if (rule) rule.negAmount = user.negativeAmount;
+  updatePendingOrderShortfallRecord(user, user.pendingLuckyOrder);
+ }
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  syncAllUI();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+  renderAdminControl();
+  showPlatformToast(t("adm_control_save_values"), `${user.name}: ${formatMoney(user.balance)}`);
+ } catch (error) {
+  Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key]; });
+  Object.assign(user, previous);
+  saveState();
+  syncAllUI();
+  showCenterRoundedAlert("Account update failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 
 async function saveAdminCatchRule(userId, ruleId = "") {
@@ -7775,6 +7990,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const staleUser = appState.users.find((user) => user.id === staleUserId);
         if (staleUser) {
           staleUser.online = false;
+          staleUser.lastOfflineAt = Date.now();
           saveState();
         }
         currentSessionUserId = null;
