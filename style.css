@@ -239,6 +239,7 @@ body {
  position: relative; width: 100%; height: 146px; background: var(--fb-card); overflow: hidden;
 }
 .promo-img-box img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.promo-img-box img.image-unavailable { background: linear-gradient(135deg, var(--fb-surface), var(--fb-border)); }
 .hotel-good-reviews { display: block; color: var(--fb-muted); font-size: 11px; line-height: 1.35; }
 .hero .hotel-good-reviews { margin-top: 5px; color: rgba(255, 255, 255, 0.82); }
 .hotel-photo-credits-action { display: flex; justify-content: flex-end; margin-top: 12px; }
@@ -306,6 +307,7 @@ body {
 }
 .hotel-card:hover { transform: translateY(-2px); }
 .hotel-card img { width: 100%; height: 162px; object-fit: cover; background: var(--fb-surface); }
+.hotel-card img.image-unavailable { background: linear-gradient(135deg, var(--fb-surface), var(--fb-border)); }
 .hotel-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .hotel-title { font-weight: 700; font-size: 15.5px; }
 .stars { font-size: 13.5px; letter-spacing: 1px; }

@@ -1477,8 +1477,38 @@ const DEFAULT_PROFIT_TIERS = [
  { principal: 4700, profit30: 1308.95 },
  { principal: 4800, profit30: 1339.20 },
  { principal: 4900, profit30: 1369.55 },
- { principal: 5000, profit30: 1400.00 }
+ { principal: 5000, profit30: 1400.00 },
+ { principal: 5500, profit30: 1551.00 },
+ { principal: 6000, profit30: 1704.00 },
+ { principal: 6500, profit30: 1859.00 },
+ { principal: 7000, profit30: 2016.00 },
+ { principal: 7500, profit30: 2175.00 },
+ { principal: 8000, profit30: 2320.00 },
+ { principal: 8500, profit30: 2482.00 },
+ { principal: 9000, profit30: 2646.00 },
+ { principal: 9500, profit30: 2812.00 },
+ { principal: 10000, profit30: 2980.00 }
 ];
+const PROFIT_TIERS_VERSION = 2;
+let profitTiersMigrationPending = false;
+window.TB_PROFIT_TIERS_VERSION = PROFIT_TIERS_VERSION;
+
+function normalizeProfitTiers(tiers, version) {
+ if (Number(version) >= PROFIT_TIERS_VERSION && Array.isArray(tiers)) return tiers;
+ const merged = new Map();
+ (Array.isArray(tiers) ? tiers : []).forEach((tier) => {
+  const principal = Number(tier?.principal);
+  const profit30 = Number(tier?.profit30);
+  if (Number.isFinite(principal) && principal >= 100 && Number.isFinite(profit30) && profit30 >= 0) {
+   merged.set(principal, { principal, profit30 });
+  }
+ });
+ DEFAULT_PROFIT_TIERS.forEach((tier) => {
+  if (!merged.has(tier.principal)) merged.set(tier.principal, { ...tier });
+ });
+ return Array.from(merged.values()).sort((a, b) => a.principal - b.principal);
+}
+window.TB_NORMALIZE_PROFIT_TIERS = normalizeProfitTiers;
 
 function createDefaultState() {
  const now = Date.now();
@@ -1497,7 +1527,7 @@ function createDefaultState() {
   messages: {},
   adminBankAccounts: [],
 profitTiers: DEFAULT_PROFIT_TIERS.map((tier) => ({ ...tier })),
-profitTiersVersion: 1,
+profitTiersVersion: PROFIT_TIERS_VERSION,
 investmentTable: [
   { principal: 100, profit30: 25, total: 125, roiPercent: "25.00%" },
   { principal: 150, profit30: 28, total: 178, roiPercent: "18.67%" },
@@ -1728,17 +1758,15 @@ let appState = (function loadInitialState() {
    const parsed = JSON.parse(raw);
    const base = createDefaultState();
    removePlaintextPasswordsFromUsers(parsed.users);
+   profitTiersMigrationPending = !(Number(parsed.profitTiersVersion) >= PROFIT_TIERS_VERSION);
    return {
     ...base,
     ...parsed,
     users: Array.isArray(parsed.users) ? parsed.users : [],
     messages: parsed.messages && typeof parsed.messages === "object" ? parsed.messages : {},
     adminBankAccounts: Array.isArray(parsed.adminBankAccounts) ? parsed.adminBankAccounts : [],
-    profitTiers: Array.isArray(parsed.profitTiers)
-      && (parsed.profitTiers.length > 0 || Number(parsed.profitTiersVersion) >= 1)
-      ? parsed.profitTiers
-      : base.profitTiers,
-    profitTiersVersion: 1,
+    profitTiers: normalizeProfitTiers(parsed.profitTiers, parsed.profitTiersVersion),
+    profitTiersVersion: PROFIT_TIERS_VERSION,
     fxTicks: Array.isArray(parsed.fxTicks) && parsed.fxTicks.length ? parsed.fxTicks : base.fxTicks,
     fxDropHoldUntil: Number(parsed.fxDropHoldUntil) || 0,
     fxDropHoldRate: parsed.fxDropHoldRate !== undefined ? parsed.fxDropHoldRate : null,
@@ -1748,6 +1776,7 @@ let appState = (function loadInitialState() {
  } catch (_) {}
  return createDefaultState();
 })();
+if (profitTiersMigrationPending) saveState();
 
 let currentSessionUserId = null;
 let firebaseRegistrationInProgress = false;
@@ -2748,11 +2777,14 @@ function openHotelDetail(hotelId) {
 function openHotelPhotoCredits() {
  const list = document.getElementById("hotelPhotoCreditsList");
  if (!list) return;
- list.innerHTML = HOTELS_CATALOG.map((hotel) => {
+ const entries = HOTELS_CATALOG.map((hotel) => {
   const photo = hotel.photoCredit;
-  if (!photo?.sourceUrl || !photo?.licenseUrl) return "";
+  if (!photo?.url || !photo?.sourceUrl || !photo?.licenseUrl) return "";
   return `<div class="photo-credit-entry"><strong>${escapeHtml(hotel.name)}</strong><span>${escapeHtml(photo.title || "Hotel photo")} · ${escapeHtml(photo.author || "Unknown author")}</span><div><a href="${escapeHtml(photo.sourceUrl)}" target="_blank" rel="noopener noreferrer">Source</a> · <a href="${escapeHtml(photo.licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(photo.license || "License")}</a></div></div>`;
- }).join("");
+ }).filter(Boolean);
+ list.innerHTML = entries.length
+  ? entries.join("")
+  : `<div class="small muted">${escapeHtml(t("hotel_photo_credits_empty"))}</div>`;
  openModal("hotelPhotoCreditsModal");
 }
 

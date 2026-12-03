@@ -264,13 +264,13 @@
 
  function applyPlatform(value) {
   const incoming = safeObject(value);
-  const keepLocalTiers = !(Number(incoming.profitTiersVersion) >= 1)
-   && Array.isArray(incoming.profitTiers)
-   && incoming.profitTiers.length === 0;
-  const localProfitTiers = appState.profitTiers;
+  if (Array.isArray(incoming.profitTiers)) {
+   incoming.profitTiers = window.TB_NORMALIZE_PROFIT_TIERS
+    ? window.TB_NORMALIZE_PROFIT_TIERS(incoming.profitTiers, incoming.profitTiersVersion)
+    : incoming.profitTiers;
+  }
   appState = { ...appState, ...incoming };
-  if (keepLocalTiers) appState.profitTiers = localProfitTiers;
-  appState.profitTiersVersion = 1;
+  appState.profitTiersVersion = Number(window.TB_PROFIT_TIERS_VERSION) || 2;
  }
 
  function detachListeners() {
