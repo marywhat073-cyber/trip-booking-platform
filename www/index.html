@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <meta name="description" content="Premium Stay &amp; Travel Booking" />
+ <meta property="og:type" content="website" />
+ <meta property="og:url" content="https://marywhat073-cyber.github.io/trip-booking-platform/" />
+ <meta property="og:title" content="Trip Booking" />
+ <meta property="og:description" content="Premium Stay &amp; Travel Booking" />
+ <meta property="og:image" content="https://marywhat073-cyber.github.io/trip-booking-platform/logo.png" />
+ <meta property="og:image:alt" content="Trip Booking" />
+ <link rel="icon" type="image/png" href="logo.png" />
+ <link rel="apple-touch-icon" href="logo.png" />
+ <title data-i18n="app_title">Trip Booking — Real-Time Platform</title>
+ <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+ <header class="topbar">
+  <div class="brand" role="button" tabindex="0" aria-label="Trip Booking"
+       data-i18n-aria-label="brand_name" onclick="showPage('homePage')"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('homePage');}"
+       style="cursor:pointer">
+   <div class="logo">
+    <img src="logo.png" alt="" />
+   </div>
+   <span data-i18n="brand_name">Trip Booking</span>
+  </div>
+  <div class="top-actions">
+   <select id="language" class="lang-select" aria-label="Language" data-i18n-aria-label="language_label" onchange="changeLanguage(this.value)">
+    <option value="en">EN</option>
+    <option value="my">MY</option>
+    <option value="th">TH</option>
+    <option value="zh">ZH</option>
+   </select>
+   <button type="button" class="icon-btn" onclick="toggleTheme()" title="Theme" data-i18n-title="theme_label">
+    <svg class="outline-icon" viewBox="0 0 24 24">
+     <circle cx="12" cy="12" r="9" />
+     <path d="M12 3a9 9 0 0 0 0 18V3z" />
+    </svg>
+   </button>
+   <button type="button" id="headerAuthBtn" class="btn btn-primary btn-sm" onclick="openAuth('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
+  </div>
+ </header>
+
+ <div id="csIncomingToast" class="cs-incoming-toast hidden" onclick="handleCsToastClick()">
+  <div class="cs-toast-top">
+   <span class="cs-toast-badge" data-i18n="new_msg_badge">NEW MESSAGE</span>
+   <span id="csToastTime" class="cs-toast-time"></span>
+  </div>
+  <div id="csToastSender" class="cs-toast-sender">Trip Booking Support</div>
+  <div id="csToastPreview" class="cs-toast-preview"></div>
+ </div>
+
+ <div id="regSuccessToast" class="reg-success-toast hidden" role="status" aria-live="polite">
+  <div class="reg-toast-check">✓</div>
+  <div>
+   <div id="regSuccessTitle" class="reg-toast-title" data-i18n="reg_success_title">အကောင့်ဖွင့်ခြင်း အောင်မြင်ပါသည်</div>
+   <div id="regSuccessBonusText" class="reg-toast-sub" data-i18n="reg_success_sub">Trip Booking သို့ ကြိုဆိုပါသည်။</div>
+  </div>
+ </div>
+
+ <main class="container">
+  <!-- HOME PAGE -->
+  <section id="homePage" class="page active">
+   <div id="homeHotelHeroBanner" class="hero">
+    <div class="hero-content">
+     <h1 data-i18n="hero_title">Premium Stay &amp; Travel Booking</h1>
+     <p data-i18n="hero_sub">Discover featured stays and plan your next trip.</p>
+     <span id="heroHotelNameLabel" class="hero-hotel-tag" data-i18n="hero_loading">Featured stay loading...</span>
+     <span id="heroHotelGoodReviews" class="hotel-good-reviews"></span>
+    </div>
+   </div>
+
+   <section class="panel home-search-panel" aria-label="Hotel and account search" data-i18n-aria-label="home_search_region">
+    <label for="homeSearch" data-i18n="home_search_label">Search hotels or your Account ID</label>
+    <input id="homeSearch" class="search-input" type="search" autocomplete="off" data-i18n-placeholder="home_search_placeholder" placeholder="Search hotel, city, country, or your ID..." oninput="renderHomeSearch(this.value)" />
+    <div id="homeSearchResults" class="home-search-results" aria-live="polite"></div>
+   </section>
+
+   <section id="localSampleProfiles" class="panel local-sample-profiles hidden" aria-label="Local test profiles"></section>
+
+   <div id="promoDealsSection" class="promo-deals-wrap">
+    <div class="promo-deals-head">
+     <div>
+      <div class="promo-deals-title" data-i18n="promo_heading">🙏🔥 အကောင်းဆုံး ဟိုတယ်လျှော့စျေး ကမ်းလှမ်းချက်များ 🔥🙏</div>
+      <div class="promo-deals-sub" data-i18n="promo_sub"> "🥰အချိန်အကန့်အသတ်ရှိတဲ့ အထူးပရိုမိုးရှင်းတွေကို Trip Booking မှာ အခုပဲ ရယူလိုက်ပါ😍"</div>
+     </div>
+     <div class="promo-deals-controls">
+      <span id="promoCycleBadge" class="promo-cycle-pill">3-Day Cycle #1</span>
+      <button type="button" class="btn btn-secondary btn-xs" onclick="stepPromoCarousel(-1)" aria-label="Previous" data-i18n-aria-label="previous">◀</button>
+      <button type="button" class="btn btn-secondary btn-xs" onclick="stepPromoCarousel(1)" aria-label="Next" data-i18n-aria-label="next">▶</button>
+     </div>
+    </div>
+    <div id="promoViewport" class="promo-viewport">
+     <div id="promoTrack" class="promo-track"></div>
+    </div>
+    <div id="promoDots" class="promo-dots"></div>
+   </div>
+
+   <div class="section-head">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+     <h2 data-i18n="hotels_heading">Featured Hotels (Europe &amp; Asia)</h2>
+     <span id="hotelCountBadge" class="count-badge">489</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+     <select id="hotelStarFilter" class="filter-select" onchange="renderHotels()">
+      <option value="all" data-i18n="star_all">All Stars (1–5★)</option>
+      <option value="5" data-i18n="star_5">5 Stars</option>
+      <option value="4" data-i18n="star_4">4 Stars</option>
+      <option value="3" data-i18n="star_3">3 Stars</option>
+      <option value="2" data-i18n="star_2">2 Stars</option>
+      <option value="1" data-i18n="star_1">1 Star</option>
+     </select>
+     <select id="hotelPriceSort" class="filter-select" onchange="renderHotels()">
+      <option value="default" data-i18n="sort_default">Default Order</option>
+      <option value="price_asc" data-i18n="sort_price_asc">Price: Low to High</option>
+      <option value="price_desc" data-i18n="sort_price_desc">Price: High to Low</option>
+      <option value="stars_desc" data-i18n="sort_stars_desc">Stars: High to Low</option>
+     </select>
+     <input id="hotelSearch" type="text" class="search-input" data-i18n-placeholder="search_hotel_ph" placeholder="Search hotel, country, city..." oninput="renderHotels()" />
+    </div>
+   </div>
+
+   <div id="hotelGrid" class="grid"></div>
+   <div id="loadMoreHotelsWrap" class="load-more-wrap hidden">
+    <button type="button" id="loadMoreHotelsBtn" class="btn btn-secondary" onclick="toggleShowAllHotels()" data-i18n="show_all">Show All</button>
+   </div>
+   <div class="hotel-photo-credits-action">
+    <button type="button" class="btn btn-secondary btn-xs" onclick="openHotelPhotoCredits()">Photo credits</button>
+   </div>
+  </section>
+
+  <section id="financeTrendPage" class="page">
+   <div class="finance-terminal-heading">
+    <div>
+     <h1 data-i18n="nav_finance">Finance Trend</h1>
+    </div>
+    <div class="finance-terminal-market">
+     <label class="finance-symbol-select">
+      <span data-i18n="finance_asset_label">Asset</span>
+      <select id="financeAssetSelect" aria-label="Select simulated asset" data-i18n-aria-label="finance_asset_label">
+       <option value="BTC" data-i18n="finance_btc">Bitcoin (BTC)</option>
+       <option value="GOLD" data-i18n="finance_gold">Gold</option>
+       <option value="EURUSD">EUR/USD</option>
+       <option value="USDJPY">USD/JPY</option>
+       <option value="GBPUSD">GBP/USD</option>
+      </select>
+     </label>
+     <div class="finance-live-quote">
+      <div class="finance-live-value"><span id="financeAssetIcon" class="finance-asset-icon">₿</span><strong id="fxCurrentRateDisplay">$68,000.00</strong></div>
+      <span id="fxChangeBadge" class="finance-change is-up">+0.00%</span>
+     </div>
+    </div>
+   </div>
+
+   <div class="finance-terminal">
+    <div class="finance-terminal-main">
+     <div class="finance-terminal-toolbar" role="toolbar" aria-label="Chart tools" data-i18n-aria-label="finance_chart_tools">
+      <button type="button" class="finance-tool active" data-tool="crosshair" title="Crosshair" aria-label="Crosshair" data-i18n-title="finance_tool_crosshair" data-i18n-aria-label="finance_tool_crosshair">⌖</button>
+      <button type="button" class="finance-tool" data-tool="trendline" title="Trend line" aria-label="Trend line" data-i18n-title="finance_tool_trendline" data-i18n-aria-label="finance_tool_trendline">／</button>
+      <button type="button" class="finance-tool" data-tool="horizontal" title="Horizontal level" aria-label="Horizontal level" data-i18n-title="finance_tool_horizontal" data-i18n-aria-label="finance_tool_horizontal">―</button>
+      <button type="button" class="finance-tool" data-tool="fib" title="Fibonacci levels" aria-label="Fibonacci levels" data-i18n-title="finance_tool_fib" data-i18n-aria-label="finance_tool_fib">ƒ</button>
+      <button type="button" class="finance-tool" data-tool="channel" title="Channel" aria-label="Channel" data-i18n-title="finance_tool_channel" data-i18n-aria-label="finance_tool_channel">⋔</button>
+      <button type="button" class="finance-tool" data-tool="brush" title="Brush" aria-label="Brush" data-i18n-title="finance_tool_brush" data-i18n-aria-label="finance_tool_brush">〰</button>
+      <button type="button" class="finance-tool" data-tool="text" title="Text note" aria-label="Text note" data-i18n-title="finance_tool_text" data-i18n-aria-label="finance_tool_text">T</button>
+      <button type="button" class="finance-tool" data-tool="ruler" title="Measure" aria-label="Measure" data-i18n-title="finance_tool_ruler" data-i18n-aria-label="finance_tool_ruler">↔</button>
+      <button type="button" class="finance-tool" data-tool="zoom" title="Zoom in" aria-label="Zoom in" data-i18n-title="finance_tool_zoom" data-i18n-aria-label="finance_tool_zoom">＋</button>
+      <button type="button" class="finance-tool" data-tool="magnet" title="Magnet snap" aria-label="Magnet snap" data-i18n-title="finance_tool_magnet" data-i18n-aria-label="finance_tool_magnet">⌁</button>
+      <button type="button" class="finance-tool" data-tool="stay" title="Stay in drawing mode" aria-label="Stay in drawing mode" data-i18n-title="finance_tool_stay" data-i18n-aria-label="finance_tool_stay">⌘</button>
+      <button type="button" class="finance-tool" data-tool="lock" title="Lock drawings" aria-label="Lock drawings" data-i18n-title="finance_tool_lock" data-i18n-aria-label="finance_tool_lock">♙</button>
+      <button type="button" class="finance-tool" data-tool="hide" title="Hide drawings" aria-label="Hide drawings" data-i18n-title="finance_tool_hide" data-i18n-aria-label="finance_tool_hide">◉</button>
+      <button type="button" class="finance-tool finance-tool-danger" data-tool="delete" title="Delete drawings" aria-label="Delete drawings" data-i18n-title="finance_tool_delete" data-i18n-aria-label="finance_tool_delete">×</button>
+     </div>
+
+     <div class="finance-chart-area">
+      <div class="finance-chart-topline">
+       <div>
+        <strong id="fxChartTitle">BTC · Bitcoin</strong>
+        <span class="finance-feed-status"><i></i><span data-i18n="finance_sim_feed">SIMULATED FEED</span></span>
+       </div>
+       <div class="finance-ohlc-readout" aria-live="polite">
+        <span>O <b id="financeO">—</b></span>
+        <span>H <b id="financeH">—</b></span>
+        <span>L <b id="financeL">—</b></span>
+        <span>C <b id="financeC">—</b></span>
+       </div>
+       <button type="button" class="finance-indicator-btn" id="financeIndicatorBtn" data-i18n="finance_indicators">Indicators</button>
+      </div>
+      <div class="finance-timeframe-row">
+       <div class="fx-tf-group" role="tablist" aria-label="Chart timeframe" data-i18n-aria-label="timeframe_label">
+        <button type="button" class="fx-tf-btn active" data-timeframe="1m">1m</button>
+        <button type="button" class="fx-tf-btn" data-timeframe="5m">5m</button>
+        <button type="button" class="fx-tf-btn" data-timeframe="15m">15m</button>
+        <button type="button" class="fx-tf-btn" data-timeframe="1H">1H</button>
+        <button type="button" class="fx-tf-btn" data-timeframe="1D">1D</button>
+       </div>
+       <span id="fxScrubReadout" class="finance-hover-readout" data-i18n="fx_inspect_hint">Hover or drag to inspect a candle.</span>
+      </div>
+      <div id="fxCanvasBox" class="finance-canvas-box">
+       <canvas id="fxLiveCanvas" aria-label="Simulated candlestick chart" data-i18n-aria-label="finance_chart_aria"></canvas>
+      </div>
+      <div class="finance-chart-bottom">
+       <div class="finance-range-group" aria-label="Chart visible range" data-i18n-aria-label="finance_range">
+        <button type="button" class="active" data-range="1H">1H</button>
+        <button type="button" data-range="1D">1D</button>
+        <button type="button" data-range="1W">1W</button>
+        <button type="button" data-range="1M">1M</button>
+        <button type="button" data-range="3M">3M</button>
+        <button type="button" data-range="1Y">1Y</button>
+        <button type="button" data-range="MAX">MAX</button>
+       </div>
+       <div class="finance-chart-scale">
+        <span id="financeClock">--:--:--</span>
+        <button type="button" data-scale="percent">%</button>
+        <button type="button" data-scale="log">log</button>
+        <button type="button" data-scale="auto" class="active">auto</button>
+       </div>
+      </div>
+     </div>
+
+     <div class="finance-market-strip" id="demoMarketAssets"></div>
+     <div class="finance-terminal-footer">
+      <span id="fxFormulaReadout" data-i18n="finance_market_notice">Platform-controlled simulation · virtual points only.</span>
+      <span id="demoMarketPoints" data-i18n="finance_points_label">Virtual points: —</span>
+     </div>
+     <div id="demoMarketHint" class="finance-trade-hint" aria-live="polite"></div>
+     <div id="demoMarketBetHistory" class="finance-position-list"></div>
+    </div>
+
+    <aside class="finance-order-panel">
+     <div class="finance-order-heading">
+      <h2 data-i18n="finance_one_click">One Click Order</h2>
+      <label class="finance-switch" title="One click order" data-i18n-title="finance_one_click">
+       <input id="financeOneClick" type="checkbox" />
+       <span></span>
+      </label>
+     </div>
+     <div class="finance-quote-pair">
+      <button type="button" id="financeSellQuote" class="finance-side-quote sell">
+       <span data-i18n="finance_sell">SELL</span>
+       <strong id="financeSellPrice">—</strong>
+      </button>
+      <span id="financeSpread" class="finance-spread">Spread —</span>
+      <button type="button" id="financeBuyQuote" class="finance-side-quote buy">
+       <span data-i18n="finance_buy">BUY</span>
+       <strong id="financeBuyPrice">—</strong>
+      </button>
+     </div>
+     <div class="finance-order-side-note" id="financeSelectedSide"></div>
+     <div class="finance-segment" role="group" aria-label="Quantity units">
+      <button type="button" class="active" data-quantity-mode="quantity" data-i18n="finance_quantity">Quantity</button>
+      <button type="button" data-quantity-mode="lots" data-i18n="finance_lots">Lots</button>
+     </div>
+     <label class="finance-order-field">
+      <span id="financeAmountLabel" data-i18n="finance_amount">Amount</span>
+      <span class="finance-input-wrap"><input id="financeAmount" type="number" min="0" step="0.001" value="0.001" inputmode="decimal" /><small id="financeAmountUnit">BTC</small></span>
+     </label>
+     <div id="financeMarginMessage" class="finance-margin-message" aria-live="polite"></div>
+     <label class="finance-toggle-row">
+      <input type="checkbox" id="financeTriggerEnabled" />
+      <span data-i18n="finance_buy_when">Buy When Price is</span>
+     </label>
+     <label class="finance-order-field finance-conditional-field hidden" id="financeTriggerField">
+      <span data-i18n="finance_trigger_price">Trigger price</span>
+      <input id="financeTriggerPrice" type="number" min="0" step="0.01" inputmode="decimal" />
+     </label>
+     <label class="finance-toggle-row">
+      <input type="checkbox" id="financeTpSlEnabled" />
+      <span data-i18n="finance_tpsl">TP / SL</span>
+     </label>
+     <div class="finance-tpsl-fields hidden" id="financeTpSlFields">
+      <label class="finance-order-field"><span data-i18n="finance_take_profit">Take profit</span><input id="financeTakeProfit" type="number" min="0" step="0.01" inputmode="decimal" /></label>
+      <label class="finance-order-field"><span data-i18n="finance_stop_loss">Stop loss</span><input id="financeStopLoss" type="number" min="0" step="0.01" inputmode="decimal" /></label>
+     </div>
+     <button type="button" class="finance-place-order" id="financePlaceOrder">
+      <span data-i18n="finance_place_order">Place Order</span>
+      <strong id="financePlaceOrderPrice">—</strong>
+     </button>
+     <div class="finance-order-account">
+      <span data-i18n="finance_available_points">Available virtual points</span>
+      <strong id="financeAvailablePoints">—</strong>
+     </div>
+    </aside>
+   </div>
+
+   <details class="finance-legacy-bets">
+    <summary data-i18n="finance_legacy_title">Previous virtual prediction rounds</summary>
+    <section id="demoMarketPanel" class="demo-market-panel">
+     <div class="demo-market-heading">
+      <div>
+       <h2 data-i18n="finance_market_title">BTC / Gold / USD-MMK Trend</h2>
+       <span id="demoMarketRoundStatus" class="demo-market-status">No active round</span>
+      </div>
+     </div>
+     <div class="demo-market-controls">
+      <label class="field">
+       <span data-i18n="finance_asset_label">Asset</span>
+       <select id="demoMarketAsset" onchange="renderDemoMarket()">
+        <option value="BTC" data-i18n="finance_btc">Bitcoin (BTC)</option>
+        <option value="GOLD" data-i18n="finance_gold">Gold</option>
+       </select>
+      </label>
+      <label class="field">
+       <span data-i18n="finance_prediction_label">Prediction</span>
+       <select id="demoMarketPrediction"><option value="up" data-i18n="finance_up">Up</option><option value="down" data-i18n="finance_down">Down</option></select>
+      </label>
+      <label class="field">
+       <span data-i18n="finance_stake_label">Stake (virtual points)</span>
+       <input id="demoMarketStake" type="number" min="10" max="100" step="1" value="10" />
+      </label>
+      <button type="button" class="btn btn-primary" onclick="placeDemoMarketBet()" data-i18n="finance_place_bet">Place virtual bet</button>
+     </div>
+    </section>
+   </details>
+  </section>
+
+  <!-- SUPPORT PAGE (USER CHAT) -->
+  <section id="supportPage" class="page">
+   <div class="support-chat-card">
+    <div class="support-chat-header">
+     <div class="support-agent-avatar">
+      <svg class="outline-icon" viewBox="0 0 24 24">
+       <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+       <rect x="2" y="13" width="4" height="6" rx="2" />
+       <rect x="18" y="13" width="4" height="6" rx="2" />
+       <path d="M18 19a4 4 0 0 1-4 2h-2" />
+      </svg>
+       <span class="support-agent-online-dot" aria-hidden="true"></span>
+     </div>
+      <div class="support-agent-details">
+       <div class="support-agent-title-row">
+        <div class="support-agent-title" data-i18n="cs_live_title">Customer Service Live</div>
+        <span class="support-live-badge" data-i18n-exempt="true">LIVE 24</span>
+       </div>
+       <div class="small muted" data-i18n="cs_online_sub">Live Support</div>
+     </div>
+      <div class="support-online-count">
+       <span class="support-online-count-dot" aria-hidden="true"></span>
+       <span data-i18n="cs_online_count">Online</span>
+      </div>
+    </div>
+
+    <div id="supportContextBanner" class="pending-profit-banner hidden" style="margin:8px 14px 0;max-width:none"></div>
+
+     <div id="supportChatStart" class="support-chat-start">
+      <p class="support-chat-prompt" data-i18n="cs_chat_prompt">Click to continue to customer service</p>
+      <button type="button" class="chat-now-button" onclick="startCustomerServiceChat()" data-i18n="btn_chat_now">Chat Now</button>
+     </div>
+     <div id="supportMessages" class="support-messages hidden" aria-live="polite"></div>
+     <form id="supportComposer" class="support-composer hidden" onsubmit="event.preventDefault(); sendSupportMessage();">
+      <button type="button" class="support-attach-button" onclick="document.getElementById('supportPhotoInput').click()" data-i18n-aria-label="support_attach_photo" data-i18n-title="support_attach_photo" aria-label="Attach photo" title="Attach photo">
+       <svg class="outline-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M21 11.5 12.5 20a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+       </svg>
+      </button>
+      <input id="supportPhotoInput" class="support-file-input" type="file" accept="image/*" aria-label="Attach photo" onchange="handleSupportPhotoUpload(event)" />
+      <span id="supportPhotoStatus" class="chat-photo-upload-status hidden" role="status" aria-live="polite"></span>
+      <textarea id="supportInput" rows="1" data-i18n-placeholder="support_message_ph" data-i18n-aria-label="support_message_label" aria-label="Message" onkeydown="handleComposerKeydown(event, 'user')" oninput="handleComposerTyping('user', this)"></textarea>
+      <button type="submit" class="btn btn-primary support-send-button" data-i18n="btn_send">Send</button>
+     </form>
+    </div>
+   </div>
+  </section>
+
+  <!-- BOOKING PAGE -->
+  <section id="bookingPage" class="page">
+   <div class="stats">
+    <div class="stat">
+     <div class="small muted" data-i18n="stat_wallet">Wallet Balance</div>
+     <h2 id="taskWallet">$0.00</h2>
+    </div>
+    <div class="stat">
+     <div class="small muted" data-i18n="stat_profit">Profit</div>
+     <h2 id="taskProfit">$0.00</h2>
+    </div>
+    <div class="stat">
+     <div class="small muted" data-i18n="stat_pending_box">Profit Box</div>
+     <h2 id="taskPendingProfit">$0.00</h2>
+    </div>
+    <div class="stat">
+     <div class="small muted" data-i18n="stat_orders">Completed</div>
+     <h2 id="taskOrdersText">0/30</h2>
+    </div>
+   </div>
+
+   <div class="panel" style="text-align:center">
+    <h3 data-i18n="booking_center_title">Booking Order</h3>
+
+    <div id="orderCircle" class="order-circle"><span>0/30</span></div>
+    <div class="booking-progress-block">
+     <div class="booking-progress-heading">
+      <span data-i18n="booking_progress_label">Booking progress</span>
+      <span id="bookingProgressText">0/30</span>
+     </div>
+     <div id="bookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+      <div id="bookingProgressFill" class="booking-progress-fill"></div>
+     </div>
+    </div>
+    <div id="pendingLuckyOrderPanel" class="pending-lucky-order-panel hidden">
+     <span id="pendingLuckyOrderSummary"></span>
+     <div class="pending-lucky-order-actions">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="cancelPendingLuckyOrder()" data-i18n="btn_cancel">Cancel</button>
+      <button type="button" class="btn btn-success btn-sm" onclick="confirmPendingLuckyOrder()" data-i18n="booking_hold_confirm_button">Confirm</button>
+     </div>
+    </div>
+    <div id="pendingProfitNoticeBox" class="pending-profit-banner hidden"></div>
+
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking</button>
+     <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed</div>
+    </div>
+    <div id="bookingEligibilityMsg" class="small muted" role="status" aria-live="polite" style="margin-top:8px;display:none;"></div>
+
+    <div id="lastCompletedOrderBox" class="last-order-box hidden"></div>
+   </div>
+  </section>
+
+  <!-- HISTORY PAGE -->
+  <section id="historyPage" class="page">
+   <div class="panel">
+    <div class="section-head">
+     <h2 data-i18n="history_title">Activity &amp; Order History</h2>
+    </div>
+    <div id="historyFilterTabs" class="history-filter-tabs" role="tablist" aria-label="History filters">
+     <button type="button" class="history-filter-tab active" role="tab" aria-selected="true" data-history-filter="all" onclick="setHistoryFilter('all')" data-i18n="history_filter_all">All</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="deposit" onclick="setHistoryFilter('deposit')" data-i18n="history_filter_deposits">Deposits</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="withdraw" onclick="setHistoryFilter('withdraw')" data-i18n="history_filter_withdrawals">Withdrawals</button>
+     <button type="button" class="history-filter-tab" role="tab" aria-selected="false" data-history-filter="booking" onclick="setHistoryFilter('booking')" data-i18n="history_filter_bookings">Booking</button>
+    </div>
+    <div id="historyList" class="history-list"></div>
+   </div>
+  </section>
+
+  <!-- PROFILE PAGE -->
+  <section id="profilePage" class="page">
+   <div id="guestAuthGateCard" class="panel" style="text-align:center;padding:34px 20px">
+    <h2 style="margin-bottom:18px" data-i18n="brand_name">Trip Booking</h2>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+     <button type="button" class="btn btn-success" onclick="openAuth('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
+     <button type="button" class="btn btn-primary" onclick="openAuth('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
+    </div>
+   </div>
+
+   <div id="loggedInProfileCard" class="hidden">
+    <div id="suspendedAccountNotice" class="suspended-banner hidden" style="border-radius:12px;margin-bottom:14px">
+     <div class="suspended-banner-inner">
+      <span><span data-i18n="acc_suspended">Account Suspended</span>: <strong id="suspendedReasonText"></strong></span>
+      <button type="button" class="btn btn-secondary btn-xs" onclick="openSupportFromSuspension()" data-i18n="btn_contact_cs">Contact Support</button>
+     </div>
+    </div>
+
+    <div class="panel">
+     <div class="profile-head">
+      <div class="profile-avatar-wrap">
+       <div id="profileAvatar" class="avatar">
+        <svg class="outline-icon" style="width:34px;height:34px" viewBox="0 0 24 24">
+         <circle cx="12" cy="8" r="4" />
+         <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" />
+        </svg>
+       </div>
+       <img id="profileAvatarImg" class="avatar-img hidden" alt="Profile Photo" />
+       <label class="btn btn-secondary btn-xs" style="margin-top:8px;cursor:pointer">
+        <span data-i18n="btn_upload_photo">Upload Photo</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="handleProfilePhotoUpload(event)" />
+       </label>
+      </div>
+
+      <div style="flex:1;min-width:220px">
+       <h2 style="margin-bottom:10px"><span id="profileName">Member</span> <span id="profileVerificationMark" class="profile-verified-mark hidden" role="img" aria-label="Verified">✓</span></h2>
+       <div class="profile-info-grid">
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="lbl_account_id">Account ID</div>
+         <div id="profileAccountId" class="profile-info-val">-</div>
+        </div>
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="lbl_contact">Contact</div>
+         <div id="profilePhone" class="profile-info-val">-</div>
+        </div>
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="lbl_balance_status">Balance &amp; Status</div>
+         <div class="profile-info-val">
+          <span id="profileBalance">$0.00</span> · <span id="profileAccountStatus" data-i18n="status_active">Active</span>
+         </div>
+        </div>
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="booking_progress_label">Booking progress</div>
+         <div class="booking-progress-heading"><span id="profileBookingProgressText">0/30</span></div>
+         <div id="profileBookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+          <div id="profileBookingProgressFill" class="booking-progress-fill"></div>
+         </div>
+        </div>
+        <div class="profile-info-box">
+         <div class="small muted" data-i18n="lbl_invite_code">Invite Code</div>
+         <div class="profile-copy-row">
+          <span id="profileInvite" class="profile-info-val">-</span>
+          <button type="button" class="btn btn-secondary btn-xs" onclick="copyInviteCode()" data-i18n="btn_copy_code">Copy Code</button>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+
+     <div class="profile-actions" aria-label="Account actions">
+      <button type="button" class="btn btn-secondary" onclick="openBindBankModal()" data-i18n="btn_bind_bank">Bind Bank</button>
+      <button type="button" class="btn btn-success" onclick="handleDepositAction()" data-i18n="btn_deposit">Deposit</button>
+      <button type="button" class="btn btn-secondary" onclick="handleWithdrawAction()" data-i18n="btn_withdraw">Withdraw</button>
+      <button type="button" id="profileLogoutBtn" class="btn btn-danger" onclick="logoutUser()" data-i18n="btn_logout">Logout</button>
+     </div>
+
+     <div class="share-link-box" style="margin-top:14px">
+      <div style="min-width:0;flex:1">
+       <div class="small muted" style="font-weight:700" data-i18n="lbl_platform_link">Platform Link (မျှဝေရန်)</div>
+       <div id="platformShareLinkText" class="share-link-text"></div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="copyPlatformLink()" data-i18n="btn_copy_link">Copy Link</button>
+     </div>
+
+      <section class="panel member-rewards-panel" aria-label="Member rewards" data-i18n-aria-label="member_rewards_label">
+       <div class="section-head">
+        <div>
+         <h3 data-i18n="rewards_title">7-Day Check-in &amp; VIP Rewards</h3>
+         <div class="small muted" data-i18n="checkin_pool_total">$400 total</div>
+        </div>
+        <div class="vip-level-badge" id="vipLevelBadge">VIP 1</div>
+       </div>
+       <div class="member-rewards-grid">
+        <div class="member-reward-card">
+         <div class="small muted" data-i18n="checkin_streak">Check-in streak</div>
+         <div id="checkinDayLabel" class="member-reward-value" data-i18n="checkin_day_default">Day 1 of 7</div>
+         <div id="checkinDays" class="checkin-days" aria-label="Seven day check-in progress" data-i18n-aria-label="checkin_progress"></div>
+         <div id="checkinNextLabel" class="small muted" data-i18n="checkin_claim_today">Claim today's virtual reward</div>
+         <button type="button" id="claimCheckinBtn" class="btn btn-success btn-sm" style="margin-top:10px" onclick="claimCheckinReward()" data-i18n="checkin_claim_button">Claim virtual reward</button>
+        </div>
+        <div class="member-reward-card">
+         <div class="small muted" data-i18n="reward_credits">Virtual reward credits</div>
+         <div id="demoRewardCredits" class="member-reward-value">$0.00</div>
+         <div id="vipProgressLabel" class="small muted" data-i18n="vip_progress_loading">VIP progress loading...</div>
+         <div class="vip-progress-track"><div id="vipProgressBar" class="vip-progress-fill"></div></div>
+        </div>
+       </div>
+      </section>
+
+    </div>
+   </div>
+   <div class="profile-download-action">
+    <button type="button" id="profileAppDownloadBtn" class="btn btn-primary" onclick="downloadPlatformApp()">Doload app</button>
+   </div>
+  </section>
+
+  <!-- ADMIN PAGE -->
+  <section id="adminPage" class="page">
+   <div id="adminLoginGate" class="panel" style="max-width:420px;margin:24px auto">
+    <h2 style="margin-bottom:10px" data-i18n="admin_login_title">Operations Console Login</h2>
+
+    <div id="adminStep1Box">
+     <div class="field">
+      <label data-i18n="lbl_admin_phone">Staff sign-in email</label>
+      <input id="adminPhoneInput" type="email" autocomplete="username" placeholder="staff@example.com" />
+     </div>
+     <div class="field">
+      <label data-i18n="lbl_admin_pass">Staff sign-in password</label>
+      <input id="adminPassInput" type="password" placeholder="Enter password" />
+     </div>
+     <div id="adminLoginErr" class="error-text"></div>
+     <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep1()" data-i18n="btn_login_staff">Sign in</button>
+    </div>
+   </div>
+
+   <div id="adminConsole" class="hidden">
+    <div id="adminLiveOrderBanner" class="live-order-banner hidden"></div>
+
+    <div id="adminControlTab" class="hidden">
+    <div class="admin-control-backbar">
+     <button type="button" class="btn btn-secondary btn-sm" onclick="exitAdminControl()" data-i18n="adm_control_exit">နောက်သို့ / ထိန်းချုပ်ခန်းမှ ထွက်ရန်</button>
+    </div>
+    <div class="stats" style="margin-top:12px">
+     <div class="stat">
+      <div class="small muted" data-i18n="adm_total_users">Total Users</div>
+      <h2 id="statTotalUsers">0</h2>
+     </div>
+     <div class="stat">
+      <div class="small muted" data-i18n="adm_online_users">Online Users</div>
+      <h2 id="statOnlineUsers">0</h2>
+     </div>
+     <div class="stat">
+      <div class="small muted" data-i18n="adm_placing_order">Placing Order</div>
+      <h2 id="statPlacingUsers">0</h2>
+     </div>
+     <div class="stat">
+      <div class="small muted" data-i18n="adm_live_usd">Live USD Rate</div>
+      <h2 id="statLiveFxRate">4,500.00</h2>
+     </div>
+    </div>
+
+    <div class="panel" id="adminDollarConfigPanel">
+     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div>
+       <strong data-i18n="adm_rate_sync_title">Operations Live Dollar Rate Sync</strong>
+       <div class="small muted" id="adminDollarSummaryText">ဒီနေ့ဒေါ်လာ: 4,500.00 MMK · ပလက်ဖောင်းတစ်ခုလုံး ငွေကြေးစီမံခန့်ခွဲမှု</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+       <input id="adminFxRateInput" type="number" step="0.01" min="100" max="50000" class="mini-input" style="width:120px" placeholder="4500" />
+       <button type="button" class="btn btn-primary btn-sm" onclick="adminUpdateLiveRate()" data-i18n="btn_update_rate">ငွေကြေးပြောင်းမည်</button>
+       <button type="button" class="btn btn-danger btn-sm" onclick="triggerOneMinuteDropHold()" data-i18n="btn_1m_drop">၁ မိနစ် ထိုးကျထားမည်</button>
+       <button type="button" id="adminDollarToggleBtn" class="btn btn-secondary btn-sm" onclick="toggleAdminDollarEditor()">Dollar</button>
+      </div>
+     </div>
+     <div id="adminDropHoldStatus" class="small muted hidden" style="margin-top:8px;font-weight:700;color:var(--fb-danger)"></div>
+
+     <div id="adminDollarEditorBox" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--fb-border)">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+       <div class="field" style="margin:0">
+        <label>ဒီနေ့ လက်ရှိဈေး (Platform Base)</label>
+        <input id="dollarCurrentInput" type="number" step="0.01" value="4500" />
+       </div>
+       <div class="field" style="margin:0">
+        <label>အကျဈေး (ဥပမာ 4490.91)</label>
+        <input id="dollarLowInput" type="number" step="0.01" placeholder="4490.91" />
+       </div>
+       <div class="field" style="margin:0">
+        <label>အတက်ဈေး (ဥပမာ 4799)</label>
+        <input id="dollarHighInput" type="number" step="0.01" placeholder="4799" />
+       </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+       <button type="button" class="btn btn-secondary btn-sm" onclick="settleDollarBand()">တည်ဖြတ်မည်</button>
+       <button type="button" class="btn btn-success btn-sm" onclick="confirmDollarBand()">အတည်ပြုမည်</button>
+      </div>
+     </div>
+    </div>
+
+    <div class="panel admin-demo-market-panel finance-control-panel">
+     <div class="section-head">
+      <div>
+       <h3 data-i18n="finance_control_title">ထိန်းချုပ်ဇယား</h3>
+       <div class="small muted" data-i18n="finance_control_disclosure">Admin controls affect the disclosed virtual simulation only, never real market quotes.</div>
+      </div>
+      <span id="financeControlStatus" class="small muted" aria-live="polite"></span>
+     </div>
+     <div class="finance-control-grid">
+      <label class="field">
+       <span data-i18n="finance_asset_label">Asset</span>
+       <select id="financeControlAsset">
+        <option value="BTC">Bitcoin (BTC)</option>
+        <option value="GOLD">Gold</option>
+        <option value="EURUSD">EUR/USD</option>
+        <option value="USDJPY">USD/JPY</option>
+        <option value="GBPUSD">GBP/USD</option>
+       </select>
+      </label>
+      <label class="field">
+       <span data-i18n="finance_override_price">Override current price</span>
+       <input id="financeControlPrice" type="number" min="0.0001" step="any" inputmode="decimal" />
+      </label>
+      <label class="field">
+       <span data-i18n="finance_target_price">Target price (optional)</span>
+       <input id="financeControlTarget" type="number" min="0.0001" step="any" inputmode="decimal" />
+      </label>
+      <label class="field">
+       <span data-i18n="finance_trend_direction">Trend direction</span>
+       <select id="financeControlTrend">
+        <option value="natural" data-i18n="finance_natural">Natural fluctuation</option>
+        <option value="up" data-i18n="finance_upward">Upward</option>
+        <option value="down" data-i18n="finance_downward">Downward</option>
+       </select>
+      </label>
+      <label class="field">
+       <span data-i18n="finance_volatility">Volatility intensity</span>
+       <select id="financeControlVolatility">
+        <option value="low" data-i18n="finance_volatility_low">Low</option>
+        <option value="medium" selected data-i18n="finance_volatility_medium">Medium</option>
+        <option value="high" data-i18n="finance_volatility_high">High</option>
+       </select>
+      </label>
+      <button type="button" class="btn btn-primary" onclick="applyFinanceControl()" data-i18n="finance_apply_control">Apply simulation settings</button>
+     </div>
+     <div id="financeControlCurrent" class="finance-control-current"></div>
+     <details class="finance-legacy-admin">
+      <summary data-i18n="finance_legacy_admin_title">Previous virtual prediction controls</summary>
+      <div class="demo-market-controls admin-demo-market-controls">
+       <label class="field">
+        <span data-i18n="finance_asset_label">Asset</span>
+        <select id="adminDemoAsset"><option value="BTC">Bitcoin (BTC)</option><option value="GOLD">Gold</option></select>
+       </label>
+       <label class="field">
+        <span data-i18n="finance_trend_direction">Simulated direction</span>
+        <select id="adminDemoDirection">
+         <option value="up" data-i18n="finance_upward">Up</option>
+         <option value="down" data-i18n="finance_downward">Down</option>
+         <option value="flat" data-i18n="finance_natural">Flat</option>
+        </select>
+       </label>
+       <label class="field">
+        <span data-i18n="finance_simulated_move">Simulated move (%)</span>
+        <input id="adminDemoMovePct" type="number" min="0.1" max="3" step="0.1" value="0.2" />
+       </label>
+       <button type="button" class="btn btn-secondary" onclick="startDemoMarketRound()" data-i18n="finance_start_round">Start 1-minute virtual round</button>
+      </div>
+     </details>
+    </div>
+    <div class="panel admin-control-accounts-panel">
+     <div class="section-head">
+      <h3 data-i18n="adm_control_orders_title">Order controls</h3>
+      <span class="small muted" data-i18n="adm_control_orders_sub">Manage account order rules and shortfalls.</span>
+     </div>
+     <div id="adminControlAccounts" class="admin-control-accounts">
+      <aside class="admin-control-account-sidebar">
+       <input id="adminControlSearch" type="search" class="search-input" data-i18n-placeholder="adm_control_search_ph" placeholder="Search account ID or name..." />
+       <div id="adminControlAccountList" class="admin-control-account-list"></div>
+      </aside>
+      <div id="adminControlAccountDetails" class="admin-control-account-details" aria-live="polite"></div>
+     </div>
+    </div>
+    </div>
+
+    <div class="panel">
+     <div class="section-head admin-tabs-wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+       <button type="button" id="adminTabUsers" class="btn btn-primary btn-sm" onclick="switchAdminTab('users')" data-i18n="adm_tab_users">အသုံးပြုသူများ</button>
+       <button type="button" id="adminTabCs" class="btn btn-secondary btn-sm" onclick="switchAdminTab('cs')">
+        <span data-i18n="adm_tab_cs">ဝန်ဆောင်မှု</span> <span id="adminCsUnreadBadge" class="count-badge hidden">0</span>
+       </button>
+       <button type="button" id="adminTabBanks" class="btn btn-secondary btn-sm" onclick="switchAdminTab('banks')" data-i18n="adm_tab_banks">ဘဏ်အကောင့်များ</button>
+       <button type="button" id="adminTabTiers" class="btn btn-secondary btn-sm" onclick="switchAdminTab('tiers')" data-i18n="adm_tab_tiers">အကျိုးအမြတ် အဆင့်များ ($100–$5,000)</button>
+       <button type="button" id="adminTabTransactions" class="btn btn-secondary btn-sm" onclick="switchAdminTab('transactions')" data-i18n="adm_tab_transactions">ငွေသွင်း / ငွေထုတ်</button>
+       <button type="button" id="adminTabHotels" class="btn btn-secondary btn-sm" onclick="switchAdminTab('hotels')" data-i18n="adm_tab_hotels">ဟိုတယ်များ (489)</button>
+       <span id="adminUsersCountBadge" class="count-badge">0 Users</span>
+      </div>
+      <div class="admin-header-tools">
+       <button type="button" class="btn btn-secondary btn-sm" onclick="openAccountInfoModal()" data-i18n="btn_acc_info">အကောင့် အချက်အလက်</button>
+       <button type="button" class="btn btn-primary btn-sm" onclick="handleReeschAdmin()">REESCH</button>
+       <button type="button" class="btn btn-secondary btn-sm" onclick="saveAllAdminChanges()" data-i18n="btn_save_all">အားလုံးသိမ်းမည်</button>
+       <button type="button" id="adminTabControl" class="btn btn-secondary btn-sm" onclick="switchAdminTab('control')" data-i18n="adm_tab_control">Control</button>
+       <button type="button" class="btn btn-danger btn-sm" onclick="logoutAdmin()" data-i18n="btn_logout">ထွက်ရန်</button>
+      </div>
+     </div>
+
+     <!-- USERS TAB -->
+     <div id="adminUsersTab">
+      <div class="admin-user-filters">
+       <input id="adminUserSearch" type="text" class="search-input" data-i18n-placeholder="adm_search_user_ph" placeholder="အမည်၊ ဖုန်း၊ အီးမေးလ် ရှာရန်..." oninput="renderAdminUsers()" />
+       <select id="adminUserFilter" class="filter-select" onchange="renderAdminUsers()">
+        <option value="all" data-i18n="flt_all_users">အသုံးပြုသူအားလုံး</option>
+        <option value="online" data-i18n="flt_online">အွန်လိုင်း</option>
+        <option value="live_order" data-i18n="flt_live_order">အော်ဒါတင်နေသူ</option>
+        <option value="negative" data-i18n="flt_negative">အနှုတ် / ပိတ်ထားသူ</option>
+        <option value="banned" data-i18n="flt_banned">ပိတ်ပင်ထားသူ</option>
+       </select>
+       <select id="adminUserVerificationFilter" class="filter-select" onchange="renderAdminUsers()" data-i18n-aria-label="flt_verification_all" aria-label="Verification filter">
+        <option value="all" data-i18n="flt_verification_all">All Accounts</option>
+        <option value="verified" data-i18n="flt_verified_accounts">Verified</option>
+        <option value="unverified" data-i18n="flt_no_verified_accounts">No Verified</option>
+       </select>
+       <button type="button" id="adminUsersVerifiedQuickFilter" class="btn btn-secondary btn-sm" onclick="setAdminUserVerificationFilter('verified')" data-i18n="btn_verified_filter" aria-pressed="false">Verified</button>
+      </div>
+
+      <div class="table-wrap">
+       <table>
+        <thead>
+         <tr>
+          <th data-i18n="th_user">အသုံးပြုသူ &amp; စကားဝှက်</th>
+          <th data-i18n="th_balance">လက်ကျန်ငွေ ($)</th>
+
+          <th data-i18n="th_profit_box">အမြတ်သေတ္တာ ($)</th>
+          <th data-i18n="th_order">အော်ဒါ</th>
+          <th data-i18n="th_status">အခြေအနေ</th>
+          <th data-i18n="th_actions">လုပ်ဆောင်ချက်များ</th>
+         </tr>
+        </thead>
+        <tbody id="adminUsersRows"></tbody>
+       </table>
+      </div>
+     </div>
+
+     <!-- DEPOSIT AND WITHDRAWAL TAB -->
+     <div id="adminTransactionsTab" class="hidden">
+      <div class="section-head">
+       <h3 data-i18n="adm_tab_transactions">Deposits &amp; Withdrawals</h3>
+       <select id="adminTransactionFilter" class="filter-select" onchange="renderAdminTransactions()">
+        <option value="all" data-i18n="history_filter_all">All</option>
+        <option value="deposit" data-i18n="history_filter_deposits">Deposits</option>
+        <option value="withdraw" data-i18n="history_filter_withdrawals">Withdrawals</option>
+       </select>
+      </div>
+      <div class="table-wrap">
+       <table>
+        <thead>
+         <tr>
+          <th data-i18n="th_user">Account</th>
+          <th data-i18n="history_type_deposit">Type</th>
+          <th data-i18n="history_amount_label">Amount</th>
+          <th data-i18n="history_method_label">Method</th>
+          <th data-i18n="history_status_pending">Status</th>
+          <th data-i18n="th_actions">Actions</th>
+         </tr>
+        </thead>
+        <tbody id="adminTransactionsRows"></tbody>
+       </table>
+      </div>
+     </div>
+
+     <!-- CUSTOMER SERVICE TAB -->
+     <div id="adminCsTab" class="hidden">
+      <div class="cs-layout">
+       <div class="cs-client-list">
+        <div class="cs-list-head">
+         <strong data-i18n="cs_users_heading">အသုံးပြုသူများ</strong>
+         <input id="csUserSearch" type="text" class="search-input" style="min-width:120px;padding:5px 8px;font-size:12px" data-i18n-placeholder="search_short_ph" placeholder="ရှာရန်..." oninput="renderAdminCsList()" />
+        </div>
+        <div id="adminCsThreads"></div>
+       </div>
+
+       <div class="cs-chat-pane">
+        <div class="cs-pane-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+         <strong id="adminCsActiveHeader" data-i18n="cs_select_user">စကားပြောမည့် အသုံးပြုသူကို ရွေးပါ</strong>
+         <span id="adminSideTypingIndicator" class="small muted"></span>
+        </div>
+        <div id="adminCsMessages" class="cs-messages"></div>
+
+        <div style="position:relative">
+         <div id="adminBankPickerBox" class="bank-picker-panel hidden"></div>
+         <div class="admin-cs-composer">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="toggleBankPicker('admin')" title="ဘဏ်ကဒ်" data-i18n="btn_bank_card">ဘဏ်ကဒ်</button>
+          <button type="button" class="support-attach-button admin-cs-photo-button" onclick="document.getElementById('adminCsPhotoInput').click()" data-i18n-aria-label="support_attach_photo" data-i18n-title="support_attach_photo" aria-label="Attach photo" title="Attach photo">
+           <svg class="outline-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 11.5 12.5 20a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" />
+           </svg>
+          </button>
+          <input id="adminCsPhotoInput" class="support-file-input" type="file" accept="image/*" aria-label="Attach photo" onchange="handleChatPhotoUpload(event, 'admin')" />
+          <span id="adminCsPhotoStatus" class="chat-photo-upload-status hidden" role="status" aria-live="polite"></span>
+          <textarea
+           id="adminCsInput"
+           class="admin-reply-textarea"
+           rows="1"
+           data-i18n-placeholder="admin_reply_ph"
+           placeholder="Reply as Trip Booking Support... (Enter to send, Shift+Enter for new line)"
+           onkeydown="handleComposerKeydown(event, 'admin')"
+           oninput="handleComposerTyping('admin', this)"
+          ></textarea>
+          <button type="button" class="btn btn-primary btn-sm" onclick="sendAdminCsMessage()" data-i18n="btn_send">ပို့မည်</button>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+
+     <!-- ADMIN BANK ACCOUNTS TAB -->
+     <div id="adminBanksTab" class="hidden">
+      <div class="section-head">
+       <div>
+        <h3 data-i18n="adm_tab_banks">ဘဏ်အကောင့်များ</h3>
+        <div class="small muted" data-i18n="adm_banks_sub">မြန်မာပြည်သုံး Pay / Bank အမျိုးအစားကို ရွေးပြီး အကောင့်အသစ်ထည့်ခြင်း၊ ပုံသေသတ်မှတ်ခြင်း၊ ဖျက်ခြင်း ပြုလုပ်နိုင်သည်။</div>
+       </div>
+      </div>
+
+      <div id="adminBankProviderGrid" class="bank-provider-grid"></div>
+
+      <div id="adminBankFormPanel" class="bank-entry-form-card hidden">
+       <div class="bank-form-head">
+        <strong id="adminBankFormTitle">အကောင့်အသစ်ထည့်ရန်</strong>
+        <span id="adminBankSelectedProviderBadge" class="count-badge"></span>
+       </div>
+
+       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div class="field" style="margin:0;min-width:140px">
+         <label>အမျိုးအစား</label>
+         <select id="admBankCategorySelect">
+          <option value="Pay">Pay</option>
+          <option value="Banking">Banking</option>
+         </select>
+        </div>
+        <div class="field" style="margin:0;flex:1;min-width:170px">
+         <label>အမည်</label>
+         <input id="admBankHolderInput" type="text" placeholder="အမည် ထည့်ပါ" />
+        </div>
+        <div class="field" style="margin:0;flex:1;min-width:170px">
+         <label>ဖုန်းနံပါတ်</label>
+         <input id="admBankNumberInput" type="text" placeholder="09xxxxxxxxx" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+         <button type="button" class="btn btn-primary btn-sm" onclick="saveAdminProviderBankAccount()">Save</button>
+         <button type="button" class="btn btn-secondary btn-sm" onclick="cancelAdminProviderBankForm()">Cancel</button>
+        </div>
+       </div>
+      </div>
+
+      <div id="adminBankErr" class="error-text"></div>
+
+      <div class="table-wrap" style="margin-top:12px">
+       <table>
+        <thead>
+         <tr>
+          <th>#</th>
+          <th>Pay / Bank</th>
+          <th>အမျိုးအစား</th>
+          <th>အမည်</th>
+          <th>ဖုန်းနံပါတ်</th>
+          <th>အခြေအနေ</th>
+          <th>လုပ်ဆောင်ချက်</th>
+         </tr>
+        </thead>
+        <tbody id="adminBankAccountsRows"></tbody>
+       </table>
+      </div>
+     </div>
+
+     <!-- ADMIN PROFIT TIERS TAB -->
+     <div id="adminTiersTab" class="hidden">
+      <div class="section-head">
+       <div>
+        <h3 data-i18n="adm_tab_tiers">Profit Tier Table ($100 – $5,000)</h3>
+        <div class="small muted" data-i18n="adm_tiers_sub">Staff-only table. Add or edit Principal (&ge; $100) and 30-Order Total Profit.</div>
+       </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px">
+       <div class="field" style="margin:0;min-width:160px">
+        <label data-i18n="lbl_principal">Principal ($)</label>
+        <input id="tierPrincipalInput" type="number" step="0.01" min="100" placeholder="e.g. 1200" />
+       </div>
+       <div class="field" style="margin:0;min-width:160px">
+        <label data-i18n="lbl_profit30">30-Order Profit ($)</label>
+        <input id="tierProfitInput" type="number" step="0.01" min="0" placeholder="e.g. 240" />
+       </div>
+       <button type="button" id="tierConfirmBtn" class="btn btn-primary btn-sm" onclick="confirmProfitTierEntry()" data-i18n="btn_confirm">Confirm</button>
+       <button type="button" id="tierCancelEditBtn" class="btn btn-secondary btn-sm hidden" onclick="cancelProfitTierEdit()" data-i18n="btn_cancel">Cancel</button>
+      </div>
+
+      <div id="adminTierErr" class="error-text"></div>
+
+      <div class="table-wrap">
+       <table>
+        <thead>
+         <tr>
+          <th>#</th>
+          <th data-i18n="lbl_principal">Principal ($)</th>
+          <th data-i18n="lbl_profit30">30-Order Profit ($)</th>
+          <th data-i18n="th_action">Action</th>
+         </tr>
+        </thead>
+        <tbody id="adminProfitTiersRows"></tbody>
+       </table>
+      </div>
+     </div>
+
+     <!-- HOTELS TAB -->
+     <div id="adminHotelsTab" class="hidden">
+      <div class="section-head">
+       <h3 data-i18n="adm_hotels_title">Hotels Catalog (Europe &amp; Asia · 489 Entries)</h3>
+       <input id="adminHotelSearch" type="text" class="search-input" data-i18n-placeholder="search_short_ph" placeholder="Search hotels..." oninput="renderAdminHotels()" />
+      </div>
+      <div class="table-wrap">
+       <table>
+        <thead>
+         <tr>
+          <th>ID</th>
+          <th data-i18n="th_name">Name</th>
+          <th data-i18n="th_location">Location</th>
+          <th data-i18n="th_stars">Stars</th>
+          <th data-i18n="th_price">Price</th>
+          <th data-i18n="th_view">View</th>
+         </tr>
+        </thead>
+        <tbody id="adminHotelsRows"></tbody>
+       </table>
+      </div>
+     </div>
+    </div>
+   </div>
+  </section>
+ </main>
+
+ <!-- Fixed Bottom Navigation with Monochrome Outline Icons -->
+ <nav class="bottom-nav" aria-label="Bottom Navigation">
+  <button type="button" class="active" onclick="showPage('homePage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+   </svg>
+   <span data-i18n="nav_home">Home</span>
+  </button>
+  <button type="button" onclick="showPage('financeTrendPage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <path d="M3 19h18M5 16l5-5 4 3 6-8" />
+    <path d="M16 6h4v4" />
+   </svg>
+   <span data-i18n="nav_finance">Finance Trend</span>
+  </button>
+  <button type="button" onclick="showPage('supportPage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+    <rect x="2" y="13" width="4" height="6" rx="2" />
+    <rect x="18" y="13" width="4" height="6" rx="2" />
+   </svg>
+   <span data-i18n="nav_service">Service</span>
+  </button>
+  <button type="button" onclick="showPage('bookingPage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <line x1="8" y1="9" x2="16" y2="9" />
+    <line x1="8" y1="13" x2="16" y2="13" />
+    <line x1="8" y1="17" x2="13" y2="17" />
+   </svg>
+   <span data-i18n="nav_task">Task</span>
+  </button>
+  <button type="button" onclick="showPage('historyPage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" />
+    <polyline points="12 7 12 12 15.5 14" />
+   </svg>
+   <span data-i18n="nav_history">History</span>
+  </button>
+  <button type="button" onclick="showPage('profilePage', this)">
+   <svg class="outline-icon" viewBox="0 0 24 24">
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" />
+   </svg>
+   <span data-i18n="nav_account">Account</span>
+  </button>
+ </nav>
+
+ <!-- AUTH MODAL -->
+ <div id="authModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 id="authTitle" data-i18n="btn_login">အကောင့်ဝင်ရန်</h3>
+    <button type="button" class="close-x" onclick="closeModal('authModal')">✕</button>
+   </div>
+
+   <div style="display:flex;gap:8px;margin-bottom:14px">
+    <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
+    <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
+   </div>
+
+   <form id="loginForm" novalidate onsubmit="event.preventDefault();loginUser();">
+    <div id="loginPhoneField" class="field auth-field">
+     <label for="loginPhone" data-i18n="lbl_phone">Phone</label>
+     <div class="auth-phone-input">
+      <select id="loginCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('login')"></select>
+      <input id="loginPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="username" oninput="clearAuthFieldError('loginPhoneField');updateRememberedLoginPhone()" aria-describedby="loginErr" />
+     </div>
+    </div>
+    <div id="loginPasswordField" class="field auth-field">
+     <label for="loginPassword" data-i18n="lbl_password">Password</label>
+     <input id="loginPassword" type="password" data-i18n-placeholder="password_placeholder" placeholder="Enter password" autocomplete="current-password" oninput="clearAuthFieldError('loginPasswordField')" aria-describedby="loginErr" />
+    </div>
+    <label class="auth-remember-row" for="loginRemember">
+     <input id="loginRemember" type="checkbox" onchange="updateRememberedLoginPhone('', true)" />
+     <span data-i18n="auth_remember_credentials">Remember phone and password</span>
+    </label>
+    <div id="loginErr" class="error-text"></div>
+    <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
+   </form>
+
+   <form id="registerForm" class="hidden" novalidate onsubmit="event.preventDefault();registerUser();">
+    <div id="regNameField" class="field auth-field">
+     <label for="regName" data-i18n="lbl_fullname">Full Name</label>
+     <input id="regName" type="text" data-i18n-placeholder="name_placeholder" placeholder="Enter full name" autocomplete="name" oninput="clearAuthFieldError('regNameField')" />
+    </div>
+    <div id="regPhoneField" class="field auth-field">
+     <label for="regPhone" data-i18n="lbl_phone">Phone</label>
+     <div class="auth-phone-input">
+      <select id="regCountryCode" class="country-code-select" aria-label="Country calling code" onchange="handlePhoneCountryChange('register')"></select>
+      <input id="regPhone" type="tel" inputmode="tel" data-i18n-placeholder="phone_number_placeholder" placeholder="Phone number" autocomplete="tel-national" oninput="clearAuthFieldError('regPhoneField')" aria-describedby="regErr" />
+    </div>
+    </div>
+    <div id="regPasswordField" class="field auth-field">
+     <label for="regPassword" data-i18n="lbl_password">Password</label>
+     <input id="regPassword" type="password" data-i18n-placeholder="password_create_placeholder" placeholder="Create password" autocomplete="new-password" minlength="6" oninput="clearAuthFieldError('regPasswordField')" aria-describedby="regErr" />
+    </div>
+    <div id="regInviteField" class="field auth-field">
+     <label for="regInvite" data-i18n="lbl_invite_code">Invite Code</label>
+     <input id="regInvite" type="text" data-i18n-placeholder="reg_invite_placeholder" placeholder="Enter invite code" autocomplete="off" oninput="clearAuthFieldError('regInviteField')" aria-describedby="regErr" />
+    </div>
+    <label id="regTermsField" class="auth-terms auth-field" for="regTerms">
+     <input id="regTerms" type="checkbox" onchange="clearAuthFieldError('regTermsField')" aria-describedby="regErr" />
+     <span data-i18n="auth_terms_agreement">ပလက်ဖောင်းစည်းမျဉ်းစည်းကမ်းကို လက်ခံသဘောတူသည်။</span>
+    </label>
+    <div id="regErr" class="error-text"></div>
+    <button type="submit" id="registerSubmitBtn" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
+   </form>
+  </div>
+ </div>
+
+ <!-- HOTEL DETAIL MODAL -->
+ <div id="hotelDetailModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 id="detailHotelTitle">Hotel</h3>
+    <button type="button" class="close-x" onclick="closeModal('hotelDetailModal')">✕</button>
+   </div>
+   <img id="detailHotelImg" alt="Hotel" style="width:100%;height:190px;object-fit:cover;border-radius:10px;margin-bottom:10px" />
+   <div id="detailHotelGoodReviews" class="hotel-good-reviews" style="margin-bottom:6px"></div>
+   <div id="detailHotelMeta" class="small muted" style="margin-bottom:8px"></div>
+   <p id="detailHotelDesc" class="small" style="line-height:1.5;margin-bottom:14px"></p>
+   <button type="button" id="detailBookNowBtn" class="btn btn-primary" style="width:100%" data-i18n="btn_book_now">Book Now</button>
+  </div>
+ </div>
+
+ <div id="hotelPhotoCreditsModal" class="modal-backdrop hidden">
+  <div class="modal-card photo-credits-modal" role="dialog" aria-modal="true" aria-labelledby="hotelPhotoCreditsTitle">
+   <div class="modal-header">
+    <h3 id="hotelPhotoCreditsTitle">Hotel photo credits</h3>
+    <button type="button" class="close-x" onclick="closeModal('hotelPhotoCreditsModal')">✕</button>
+   </div>
+   <div id="hotelPhotoCreditsList" class="photo-credits-list"></div>
+  </div>
+ </div>
+
+ <!-- CENTER ORDER MODAL -->
+ <div id="centerOrderModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 id="centerOrderTitle" data-i18n="order_modal_title">Booking Order</h3>
+    <button type="button" class="close-x" onclick="cancelCenterOrderModal(true)">✕</button>
+   </div>
+   <div id="centerOrderBody" style="line-height:1.55;font-size:14.5px;">
+    <img id="bookingModalHotelImg" src="" alt="Hotel" style="width:100%;height:170px;object-fit:cover;border-radius:10px;margin-bottom:10px;" />
+    <h4 id="bookingHotelName" style="margin:0 0 4px;"></h4>
+    <div id="bookingHotelLocation" class="small muted"></div>
+    <div id="bookingReviewCount" class="small muted" style="margin:4px 0 10px;"></div>
+    <div class="booking-summary-rows">
+     <div class="booking-summary-row"><span data-i18n="booking_amount_title">Booking amount</span><strong id="bookingHotelPrice">$0.00</strong></div>
+     <div class="booking-summary-row"><span data-i18n="booking_commission_title">Commission / Profit</span><strong id="bookingHotelCommission">$0.00</strong></div>
+     <div class="booking-summary-row"><span data-i18n="booking_negative_title">Negative dollar</span><strong id="bookingHotelNegativeAmount" class="booking-shortfall-badge">$0.00</strong></div>
+    </div>
+    <div id="bookingLuckyStatus" class="small" role="status" style="display:none;margin-bottom:10px;"></div>
+    <div id="bookingReviewFields">
+     <div data-i18n="booking_star_label" style="margin-bottom:6px;font-weight:700;">Star rating (1–5)</div>
+     <div id="bookingStarGroup" role="radiogroup" aria-label="Star rating" aria-describedby="bookingValidationWarning" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px;">
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(1)" aria-label="1 star" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(2)" aria-label="2 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(3)" aria-label="3 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(4)" aria-label="4 stars" aria-pressed="false">★</button>
+      <button type="button" class="btn btn-sm" onclick="setBookingStar(5)" aria-label="5 stars" aria-pressed="false">★</button>
+     </div>
+     <button id="bookingReviewToggle" type="button" class="btn btn-secondary" onclick="toggleBookingPresetList()" data-i18n="booking_good_reviews">Good reviews</button>
+     <div id="bookingPresetList" style="display:none;gap:6px;margin-top:8px;"></div>
+     <label for="bookingCommentInput" data-i18n="booking_comment_label" style="display:block;margin-top:10px;font-weight:700;">Review comment</label>
+     <textarea id="bookingCommentInput" rows="3" required data-i18n-placeholder="booking_comment_placeholder" placeholder="Choose a review or write your own" oninput="updateBookingComment(this.value)" aria-describedby="bookingValidationWarning"></textarea>
+     <div id="bookingValidationWarning" class="error-text" role="status" aria-live="polite"></div>
+    </div>
+   </div>
+   <div id="centerOrderErr" class="error-text"></div>
+   <div id="bookingProcessingState" class="small muted" role="status" aria-live="polite" style="display:none;margin-top:10px;"></div>
+   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+    <button type="button" class="btn btn-secondary" onclick="cancelCenterOrderModal()" data-i18n="btn_cancel">Cancel</button>
+    <button type="button" id="bookingConfirmButton" class="btn btn-success" onclick="submitCenterOrder()" data-i18n="booking_confirm_button" disabled>Confirm Booking</button>
+   </div>
+  </div>
+ </div>
+
+ <div id="bookingSuccessModal" class="modal-backdrop hidden">
+  <div class="modal-card booking-success-card" role="dialog" aria-modal="true" aria-labelledby="bookingSuccessTitle">
+   <div class="modal-header">
+    <h3 id="bookingSuccessTitle" data-i18n="booking_success_title">Congratulations!</h3>
+   </div>
+   <div id="bookingSuccessHotel" style="font-weight:700;margin-bottom:8px;"></div>
+   <div id="bookingSuccessOrder" class="small muted" style="margin-bottom:4px;"></div>
+   <div class="booking-summary-rows">
+    <div class="booking-summary-row"><span data-i18n="booking_amount_title">Booking amount</span><strong id="bookingSuccessBookingAmount">$0.00</strong></div>
+    <div class="booking-summary-row"><span data-i18n="booking_commission_title">Commission / Profit</span><strong id="bookingSuccessAmount">$0.00</strong></div>
+    <div class="booking-summary-row"><span data-i18n="booking_negative_title">Negative dollar</span><strong id="bookingSuccessNegative" class="booking-shortfall-badge">$0.00</strong></div>
+   </div>
+  </div>
+ </div>
+
+ <div id="bookingErrorModal" class="modal-backdrop hidden booking-modal-backdrop">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="bookingErrorTitle">
+   <div class="modal-header">
+    <h3 id="bookingErrorTitle" data-i18n="booking_error_title">Booking could not be saved</h3>
+   </div>
+   <p id="bookingErrorReason" class="small" role="alert"></p>
+   <p id="bookingErrorDetails" class="small muted" style="overflow-wrap:anywhere;"></p>
+   <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+    <button type="button" class="btn btn-success" onclick="retryBookingCommit()" data-i18n="booking_retry">Retry</button>
+   </div>
+  </div>
+ </div>
+
+ <!-- NEGATIVE LOCK MODAL -->
+ <div id="negativeLockModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 data-i18n="neg_notice_title">Negative Balance Notice</h3>
+    <button type="button" class="close-x" onclick="handleNegLockUnderstand()">✕</button>
+   </div>
+   <div id="negLockDetails" style="line-height:1.55;font-size:14.5px"></div>
+   <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px">
+    <button type="button" class="btn btn-secondary" onclick="handleNegLockUnderstand()" data-i18n="btn_understood">နားလည်ပါတယ်</button>
+    <button type="button" class="btn btn-primary" onclick="handleNegLockContinue()" data-i18n="btn_continue">ဆက်သွားမယ်</button>
+   </div>
+  </div>
+ </div>
+
+ <!-- DEPOSIT MODAL -->
+ <div id="depositModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 data-i18n="deposit_title">Deposit Funds</h3>
+    <button type="button" class="close-x" onclick="closeModal('depositModal')">✕</button>
+   </div>
+   <div class="field">
+    <label>Bank Account</label>
+    <div id="depositBankMode" class="tb-4g-mode-row">
+     <button type="button" class="tb-4g-mode-btn" data-mode="bound">ချိတ်ထားသောအကောင့်</button>
+     <button type="button" class="tb-4g-mode-btn" data-mode="temp">ယာယီအကောင့်</button>
+    </div>
+   </div>
+   <div class="field">
+    <label>Bank Type</label>
+    <select id="depositMethod" required>
+     <option value="">ဘဏ်အမျိုးအစား ရွေးပါ</option>
+     <option value="KBZ Pay">KBZ Pay</option>
+     <option value="Wave Pay">Wave Pay</option>
+     <option value="AYA Pay">AYA Pay</option>
+     <option value="CB Pay">CB Pay</option>
+     <option value="UAB Pay">UAB Pay</option>
+     <option value="KBZ Bank">KBZ Bank</option>
+     <option value="AYA Bank">AYA Bank</option>
+     <option value="CB Bank">CB Bank</option>
+     <option value="Yoma Bank">Yoma Bank</option>
+    </select>
+   </div>
+   <div class="field">
+    <label>Account Number</label>
+    <input id="depositAccountNumber" type="text" autocomplete="off" placeholder="Enter bank account number" required />
+   </div>
+   <div class="field">
+    <label>Amount (USD)</label>
+    <input id="depositAmount" type="number" step="0.01" min="1" placeholder="Enter amount" required />
+   </div>
+   <div id="depositErr" class="error-text"></div>
+   <button type="button" class="btn btn-success" style="width:100%" onclick="submitDeposit()" data-i18n="btn_confirm_deposit">Confirm Deposit</button>
+  </div>
+ </div>
+
+ <!-- WITHDRAW MODAL -->
+ <div id="withdrawModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 data-i18n="withdraw_title">Withdraw Funds</h3>
+    <button type="button" class="close-x" onclick="closeModal('withdrawModal')">✕</button>
+   </div>
+   <div class="field">
+    <label>Bank Account</label>
+    <div id="withdrawBankMode" class="tb-4g-mode-row">
+     <button type="button" class="tb-4g-mode-btn" data-mode="bound">ချိတ်ထားသောအကောင့်</button>
+     <button type="button" class="tb-4g-mode-btn" data-mode="temp">ယာယီအကောင့်</button>
+    </div>
+   </div>
+   <div class="field">
+    <label>Bank Type</label>
+    <select id="withdrawBankType" required>
+     <option value="">ဘဏ်အမျိုးအစား ရွေးပါ</option>
+     <option value="KBZ Pay">KBZ Pay</option>
+     <option value="Wave Pay">Wave Pay</option>
+     <option value="AYA Pay">AYA Pay</option>
+     <option value="CB Pay">CB Pay</option>
+     <option value="UAB Pay">UAB Pay</option>
+     <option value="KBZ Bank">KBZ Bank</option>
+     <option value="AYA Bank">AYA Bank</option>
+     <option value="CB Bank">CB Bank</option>
+     <option value="Yoma Bank">Yoma Bank</option>
+    </select>
+   </div>
+   <div class="field">
+    <label>Account Number</label>
+    <input id="withdrawAccountNumber" type="text" autocomplete="off" placeholder="Enter bank account number" required />
+   </div>
+   <div class="field">
+    <label>Amount (USD)</label>
+    <input id="withdrawAmount" type="number" step="0.01" min="1" placeholder="Enter amount" required />
+   </div>
+   <div id="withdrawErr" class="error-text"></div>
+   <button type="button" class="btn btn-primary" style="width:100%" onclick="submitWithdraw()" data-i18n="btn_submit_withdraw">Submit Withdrawal</button>
+  </div>
+ </div>
+
+ <!-- BIND BANK MODAL -->
+ <div id="bindBankModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+   <div class="modal-header">
+    <h3 data-i18n="bind_bank_title">Bind Bank Account</h3>
+    <button type="button" class="close-x" onclick="closeModal('bindBankModal')">✕</button>
+   </div>
+   <div class="field">
+    <label data-i18n="lbl_bank_wallet">Bank / Wallet Name</label>
+    <input id="bindBankName" type="text" placeholder="e.g. KBZ Pay / Wave Pay / KBZ Bank" />
+   </div>
+   <div class="field">
+    <label data-i18n="lbl_acc_holder">Account Holder Name</label>
+    <input id="bindAccountName" type="text" placeholder="Enter account holder name" />
+   </div>
+   <div class="field">
+    <label data-i18n="lbl_acc_num">Account Number / Phone</label>
+    <input id="bindAccountNumber" type="text" placeholder="Enter account number" />
+   </div>
+   <div id="bindBankErr" class="error-text"></div>
+   <button type="button" class="btn btn-primary" style="width:100%" onclick="submitBindBank()" data-i18n="btn_save_bank">Save Bank</button>
+  </div>
+ </div>
+
+ <!-- ACCOUNT INFO MODAL -->
+ <div id="accountInfoModal" class="modal-backdrop hidden">
+  <div class="modal-card wide-modal">
+   <div class="modal-header">
+    <h3 data-i18n="acc_info_modal_title">အသုံးပြုသူ အကောင့် အချက်အလက်များ</h3>
+    <button type="button" class="close-x" onclick="closeModal('accountInfoModal')">✕</button>
+   </div>
+   <div class="table-wrap">
+    <table>
+     <thead>
+      <tr>
+       <th>#</th>
+       <th data-i18n="th_user">အသုံးပြုသူ</th>
+       <th data-i18n="th_invite">Invite</th>
+       <th data-i18n="th_device">Device</th>
+       <th data-i18n="th_coords">Coordinates</th>
+       <th data-i18n="th_updated">Updated</th>
+       <th data-i18n="th_map">Map</th>
+      </tr>
+     </thead>
+     <tbody id="accountInfoModalRows"></tbody>
+    </table>
+   </div>
+  </div>
+ </div>
+
+ <!-- CENTER ROUNDED ALERT -->
+ <div id="centerRoundedAlert" class="center-rounded-alert hidden">
+  <div class="center-rounded-card">
+   <span id="centerRoundedStatusTag" class="center-rounded-badge is-ok">SUCCESS</span>
+   <div id="centerRoundedTitle" class="center-rounded-title"></div>
+   <div id="centerRoundedMessage" class="center-rounded-msg"></div>
+   <div class="center-rounded-actions">
+    <button type="button" id="centerRoundedOkButton" class="btn btn-primary btn-sm" onclick="closeCenterRoundedAlert()">OK</button>
+    <button type="button" id="centerRoundedContinueButton" class="btn btn-primary btn-sm hidden" onclick="continueTransactionToSupport()" data-i18n="btn_continue_to_cs">ဆက်သွားမည်</button>
+   </div>
+  </div>
+ </div>
+
+ <div id="platformDialog" class="platform-dialog-backdrop hidden" role="presentation" aria-hidden="true">
+  <section class="platform-dialog-card" role="dialog" aria-modal="true" aria-labelledby="platformDialogTitle" aria-describedby="platformDialogMessage" tabindex="-1">
+   <span id="platformDialogBadge" class="platform-dialog-badge hidden"></span>
+   <h2 id="platformDialogTitle" class="platform-dialog-title"></h2>
+   <p id="platformDialogMessage" class="platform-dialog-message"></p>
+   <div id="platformDialogInputWrap" class="platform-dialog-input-wrap hidden">
+    <input id="platformDialogInput" class="platform-dialog-input" type="text" />
+   </div>
+   <div class="platform-dialog-actions">
+    <button id="platformDialogCancel" type="button" class="btn btn-secondary">Cancel</button>
+    <button id="platformDialogConfirm" type="button" class="btn btn-primary platform-dialog-confirm">OK</button>
+   </div>
+  </section>
+ </div>
+ 
+
+
+
+ 
+ 
+
+ 
+ 
+
+ <div id="chatImageLightbox" class="chat-image-lightbox hidden" role="dialog" aria-modal="true" aria-label="Image preview" onclick="closeChatImageLightbox()">
+  <button type="button" class="chat-image-lightbox-close" onclick="closeChatImageLightbox(event)" data-i18n-aria-label="chat_image_close" aria-label="Close image preview">&times;</button>
+  <div class="chat-image-lightbox-content" onclick="event.stopPropagation()">
+   <img id="chatImageLightboxImage" alt="Chat image preview" />
+   <div class="chat-image-lightbox-actions">
+    <button type="button" onclick="copyChatImage()" data-i18n="chat_image_copy">Copy</button>
+    <button type="button" onclick="saveChatImage()" data-i18n="chat_image_save">Save</button>
+   </div>
+  </div>
+ </div>
+ <div id="chatImageContextMenu" class="chat-image-context-menu hidden" role="menu">
+  <button type="button" role="menuitem" onclick="saveChatImage()" data-i18n="chat_image_save">Save image</button>
+  <button type="button" role="menuitem" onclick="copyChatImage()" data-i18n="chat_image_copy">Copy image</button>
+ </div>
+
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
+ <script src="firebase-config.js"></script>
+ <script src="firebase-init.js"></script>
+ <script src="language-catalog.js"></script>
+ <script src="phone-country-metadata.js"></script>
+ <script src="language-translations.js"></script>
+ <script src="language-translation-bundle.js"></script>
+ <script src="hotel-photo-manifest.js"></script>
+ <script src="app.js"></script>
+ <script src="finance-terminal.js"></script>
+ <script src="firebase-sync.js"></script>
+ <script src="app-features.js"></script>
+ <script src="test-fixtures.js"></script>
+</body>
+</html>
+

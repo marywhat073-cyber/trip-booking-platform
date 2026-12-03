@@ -4,6 +4,8 @@
  window.TB_I18N_OVERRIDES = {
   en: {
    promo_sub: "Limited-time hotel offers. Browse the featured deals.",
+   app_download_unavailable_title: "Download unavailable",
+   app_download_unavailable_message: "The Android installer isn't available yet.",
    lbl_password: "Password",
    admin_login_title: "Operations Console Login",
    lbl_admin_phone: "Staff sign-in email",
@@ -284,6 +286,8 @@
   },
   my: {
    live_badge: "တိုက်ရိုက်",
+   app_download_unavailable_title: "ဒေါင်းလုဒ် မရနိုင်သေးပါ",
+   app_download_unavailable_message: "Android အက်ပ်ဖိုင် မရနိုင်သေးပါ။",
    new_msg_badge: "စာအသစ်",
    hero_title: "အဆင့်မြင့် တည်းခိုခန်းနှင့် ခရီးသွား ဘိုကင်",
    hero_sub: "ရွေးချယ်ထားသော တည်းခိုခန်းများကို ကြည့်ရှုပြီး နောက်ခရီးစဉ်ကို စီစဉ်ပါ။",
@@ -603,6 +607,8 @@
    vip_level_up: "VIP အဆင့် တက်သွားပါပြီ"
   },
   zh: {
+   app_download_unavailable_title: "暂无法下载",
+   app_download_unavailable_message: "Android 安装包暂不可用。",
    auth_remember_credentials: "记住手机号和密码",
    lbl_invite_code: "邀请码",
    reg_invite_placeholder: "请输入邀请码",

@@ -545,6 +545,8 @@ body {
  margin: 10px 0 4px;
 }
 .profile-actions .btn { min-width: 0; min-height: 38px; padding: 7px 9px; white-space: normal; }
+.profile-download-action { display: flex; justify-content: center; padding: 16px 0 8px; }
+.profile-download-action .btn { width: min(100%, 260px); }
 
 .suspended-banner {
  background: #cf222e; color: #fff; padding: 10px 16px;

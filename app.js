@@ -5816,6 +5816,42 @@ async function copyPlatformLink() {
  return true;
 }
 
+async function downloadPlatformApp() {
+ const button = document.getElementById("profileAppDownloadBtn");
+ if (button?.disabled) return false;
+ if (button) {
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+ }
+
+ try {
+  const downloadUrl = new URL("app-debug.apk", window.location.href);
+  const response = await fetch(downloadUrl.href, { method: "HEAD", cache: "no-store" });
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || /text\/html/i.test(contentType)) {
+   throw new Error(`APK download returned HTTP ${response.status}`);
+  }
+
+  const link = document.createElement("a");
+  link.href = downloadUrl.href;
+  link.download = "trip-booking.apk";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  return true;
+ } catch (error) {
+  console.warn("Trip Booking app download is unavailable:", error);
+  showCenterRoundedAlert(t("app_download_unavailable_title"), t("app_download_unavailable_message"), true);
+  return false;
+ } finally {
+  if (button) {
+   button.disabled = false;
+   button.removeAttribute("aria-busy");
+  }
+ }
+}
+
 function sendSupportMessage(messageText = "") {
  const user = getActiveUser();
  if (!user) {
