@@ -6505,9 +6505,18 @@ async function verifyAdminStep2() {
  }
  if (submitButton?.disabled) return;
  if (submitButton) submitButton.disabled = true;
+ let verificationTimeoutId;
  try {
   const verifyPin = window.TB_FIREBASE_FUNCTIONS.httpsCallable("verifyAdminSecondFactor");
-  const result = await verifyPin({ pin });
+  const verificationRequest = verifyPin({ pin });
+  const verificationTimeout = new Promise((resolve, reject) => {
+   verificationTimeoutId = setTimeout(() => {
+    const error = new Error("Admin second-factor verification timed out.");
+    error.code = "functions/unavailable";
+    reject(error);
+   }, 15000);
+  });
+  const result = await Promise.race([verificationRequest, verificationTimeout]);
   if (result.data?.verified !== true) {
    throw new Error("The server did not confirm the admin second factor.");
   }
@@ -6532,8 +6541,10 @@ async function verifyAdminStep2() {
   } else {
    if (errEl) errEl.textContent = t("signin_verification_unavailable");
   }
+ } finally {
+  if (verificationTimeoutId) clearTimeout(verificationTimeoutId);
+  if (submitButton) submitButton.disabled = false;
  }
- if (submitButton) submitButton.disabled = false;
 }
 
 async function cancelAdminLogin() {
