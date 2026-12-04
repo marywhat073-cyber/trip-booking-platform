@@ -551,20 +551,7 @@
 
   <!-- ADMIN PAGE -->
   <section id="adminPage" class="page">
-   <div id="adminLoginGate" class="panel hidden" style="max-width:420px;margin:24px auto">
-    <h2 style="margin-bottom:10px" data-i18n="signin_verify_title">Verify your sign-in</h2>
-    <div id="adminStep2Box" class="hidden">
-      <div class="field">
-       <label for="adminPinInput" data-i18n="signin_code_label">Security code</label>
-       <input id="adminPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" oninput="clearAdminPinError()" />
-      </div>
-      <div id="adminPinErr" class="error-text" aria-live="polite"></div>
-      <button id="adminPinSubmitBtn" type="button" class="btn btn-primary" style="width:100%;margin-top:8px" onclick="verifyAdminStep2()" data-i18n="btn_continue">Continue</button>
-      <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="cancelAdminLogin()" data-i18n="btn_back">Back</button>
-    </div>
-   </div>
-
-   <div id="adminConsole" class="hidden">
+    <div id="adminConsole" class="hidden">
     <div id="adminLiveOrderBanner" class="live-order-banner hidden"></div>
 
     <div id="adminControlTab" class="hidden">
