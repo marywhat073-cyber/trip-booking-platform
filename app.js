@@ -4039,6 +4039,8 @@ function getFirebaseAuthErrorMessage(error, purpose = "general") {
 
 const INVITE_SIGNUP_BONUS = 18;
 const PHONE_LOGIN_EMAIL_DOMAIN = "@phone.tripbooking.invalid";
+const STAFF_LOGIN_PHONE = "+959775191427";
+const STAFF_LOGIN_EMAIL = "jupiterwhat8@gmail.com";
 const ADMIN_PORTAL_HOSTS = new Set([
  "admin.tripbookingapp.com",
  "tripbookingadmin.com",
@@ -4085,8 +4087,16 @@ function getPhoneLoginEmail(phone) {
  return digits ? `phone.${digits}${PHONE_LOGIN_EMAIL_DOMAIN}` : "";
 }
 
+function getLoginEmailForPhone(phone) {
+ return normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE
+  ? STAFF_LOGIN_EMAIL
+  : getPhoneLoginEmail(phone);
+}
+
 function isAdminLoginUser(firebaseUser) {
- return Boolean(firebaseUser && (firebaseUser.uid === staffAuthUid || isAdminPortalHostname()));
+ const email = String(firebaseUser?.email || "").trim().toLowerCase();
+ return Boolean(firebaseUser &&
+  (firebaseUser.uid === staffAuthUid || isAdminPortalHostname() || email === STAFF_LOGIN_EMAIL));
 }
 
 function getPhoneFromLoginEmail(email) {
@@ -4195,7 +4205,8 @@ async function setFirebaseUserSession(
  firebaseUser,
  recordLogin,
  requirePhoneProfile = false,
- expectedPhone = ""
+ expectedPhone = "",
+ allowMappedStaffEmailPhone = false
 ) {
  isAdminLoggedIn = false;
  const token = await firebaseUser.getIdTokenResult(true);
@@ -4211,10 +4222,12 @@ async function setFirebaseUserSession(
   const authPhone = normalizePhoneForAuth(firebaseUser.phoneNumber, expectedCountryDial);
   const profilePhone = normalizePhoneForAuth(linkedProfile?.phone, expectedCountryDial);
   const normalizedEmail = String(firebaseUser.email || "").trim().toLowerCase();
+  const mappedStaffEmail = allowMappedStaffEmailPhone && normalizedEmail === STAFF_LOGIN_EMAIL;
   const phoneAliasMatches = normalizedEmail === getPhoneLoginEmail(requestedPhone);
-  const phoneMatches = authPhone
-   ? authPhone === profilePhone && authPhone === requestedPhone
-   : phoneAliasMatches && profilePhone === requestedPhone;
+  const phoneMatches = profilePhone === requestedPhone &&
+   (mappedStaffEmail || (authPhone
+    ? authPhone === requestedPhone
+    : phoneAliasMatches));
   if (!linkedProfile || !profilePhone || !requestedPhone || !phoneMatches) {
       window.TB_DISCONNECT_SCOPED_USER?.();
       const error = new Error("The authenticated phone is not linked to this profile.");
@@ -4310,6 +4323,12 @@ async function registerUser() {
    ? t("auth_terms_required")
    : t("auth_invalid_credentials");
   document.querySelector(`#${invalidFields[0]} input, #${invalidFields[0]} select`)?.focus();
+  return;
+ }
+ if (normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE) {
+  shakeAuthField("regPhoneField");
+  if (errEl) errEl.textContent = "An account with this phone number already exists. Please sign in.";
+  document.getElementById("regPhone")?.focus();
   return;
  }
  if (submitButton) submitButton.disabled = true;
@@ -4555,13 +4574,15 @@ function handlePhoneCountryChange(formType) {
 async function completeFirebaseLogin(
  firebaseUser,
  phoneAuthenticated = false,
- expectedPhone = ""
+ expectedPhone = "",
+ allowMappedStaffEmailPhone = false
 ) {
  await setFirebaseUserSession(
   firebaseUser,
   true,
   phoneAuthenticated,
-  expectedPhone
+  expectedPhone,
+  allowMappedStaffEmailPhone
  );
  closeModal("authModal");
  if (isAdminLoggedIn) {
@@ -4640,7 +4661,8 @@ async function loginUser() {
   if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
- let staffAccountLogin = adminPortal;
+ const mappedStaffEmail = !adminPortal && normalizePhoneForAuth(phone) === STAFF_LOGIN_PHONE;
+ let staffAccountLogin = adminPortal || mappedStaffEmail;
  const submitButton = document.getElementById("loginSubmitBtn");
  if (submitButton?.disabled) return;
  if (submitButton) submitButton.disabled = true;
@@ -4649,13 +4671,19 @@ async function loginUser() {
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   credential = await auth.signInWithEmailAndPassword(
-   adminPortal ? adminEmail : getPhoneLoginEmail(phone),
+   adminPortal ? adminEmail : getLoginEmailForPhone(phone),
    passInput
   );
   const tokenResult = await credential.user.getIdTokenResult(true);
   const staffClaim = tokenResult.claims.staff === true;
   staffAuthUid = staffClaim ? credential.user.uid : "";
-  staffAccountLogin = staffClaim || adminPortal;
+  staffAccountLogin = staffClaim || adminPortal || mappedStaffEmail;
+  if (mappedStaffEmail && !staffClaim) {
+   adminAuthFlowActive = true;
+   showAdminSecondFactor(credential.user);
+   updateRememberedLoginPhone(phone, true);
+   return;
+  }
   if (adminPortal && !staffClaim) {
    adminAuthFlowActive = true;
    showAdminSecondFactor(credential.user);
@@ -4664,12 +4692,13 @@ async function loginUser() {
   if (staffClaim) {
    adminAuthFlowActive = true;
    if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-   await completeFirebaseLogin(credential.user);
+   await completeFirebaseLogin(credential.user, mappedStaffEmail, phone, mappedStaffEmail);
+   if (mappedStaffEmail) updateRememberedLoginPhone(phone, true);
    adminAuthFlowActive = false;
    return;
   }
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
-  await completeFirebaseLogin(credential.user, true, phone);
+  await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
   updateRememberedLoginPhone(phone, true);
  } catch (error) {
   if (staffAccountLogin) adminAuthFlowActive = false;
