@@ -6,7 +6,9 @@
  const fxStatePath = "platform/fx";
  const FX_STATE_KEYS = [
   "liveRate", "fxMinBand", "fxMaxBand", "fxTicks",
-  "fxDropHoldUntil", "fxDropHoldRate", "fxManualOverride"
+  "fxDropHoldUntil", "fxDropHoldRate", "fxManualOverride", "fxMode",
+  "fxTrendStartRate", "fxTrendTargetRate", "fxTrendStartedAt", "fxTrendEndsAt",
+  "fxSpikeReturnRate"
  ];
  let preparedUid = "";
  let preparedStaff = false;
@@ -352,6 +354,12 @@
   const fxMaxBand = Number.isFinite(savedMaxBand) && savedMaxBand > fxMinBand && savedMaxBand <= 50000
    ? savedMaxBand
    : Math.max(Number(window.FX_MAX_BAND) || 4799, fxMinBand + 1);
+  const incomingTrendStart = Number(incoming.fxTrendStartRate);
+  const incomingTrendTarget = Number(incoming.fxTrendTargetRate);
+  const incomingSpikeReturn = Number(incoming.fxSpikeReturnRate);
+  const fxMode = ["simulation", "custom", "auto", "trend"].includes(incoming.fxMode)
+   ? incoming.fxMode
+   : incoming.fxManualOverride === true ? "custom" : "simulation";
   appState = {
    ...appState,
    liveRate,
@@ -359,8 +367,23 @@
    fxMaxBand,
    fxTicks: Array.isArray(incoming.fxTicks) ? incoming.fxTicks.slice(-75) : appState.fxTicks,
    fxDropHoldUntil: Number(incoming.fxDropHoldUntil) || 0,
-   fxDropHoldRate: incoming.fxDropHoldRate !== undefined ? incoming.fxDropHoldRate : null,
-   fxManualOverride: incoming.fxManualOverride === true
+   fxDropHoldRate: Number.isFinite(Number(incoming.fxDropHoldRate))
+    && Number(incoming.fxDropHoldRate) >= 100 && Number(incoming.fxDropHoldRate) <= 50000
+    ? Number(incoming.fxDropHoldRate)
+    : null,
+   fxManualOverride: incoming.fxManualOverride === true,
+   fxMode,
+   fxTrendStartRate: Number.isFinite(incomingTrendStart) && incomingTrendStart >= 100 && incomingTrendStart <= 50000
+    ? incomingTrendStart
+    : null,
+   fxTrendTargetRate: Number.isFinite(incomingTrendTarget) && incomingTrendTarget >= 100 && incomingTrendTarget <= 50000
+    ? incomingTrendTarget
+    : null,
+   fxTrendStartedAt: Math.max(0, Number(incoming.fxTrendStartedAt) || 0),
+   fxTrendEndsAt: Math.max(0, Number(incoming.fxTrendEndsAt) || 0),
+   fxSpikeReturnRate: Number.isFinite(incomingSpikeReturn) && incomingSpikeReturn >= 100 && incomingSpikeReturn <= 50000
+    ? incomingSpikeReturn
+    : null
   };
   window.FX_MIN_BAND = fxMinBand;
   window.FX_MAX_BAND = fxMaxBand;

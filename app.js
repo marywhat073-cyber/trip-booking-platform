@@ -1860,6 +1860,12 @@ investmentTable: [
   fxDropHoldUntil: 0,
   fxDropHoldRate: null,
   fxManualOverride: false,
+  fxMode: "simulation",
+  fxTrendStartRate: null,
+  fxTrendTargetRate: null,
+  fxTrendStartedAt: 0,
+  fxTrendEndsAt: 0,
+  fxSpikeReturnRate: null,
   demoMarket: {
    BTC: { name: "Bitcoin", symbol: "BTC", startPrice: 68000, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
    GOLD: { name: "Gold", symbol: "GOLD", startPrice: 2650, direction: "flat", changePercent: 0, startedAt: 0, endsAt: 0, roundId: "" },
@@ -1897,6 +1903,14 @@ let appState = (function loadInitialState() {
     fxTicks: Array.isArray(parsed.fxTicks) && parsed.fxTicks.length ? parsed.fxTicks : base.fxTicks,
     fxDropHoldUntil: Number(parsed.fxDropHoldUntil) || 0,
     fxDropHoldRate: parsed.fxDropHoldRate !== undefined ? parsed.fxDropHoldRate : null,
+    fxMode: ["simulation", "custom", "auto", "trend"].includes(parsed.fxMode)
+     ? parsed.fxMode
+     : parsed.fxManualOverride === true ? "custom" : "simulation",
+    fxTrendStartRate: Number(parsed.fxTrendStartRate) || null,
+    fxTrendTargetRate: Number(parsed.fxTrendTargetRate) || null,
+    fxTrendStartedAt: Number(parsed.fxTrendStartedAt) || 0,
+    fxTrendEndsAt: Number(parsed.fxTrendEndsAt) || 0,
+    fxSpikeReturnRate: Number(parsed.fxSpikeReturnRate) || null,
     typing: parsed.typing && typeof parsed.typing === "object" ? parsed.typing : {}
    };
   }
@@ -1916,6 +1930,9 @@ appState.fxMaxBand = Number.isFinite(Number(appState.fxMaxBand))
  ? Number(appState.fxMaxBand)
  : Math.max(FX_MAX_BAND, appState.fxMinBand + 1);
 appState.fxManualOverride = appState.fxManualOverride === true;
+appState.fxMode = ["simulation", "custom", "auto", "trend"].includes(appState.fxMode)
+ ? appState.fxMode
+ : appState.fxManualOverride ? "custom" : "simulation";
 window.FX_MIN_BAND = appState.fxMinBand;
 window.FX_MAX_BAND = appState.fxMaxBand;
 if (profitTiersMigrationPending) saveState();
@@ -2969,45 +2986,70 @@ function updateHeroBanner() {
 function pushFxTick() {
  if ((window.TB_SCOPED_FIREBASE_READY || window.TB_LEGACY_FIREBASE_SYNC_READY) && !isAdminLoggedIn) return;
  const now = Date.now();
- if (appState.fxManualOverride && Number(appState.fxDropHoldUntil) <= now) return;
  const prev = Number(appState.liveRate) || FX_BASE_RATE;
  const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
  const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
  let next = prev;
  let dir = "flat";
-
  const holdUntil = Number(appState.fxDropHoldUntil) || 0;
+ let forcePersist = false;
  if (holdUntil > now) {
-  const baseHold = Number(appState.fxDropHoldRate) || Math.max(low, 4490.95);
-  const micro = (Math.random() - 0.5) * 0.08;
-  next = Number(Math.max(low, Math.min(4490.99, baseHold + micro)).toFixed(2));
-  dir = next < prev ? "down" : next > prev ? "up" : "down";
+  next = Number(appState.fxDropHoldRate) || prev;
+  dir = next < prev ? "down" : next > prev ? "up" : "flat";
  } else {
-  if (appState.fxDropHoldUntil) {
+  if (holdUntil) {
+   const returnRate = Number(appState.fxSpikeReturnRate);
+   if (Number.isFinite(returnRate) && returnRate >= 100 && returnRate <= 50000) {
+    next = Number(returnRate.toFixed(2));
+    dir = next > prev ? "up" : next < prev ? "down" : "flat";
+   }
    appState.fxDropHoldUntil = 0;
    appState.fxDropHoldRate = null;
+   appState.fxSpikeReturnRate = null;
+   forcePersist = true;
   }
-  const modeRoll = Math.random();
-  let delta = 0;
-  if (modeRoll < 0.14 && prev > low + 1) {
-   const cents = (91 + Math.floor(Math.random() * 9)) / 100;
-   const targetDrop = Math.max(low, Math.min(prev - 0.5, 4490 + cents));
-   delta = targetDrop - prev;
-  } else if (modeRoll > 0.84 && prev < high - 5) {
-   const jumpSpan = Math.min(high - prev, 18 + Math.random() * 48);
-   delta = (0.35 + Math.random() * 0.65) * jumpSpan;
-  } else {
-   const irregularWave = Math.sin(now * 0.0017) * 9 + Math.cos(now * 0.0041) * 7;
-   delta = irregularWave + (Math.random() - 0.49) * 14;
+  const mode = ["simulation", "custom", "auto", "trend"].includes(appState.fxMode)
+   ? appState.fxMode
+   : appState.fxManualOverride ? "custom" : "simulation";
+  if (mode === "trend") {
+   const startRate = Number(appState.fxTrendStartRate) || prev;
+   const targetRate = Number(appState.fxTrendTargetRate) || prev;
+   const startedAt = Number(appState.fxTrendStartedAt) || now;
+   const endsAt = Number(appState.fxTrendEndsAt) || now;
+   const progress = Math.max(0, Math.min(1, (now - startedAt) / Math.max(1, endsAt - startedAt)));
+   next = Number((startRate + (targetRate - startRate) * progress).toFixed(2));
+   dir = next > prev ? "up" : next < prev ? "down" : "flat";
+   if (now >= endsAt) {
+    next = Number(targetRate.toFixed(2));
+    appState.fxMode = "custom";
+    appState.fxManualOverride = true;
+    appState.fxTrendStartedAt = 0;
+    appState.fxTrendEndsAt = 0;
+    forcePersist = true;
+   }
+  } else if (mode === "simulation") {
+   const modeRoll = Math.random();
+   let delta = 0;
+   if (modeRoll < 0.14 && prev > low + 1) {
+    const cents = (91 + Math.floor(Math.random() * 9)) / 100;
+    const targetDrop = Math.max(low, Math.min(prev - 0.5, 4490 + cents));
+    delta = targetDrop - prev;
+   } else if (modeRoll > 0.84 && prev < high - 5) {
+    const jumpSpan = Math.min(high - prev, 18 + Math.random() * 48);
+    delta = (0.35 + Math.random() * 0.65) * jumpSpan;
+   } else {
+    const irregularWave = Math.sin(now * 0.0017) * 9 + Math.cos(now * 0.0041) * 7;
+    delta = irregularWave + (Math.random() - 0.49) * 14;
+   }
+   next = Number(Math.max(low, Math.min(high, prev + delta)).toFixed(2));
+   dir = next > prev ? "up" : next < prev ? "down" : "flat";
   }
-  next = Number(Math.max(low, Math.min(high, prev + delta)).toFixed(2));
-  dir = next > prev ? "up" : next < prev ? "down" : (Math.random() >= 0.5 ? "up" : "down");
  }
 
  appState.liveRate = next;
- appState.fxTicks.push({ ts: now, rate: next, dir });
- if (appState.fxTicks.length > 75) {
-  appState.fxTicks.shift();
+ if (next !== prev) {
+  appState.fxTicks.push({ ts: now, rate: next, dir });
+  if (appState.fxTicks.length > 75) appState.fxTicks.shift();
  }
  if (fxSeriesCache["1W"]?.length) {
   fxSeriesCache["1W"][fxSeriesCache["1W"].length - 1] = { ts: now, rate: next, dir };
@@ -3023,7 +3065,8 @@ function pushFxTick() {
  }
 
  updateDropHoldBanner();
- if (now - lastFxPersistAt >= FX_PERSIST_INTERVAL_MS) {
+ updateFxModeControls();
+ if (forcePersist || now - lastFxPersistAt >= FX_PERSIST_INTERVAL_MS) {
   lastFxPersistAt = now;
   saveState();
  }
@@ -3032,8 +3075,21 @@ function pushFxTick() {
 }
 
 function updateFxDisplay() {
- if (window.TB_FINANCE_TERMINAL) {
-  window.TB_FINANCE_TERMINAL.update();
+ const terminal = window.TB_FINANCE_TERMINAL;
+ const admStat = document.getElementById("statLiveFxRate");
+ const admSum = document.getElementById("adminDollarSummaryText");
+ const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
+ const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
+ const updateAdminRateSummary = () => {
+  const usdRate = Number(appState.liveRate) || FX_BASE_RATE;
+  if (admStat) admStat.textContent = usdRate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (admSum) admSum.textContent = `ဒီနေ့ဒေါ်လာ: ${formatMmk(usdRate)} · အကျဈေး: ${low} · အတက်ဈေး: ${high}`;
+ };
+ if (terminal) {
+  terminal.updateExchangeRate?.(Number(appState.liveRate) || FX_BASE_RATE);
+  terminal.update();
+  updateAdminRateSummary();
+  updateFxModeControls();
   return;
  }
  const asset = getFinanceChartAsset();
@@ -3058,11 +3114,7 @@ function updateFxDisplay() {
  const badge = document.getElementById("fxChangeBadge");
  const chartTitle = document.getElementById("fxChartTitle");
  const chartSub = document.getElementById("fxChartSub");
- const admStat = document.getElementById("statLiveFxRate");
- const admSum = document.getElementById("adminDollarSummaryText");
  const formulaEl = document.getElementById("fxFormulaReadout");
- const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
- const high = Number(window.FX_MAX_BAND || FX_MAX_BAND);
  const assetLabel = assetLabels[asset];
 
  if (heroLbl) heroLbl.textContent = assetLabel;
@@ -3077,16 +3129,177 @@ function updateFxDisplay() {
  }
  if (chartTitle) chartTitle.textContent = t(chartTitleKeys[asset]);
  if (chartSub) chartSub.textContent = t("fx_chart_sub");
- if (admStat) {
-  admStat.textContent = (Number(appState.liveRate) || FX_BASE_RATE).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
- }
- if (admSum) {
-  const usdRate = Number(appState.liveRate) || FX_BASE_RATE;
-  admSum.textContent = `ဒီနေ့ဒေါ်လာ: ${formatMmk(usdRate)} · အကျဈေး: ${low} · အတက်ဈေး: ${high}`;
- }
+ updateAdminRateSummary();
+ updateFxModeControls();
  if (formulaEl) {
   formulaEl.textContent = t("finance_market_notice");
  }
+}
+
+function updateFxModeControls(message = "") {
+ const button = document.getElementById("adminFxAutoButton");
+ const status = document.getElementById("adminFxModeStatus");
+ const mode = ["simulation", "custom", "auto", "trend"].includes(appState.fxMode)
+  ? appState.fxMode
+  : appState.fxManualOverride ? "custom" : "simulation";
+ if (button) {
+  const active = mode === "auto";
+  button.setAttribute("aria-pressed", String(active));
+  button.classList.toggle("btn-primary", active);
+  button.classList.toggle("btn-secondary", !active);
+ }
+ if (status) {
+  status.textContent = message || ({
+   auto: "Auto reference rate · USD/MMK",
+   custom: "Custom rate active",
+   trend: "Timed rate trend active",
+   simulation: "Platform simulation active"
+  })[mode];
+ }
+}
+
+async function fetchUsdMmkRate() {
+ const controller = new AbortController();
+ const timeout = setTimeout(() => controller.abort(), 10000);
+ try {
+  const response = await fetch("https://open.er-api.com/v6/latest/USD", {
+   cache: "no-store",
+   headers: { Accept: "application/json" },
+   signal: controller.signal
+  });
+  if (!response.ok) throw new Error(`Exchange-rate service returned ${response.status}.`);
+  const data = await response.json();
+  const rate = Number(data?.rates?.MMK);
+  if (data?.result !== "success" || !Number.isFinite(rate) || rate < 100 || rate > 50000) {
+   throw new Error("Exchange-rate service returned an invalid USD/MMK rate.");
+  }
+  return Number(rate.toFixed(2));
+ } finally {
+  clearTimeout(timeout);
+ }
+}
+
+async function refreshAutoFxRate() {
+ if (!isAdminLoggedIn || appState.fxMode !== "auto" || autoFxRequestInFlight
+  || Number(appState.fxDropHoldUntil) > Date.now()) return false;
+ autoFxRequestInFlight = true;
+ try {
+  const rate = await fetchUsdMmkRate();
+  if (!isAdminLoggedIn || appState.fxMode !== "auto"
+   || Number(appState.fxDropHoldUntil) > Date.now()) return false;
+  const current = Number(appState.liveRate) || FX_BASE_RATE;
+  if (rate === current) {
+   updateFxModeControls(`Auto reference rate · ${formatMmk(rate)}`);
+   return true;
+  }
+  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+  ticks.push({ ts: Date.now(), rate, dir: rate > current ? "up" : "down" });
+  if (ticks.length > 75) ticks.shift();
+  const saved = await commitAdminFxSettings({
+   liveRate: rate,
+   fxTicks: ticks,
+   fxMode: "auto",
+   fxManualOverride: false
+  }, "Auto rate updated", `USD/MMK reference rate: ${formatMmk(rate)}`, { silent: true });
+  updateFxModeControls(saved
+   ? `Auto reference rate · ${formatMmk(rate)}`
+   : `Auto rate save failed · using saved ${formatMmk(current)}`);
+  return saved;
+ } catch (error) {
+  console.warn("Could not refresh the USD/MMK reference rate; keeping the saved rate:", error);
+  updateFxModeControls(`Auto rate unavailable · using saved ${formatMmk(Number(appState.liveRate) || FX_BASE_RATE)}`);
+  return false;
+ } finally {
+  autoFxRequestInFlight = false;
+ }
+}
+
+function startAutoFxPolling() {
+ if (autoFxPollTimer) clearInterval(autoFxPollTimer);
+ if (!isAdminLoggedIn || appState.fxMode !== "auto") {
+  autoFxPollTimer = null;
+  return;
+ }
+ void refreshAutoFxRate();
+ autoFxPollTimer = setInterval(() => {
+  void refreshAutoFxRate();
+ }, 60 * 60 * 1000);
+}
+
+async function enableAutoFxRate() {
+ if (!isAdminLoggedIn) {
+  showCenterRoundedAlert("Auto rate unavailable", "Staff sign-in is required to change the exchange-rate mode.", true);
+  return false;
+ }
+ const now = Date.now();
+ const spikeActive = Number(appState.fxDropHoldUntil) > now;
+ const savedRate = Number(spikeActive ? appState.fxSpikeReturnRate : appState.liveRate) || FX_BASE_RATE;
+ const previousRate = Number(appState.liveRate) || FX_BASE_RATE;
+ const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+ if (savedRate !== previousRate) {
+  ticks.push({ ts: now, rate: savedRate, dir: savedRate > previousRate ? "up" : "down" });
+  if (ticks.length > 75) ticks.shift();
+ }
+ const applied = await commitAdminFxSettings({
+  liveRate: savedRate,
+  fxTicks: ticks,
+  fxMode: "auto",
+  fxManualOverride: false,
+  fxDropHoldUntil: 0,
+  fxDropHoldRate: null,
+  fxSpikeReturnRate: null,
+  fxTrendStartRate: null,
+  fxTrendTargetRate: null,
+  fxTrendStartedAt: 0,
+  fxTrendEndsAt: 0
+ }, "Auto rate enabled", "USD/MMK will use the public reference rate; the saved rate remains in use if the feed is unavailable.", { silent: true });
+ if (!applied) return false;
+ return true;
+}
+
+async function applyAdminFxTrend() {
+ if (!isAdminLoggedIn) {
+  showCenterRoundedAlert("Rate update failed", "Staff sign-in is required to change the platform rate.", true);
+  return false;
+ }
+ const duration = Number(document.getElementById("adminFxTrendDuration")?.value);
+ const direction = document.getElementById("adminFxTrendDirection")?.value;
+ if (![3000, 600000, 3600000].includes(duration) || !["up", "down"].includes(direction)) {
+  showCenterRoundedAlert("Invalid rate trend", "Choose a supported duration and direction.", true);
+  return false;
+ }
+ const now = Date.now();
+ const spikeActive = Number(appState.fxDropHoldUntil) > now;
+ const startRate = Number(spikeActive ? appState.fxSpikeReturnRate : appState.liveRate) || FX_BASE_RATE;
+ const step = Math.max(1, startRate * 0.0025);
+ const targetRate = Number((direction === "up"
+  ? Math.min(50000, startRate + step)
+  : Math.max(100, startRate - step)).toFixed(2));
+ if (targetRate === startRate) {
+  showCenterRoundedAlert("Rate trend unavailable", "The rate is already at its supported limit in that direction.", true);
+  return false;
+ }
+ const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+ ticks.push({ ts: now, rate: startRate, dir: "flat" });
+ if (ticks.length > 75) ticks.shift();
+ const saved = await commitAdminFxSettings({
+  liveRate: startRate,
+  fxMode: "trend",
+  fxManualOverride: false,
+  fxTrendStartRate: startRate,
+  fxTrendTargetRate: targetRate,
+  fxTrendStartedAt: now,
+  fxTrendEndsAt: now + duration,
+  fxDropHoldUntil: 0,
+  fxDropHoldRate: null,
+  fxSpikeReturnRate: null,
+  fxTicks: ticks
+ }, "Timed rate trend started", `${direction === "up" ? "Up" : "Down"} trend: ${formatMmk(startRate)} → ${formatMmk(targetRate)}.`);
+ if (saved) {
+  updateFxModeControls();
+  setTimeout(() => pushFxTick(), duration + 100);
+ }
+ return saved;
 }
 
 function updateScrubReadout(points, idx) {
@@ -3323,6 +3536,8 @@ let editingProfitTierIndex = null;
 let toastHideTimer = null;
 let regToastHideTimer = null;
 let dropHoldCountdownTimer = null;
+let autoFxPollTimer = null;
+let autoFxRequestInFlight = false;
 
 function nowTimeStr() {
  const d = new Date();
@@ -4336,11 +4551,18 @@ async function completeFirebaseLogin(
  );
  closeModal("authModal");
  if (isAdminLoggedIn) {
-  showPage("adminPage");
-  syncAdminVisibility();
-  renderAdminAll();
+  focusAdminUsersTable();
  }
  playPlatformSound("login");
+}
+
+function focusAdminUsersTable() {
+ closeModal("authModal");
+ showPage("adminPage");
+ syncAdminVisibility();
+ renderAdminAll();
+ switchAdminTab("users");
+ startAutoFxPolling();
 }
 
 function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = false) {
@@ -6518,9 +6740,7 @@ async function verifyAdminStep2() {
  pendingAdminAuthUser = null;
  adminAuthFlowActive = false;
  closeModal("authModal");
- showPage("adminPage");
- syncAdminVisibility();
- renderAdminAll();
+ focusAdminUsersTable();
 }
 
 async function cancelAdminLogin() {
@@ -6592,6 +6812,7 @@ async function logoutAdmin() {
   console.warn("Could not clear the staff session:", error);
  }
  isAdminLoggedIn = false;
+ startAutoFxPolling();
  pendingAdminAuthUser = null;
  adminAuthFlowActive = false;
  document.getElementById("adminStep2Box")?.classList.add("hidden");
@@ -6736,7 +6957,7 @@ function toggleAdminDollarEditor() {
  box?.classList.toggle("hidden");
 }
 
-async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
+async function commitAdminFxSettings(nextValues, successTitle, successMessage, options = {}) {
   if (!isAdminLoggedIn) {
     showCenterRoundedAlert("Rate update failed", "Staff sign-in is required to update the platform rate.", true);
     return false;
@@ -6750,6 +6971,12 @@ async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
     fxDropHoldUntil: appState.fxDropHoldUntil,
     fxDropHoldRate: appState.fxDropHoldRate,
     fxManualOverride: appState.fxManualOverride,
+    fxMode: appState.fxMode,
+    fxTrendStartRate: appState.fxTrendStartRate,
+    fxTrendTargetRate: appState.fxTrendTargetRate,
+    fxTrendStartedAt: appState.fxTrendStartedAt,
+    fxTrendEndsAt: appState.fxTrendEndsAt,
+    fxSpikeReturnRate: appState.fxSpikeReturnRate,
     windowMinBand: Number(window.FX_MIN_BAND || FX_MIN_BAND),
     windowMaxBand: Number(window.FX_MAX_BAND || FX_MAX_BAND)
   };
@@ -6784,7 +7011,8 @@ async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
     }
     lastFxPersistAt = Date.now();
     refreshRateUI();
-    showCenterRoundedAlert(successTitle, successMessage);
+    startAutoFxPolling();
+    if (!options.silent) showCenterRoundedAlert(successTitle, successMessage);
     return true;
   } catch (error) {
     appState.liveRate = previous.liveRate;
@@ -6794,6 +7022,12 @@ async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
     appState.fxDropHoldUntil = previous.fxDropHoldUntil;
     appState.fxDropHoldRate = previous.fxDropHoldRate;
     appState.fxManualOverride = previous.fxManualOverride;
+    appState.fxMode = previous.fxMode;
+    appState.fxTrendStartRate = previous.fxTrendStartRate;
+    appState.fxTrendTargetRate = previous.fxTrendTargetRate;
+    appState.fxTrendStartedAt = previous.fxTrendStartedAt;
+    appState.fxTrendEndsAt = previous.fxTrendEndsAt;
+    appState.fxSpikeReturnRate = previous.fxSpikeReturnRate;
     window.FX_MIN_BAND = previous.windowMinBand;
     window.FX_MAX_BAND = previous.windowMaxBand;
     const rollbackSaved = saveState();
@@ -6817,6 +7051,10 @@ async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
      rollbackSyncFailed = true;
     }
     if (handleAdminPermissionDenied(error)) return false;
+    if (options.silent) {
+     console.error("Could not save the exchange-rate setting:", error);
+     return false;
+    }
     const errorMessage = formatPlatformOperationError(error);
     const rollbackMessage = rollbackSyncFailed
      ? "\nThe previous rate could not be confirmed on Firebase; check the live platform state before retrying."
@@ -6859,7 +7097,13 @@ async function commitDollarBandInputs(successTitle) {
     fxTicks: ticks,
     fxDropHoldUntil: 0,
     fxDropHoldRate: null,
-    fxManualOverride: true
+    fxManualOverride: true,
+    fxMode: "custom",
+    fxTrendStartRate: null,
+    fxTrendTargetRate: null,
+    fxTrendStartedAt: 0,
+    fxTrendEndsAt: 0,
+    fxSpikeReturnRate: null
   }, successTitle, `Platform rate: ${formatMmk(roundedRate)} · Band: ${lowVal.toFixed(2)}–${highVal.toFixed(2)}`);
 }
 
@@ -6897,27 +7141,49 @@ async function adminUpdateLiveRate() {
     fxTicks: ticks,
     fxDropHoldUntil: 0,
     fxDropHoldRate: null,
-    fxManualOverride: true
+    fxManualOverride: true,
+    fxMode: "custom",
+    fxTrendStartRate: null,
+    fxTrendTargetRate: null,
+    fxTrendStartedAt: 0,
+    fxTrendEndsAt: 0,
+    fxSpikeReturnRate: null
   }, "Rate Updated", `ဒီနေ့ဒေါ်လာ: ${formatMmk(roundedRate)}`);
   if (updated) inp.value = "";
   return updated;
 }
 
-async function triggerOneMinuteDropHold() {
+async function triggerOneMinuteDropHold(direction = "down") {
+ if (!["up", "down"].includes(direction)) return false;
  const now = Date.now();
- const low = Number(window.FX_MIN_BAND || FX_MIN_BAND);
- const cents = (91 + Math.floor(Math.random() * 9)) / 100;
- const holdRate = Number(Math.max(low, 4490 + cents).toFixed(2));
+ const currentRate = Number(Number(appState.fxDropHoldUntil) > now
+  ? appState.fxSpikeReturnRate
+  : appState.liveRate) || FX_BASE_RATE;
+ const change = Math.max(1, currentRate * 0.01);
+ const holdRate = Number((direction === "up"
+  ? Math.min(50000, currentRate + change)
+  : Math.max(100, currentRate - change)).toFixed(2));
+ if (holdRate === currentRate) {
+  showCenterRoundedAlert("Rate spike unavailable", "The rate is already at its supported limit in that direction.", true);
+  return false;
+ }
+ const returningMode = appState.fxMode === "trend" ? "custom" : appState.fxMode;
  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
- ticks.push({ ts: now, rate: holdRate, dir: "down" });
+ ticks.push({ ts: now, rate: holdRate, dir: direction });
  if (ticks.length > 75) ticks.shift();
  return commitAdminFxSettings({
   liveRate: holdRate,
   fxTicks: ticks,
   fxDropHoldUntil: now + 60 * 1000,
   fxDropHoldRate: holdRate,
-  fxManualOverride: false
- }, "1-minute rate hold started", `The platform rate is synchronized near ${formatMmk(holdRate)} for one minute.`);
+  fxSpikeReturnRate: currentRate,
+  fxMode: returningMode,
+  fxManualOverride: returningMode === "custom",
+  fxTrendStartRate: null,
+  fxTrendTargetRate: null,
+  fxTrendStartedAt: 0,
+  fxTrendEndsAt: 0
+ }, `1-minute ${direction} spike started`, `The platform rate is held at ${formatMmk(holdRate)} for one minute, then returns to the previous mode.`);
 }
 
 function updateDropHoldBanner() {
@@ -6928,17 +7194,40 @@ function updateDropHoldBanner() {
   const sec = Math.ceil(remMs / 1000);
   const r = Number(appState.fxDropHoldRate || appState.liveRate).toFixed(2);
   statusEl.classList.remove("hidden");
-  statusEl.textContent = `၁ မိနစ် ထိုးကျထားမှု လုပ်ဆောင်နေသည် · ကျန်ချိန် ${sec}s · ဈေးနှုန်း ${r} MMK`;
+  const direction = Number(appState.fxDropHoldRate) >= Number(appState.fxSpikeReturnRate) ? "ထိုးတက်" : "ထိုးကျ";
+  statusEl.textContent = `၁ မိနစ် ${direction} လုပ်ဆောင်နေသည် · ကျန်ချိန် ${sec}s · ဈေးနှုန်း ${r} MMK`;
  } else {
   statusEl.classList.add("hidden");
   statusEl.textContent = "";
  }
 }
 
-function handleReeschAdmin() {
- saveState();
- renderAdminAll();
- showCenterRoundedAlert("Refreshed", "Operations console data synchronized.");
+async function handleReeschAdmin() {
+ if (!isAdminLoggedIn) return;
+ const authUser = window.TB_FIREBASE_AUTH?.currentUser;
+ try {
+  if (window.TB_SCOPED_FIREBASE_READY && authUser
+   && typeof window.TB_PREPARE_SCOPED_USER === "function") {
+   const tokenResult = await authUser.getIdTokenResult(true);
+   if (tokenResult.claims.staff !== true) {
+    throw new Error("The current sign-in token does not have the staff claim.");
+   }
+   const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+   if (typeof flush !== "function" || await flush() !== true) {
+    throw new Error("Pending admin changes could not be synchronized before refresh.");
+   }
+   await window.TB_PREPARE_SCOPED_USER(authUser);
+  }
+  if (!appState.users.some((user) => user.id === activeAdminCsUserId)) {
+   activeAdminCsUserId = "";
+  }
+  syncAllUI();
+  focusAdminUsersTable();
+  showPlatformToast("Refreshed", "Admin table data synchronized.");
+ } catch (error) {
+  if (handleAdminPermissionDenied(error)) return;
+  showCenterRoundedAlert("Refresh failed", formatPlatformOperationError(error), true);
+ }
 }
 
 function saveAllAdminChanges() {
@@ -7812,10 +8101,11 @@ function renderAdminCsList() {
   !q || (u.name || "").toLowerCase().includes(q) || (u.phone || "").toLowerCase().includes(q)
  );
  if (!users.length) {
+  activeAdminCsUserId = "";
   wrap.innerHTML = `<div class="small muted" style="padding:12px">No users found.</div>`;
   return;
  }
- if (!activeAdminCsUserId && users[0]) activeAdminCsUserId = users[0].id;
+ if (!users.some((user) => user.id === activeAdminCsUserId)) activeAdminCsUserId = users[0].id;
  wrap.innerHTML = users.map((u) => `
   <div class="cs-thread-item ${u.id === activeAdminCsUserId ? "active" : ""}" onclick="selectAdminCsUser('${u.id}')">
    <div>
@@ -8471,6 +8761,9 @@ function syncAllUI() {
   ? Number(rate.toFixed(2))
   : FX_BASE_RATE;
  appState.fxManualOverride = appState.fxManualOverride === true;
+ appState.fxMode = ["simulation", "custom", "auto", "trend"].includes(appState.fxMode)
+  ? appState.fxMode
+  : appState.fxManualOverride ? "custom" : "simulation";
  const minBand = Number(appState.fxMinBand);
  const maxBand = Number(appState.fxMaxBand);
  if (Number.isFinite(minBand) && minBand >= 100 && minBand < 50000) {
@@ -8546,9 +8839,8 @@ document.addEventListener("DOMContentLoaded", () => {
               await setFirebaseUserSession(firebaseUser, false);
               pendingAdminAuthUser = null;
               adminAuthFlowActive = false;
-              showPage("adminPage");
-              syncAdminVisibility();
-              renderAdminAll();
+              focusAdminUsersTable();
+              syncAllUI();
             } else {
               showAdminSecondFactor(firebaseUser);
             }
@@ -8577,6 +8869,7 @@ document.addEventListener("DOMContentLoaded", () => {
         pendingAdminAuthUser = null;
         adminAuthFlowActive = false;
         isAdminLoggedIn = false;
+        startAutoFxPolling();
         document.getElementById("adminStep2Box")?.classList.add("hidden");
         syncAdminVisibility();
         window.TB_DISCONNECT_SCOPED_USER?.();

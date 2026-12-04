@@ -4,6 +4,7 @@
  const ASSETS = {
   BTC: { name: "Bitcoin", symbol: "BTC", initial: 68000, decimals: 2, step: 0.001, amount: 0.001, lotSize: 1, unitKey: "finance_unit_btc", spreadBps: 2 },
   GOLD: { name: "Gold", symbol: "GOLD", initial: 2650, decimals: 2, step: 0.01, amount: 0.01, lotSize: 100, unitKey: "finance_unit_oz", spreadBps: 3 },
+  USD: { name: "US Dollar / Myanmar Kyat", symbol: "USD/MMK", initial: 4500, decimals: 2, step: 1, amount: 1, lotSize: 1, unitKey: "finance_unit_usd", spreadBps: 0 },
   EURUSD: { name: "Euro / US Dollar", symbol: "EUR/USD", initial: 1.085, decimals: 5, step: 1, amount: 100, lotSize: 100000, unitKey: "finance_unit_eur", spreadBps: 2 },
   USDJPY: { name: "US Dollar / Japanese Yen", symbol: "USD/JPY", initial: 149.5, decimals: 3, step: 1, amount: 100, lotSize: 100000, unitKey: "finance_unit_usd", spreadBps: 3 },
   GBPUSD: { name: "British Pound / US Dollar", symbol: "GBP/USD", initial: 1.275, decimals: 5, step: 1, amount: 100, lotSize: 100000, unitKey: "finance_unit_gbp", spreadBps: 2 }
@@ -70,6 +71,10 @@
 
  function getPrice(asset = finance.asset) {
   const def = ASSETS[asset] || ASSETS.BTC;
+  if (asset === "USD") {
+   const rate = Number(appState.liveRate);
+   return Number.isFinite(rate) && rate >= 100 && rate <= 50000 ? rate : def.initial;
+  }
   const config = configFor(asset) || {};
   if (!Number.isFinite(finance.prices[asset])) finance.prices[asset] = Number(config.currentPrice) || def.initial;
   return finance.prices[asset];
@@ -95,7 +100,8 @@
    minimumFractionDigits: def.decimals,
    maximumFractionDigits: def.decimals
   });
-  return asset === "BTC" || asset === "GOLD" ? `$${formatted}` : formatted;
+  if (asset === "BTC" || asset === "GOLD") return `$${formatted}`;
+  return asset === "USD" ? `${formatted} MMK` : formatted;
  }
 
  function formatPoints(value) {
@@ -485,14 +491,30 @@
   const changeDisplay = document.getElementById("fxChangeBadge");
   const chartTitle = document.getElementById("fxChartTitle");
   const icon = document.getElementById("financeAssetIcon");
-  const assetIcons = { BTC: "₿", GOLD: "Au", EURUSD: "€/$", USDJPY: "$/¥", GBPUSD: "£/$" };
+  updateUsdMmkReadout();
+  const feedStatus = document.getElementById("financeFeedStatusText");
+  const formula = document.getElementById("fxFormulaReadout");
+  const assetIcons = { BTC: "₿", GOLD: "Au", USD: "$/K", EURUSD: "€/$", USDJPY: "$/¥", GBPUSD: "£/$" };
   if (currentDisplay) currentDisplay.textContent = formatPrice(finance.asset, current);
   if (icon) icon.textContent = assetIcons[finance.asset] || def.symbol.slice(0, 2);
   if (changeDisplay) {
    changeDisplay.textContent = `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`;
    changeDisplay.className = `finance-change ${change >= 0 ? "is-up" : "is-down"}`;
   }
+
   if (chartTitle) chartTitle.textContent = `${def.symbol} · ${def.name}`;
+  if (feedStatus) {
+   feedStatus.textContent = finance.asset === "USD"
+    ? appState.fxMode === "auto" ? "USD/MMK REFERENCE RATE" : "USD/MMK PLATFORM RATE"
+    : tr("finance_sim_feed");
+  }
+  if (formula) {
+   formula.textContent = finance.asset === "USD"
+    ? appState.fxMode === "auto"
+     ? "Public USD/MMK reference rate · virtual orders only."
+     : "Platform USD/MMK rate · virtual orders only."
+    : tr("finance_market_notice");
+  }
   document.querySelectorAll("[data-timeframe]").forEach((button) => {
    button.classList.toggle("active", button.dataset.timeframe === finance.timeframe);
   });
@@ -504,6 +526,13 @@
   });
   const clock = document.getElementById("financeClock");
   if (clock) clock.textContent = new Date().toLocaleTimeString();
+ }
+
+ function updateUsdMmkReadout() {
+  const display = document.getElementById("financeUsdMmkRate");
+  if (!display) return;
+  const mode = appState.fxMode === "auto" ? "reference" : "platform";
+  display.textContent = `USD/MMK ${formatPrice("USD", getPrice("USD"))} · ${mode}`;
  }
 
  function quantityForOrder() {
@@ -756,6 +785,8 @@
    change.className = `finance-change ${percent >= 0 ? "is-up" : "is-down"}`;
   }
   if (title) title.textContent = `${def.symbol} · ${def.name}`;
+  const label = document.getElementById("todayFxRateLabel");
+  if (label) label.textContent = def.symbol;
   if (currentLabel) currentLabel.textContent = formatPrice(finance.asset, current);
   renderOrderPanel();
  }
@@ -1095,6 +1126,12 @@
   if (now - finance.lastTickAt < 800) return;
   finance.lastTickAt = now;
   Object.keys(ASSETS).forEach((asset) => {
+   if (asset === "USD") {
+    const currentRate = getPrice("USD");
+    finance.prices.USD = currentRate;
+    updateCandles("USD", currentRate, now);
+    return;
+   }
    const config = configFor(asset);
    syncRemoteControl(asset, config);
    let current = getPrice(asset);
@@ -1145,12 +1182,14 @@
  function init() {
   if (finance.initialized) return;
   Object.keys(ASSETS).forEach((asset) => {
-   const config = configFor(asset);
-   const completedRoundPrice = config.roundEndsAt && config.roundEndsAt <= Date.now()
+   const config = asset === "USD" ? {} : configFor(asset);
+   const completedRoundPrice = asset === "USD"
+    ? getPrice("USD")
+    : config.roundEndsAt && config.roundEndsAt <= Date.now()
     ? Number(config.roundTargetPrice) || Number(config.currentPrice)
     : Number(config.currentPrice);
    finance.prices[asset] = completedRoundPrice;
-   config.currentPrice = completedRoundPrice;
+   if (asset !== "USD") config.currentPrice = completedRoundPrice;
    finance.configVersions[asset] = config.updatedAt;
    Object.keys(TIMEFRAMES).forEach((timeframe) => getSeries(asset, timeframe));
   });
@@ -1173,6 +1212,14 @@
   draw: drawFinanceChart,
   bind: bindCanvas,
   tick,
+  updateExchangeRate(rate) {
+   const value = Number(rate);
+   if (!Number.isFinite(value) || value < 100 || value > 50000) return;
+   finance.prices.USD = Number(value.toFixed(2));
+   updateUsdMmkReadout();
+   if (finance.initialized) updateCandles("USD", finance.prices.USD, Date.now());
+   if (finance.asset === "USD") render();
+  },
   setAsset,
   setTimeframe,
   update: updateOrderReadouts
