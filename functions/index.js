@@ -247,6 +247,19 @@ exports.verifyAdminSecondFactor = onCall({
   return { verified: true, expiresAt };
 });
 
+exports.getAdminSessionStatus = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in before checking staff session status.");
+  }
+  if (request.auth.token.staff !== true) {
+    throw new HttpsError("permission-denied", "Staff access is required.");
+  }
+  const sessionSnapshot = await getDatabase().ref(`adminSessions/${request.auth.uid}`).once("value");
+  const expiresAt = Number(sessionSnapshot.val());
+  const active = Number.isFinite(expiresAt) && expiresAt > Date.now();
+  return { active, expiresAt: active ? expiresAt : null };
+});
+
 exports.endAdminSession = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before ending the staff session.");

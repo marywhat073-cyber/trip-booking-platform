@@ -3937,9 +3937,15 @@ async function setFirebaseUserSession(
  expectedPhone = "",
  allowMappedStaffEmailPhone = false
 ) {
- const token = await firebaseUser.getIdTokenResult();
- const staffClaim = token.claims.staff === true;
  isAdminLoggedIn = false;
+ const token = await firebaseUser.getIdTokenResult(true);
+ const staffClaim = token.claims.staff === true;
+ const staffSessionActive = staffClaim && await hasActiveAdminSession(firebaseUser);
+ if (staffClaim && !staffSessionActive) {
+  const error = new Error("The staff session is not active.");
+  error.code = "functions/permission-denied";
+  throw error;
+ }
  if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
   await window.TB_PREPARE_SCOPED_USER(firebaseUser);
  }
@@ -4033,7 +4039,7 @@ async function setFirebaseUserSession(
  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
   window.TB_CONNECT_SCOPED_USER(firebaseUser);
  }
- isAdminLoggedIn = staffClaim;
+ isAdminLoggedIn = staffSessionActive;
  syncAdminVisibility();
  syncAllUI();
  return user;
@@ -4343,6 +4349,19 @@ async function completeFirebaseLogin(
  playPlatformSound("login");
 }
 
+async function hasActiveAdminSession(firebaseUser) {
+ const tokenResult = await firebaseUser.getIdTokenResult(true);
+ if (tokenResult.claims.staff !== true) return false;
+ const functions = window.TB_FIREBASE_FUNCTIONS;
+ if (!functions) throw new Error("Firebase Functions is unavailable.");
+ const getSessionStatus = functions.httpsCallable("getAdminSessionStatus");
+ const result = await getSessionStatus({});
+ if (typeof result.data?.active !== "boolean") {
+  throw new Error("Firebase returned an invalid staff session status.");
+ }
+ return result.data.active;
+}
+
 function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = false) {
  const checkbox = document.getElementById("loginRemember");
  if (!checkbox) return;
@@ -4410,8 +4429,7 @@ async function loginUser() {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
   if (mappedStaffEmail) {
-   const tokenResult = await credential.user.getIdTokenResult();
-   if (tokenResult.claims.staff !== true) {
+   if (!(await hasActiveAdminSession(credential.user))) {
     showAdminSecondFactor(credential.user);
     updateRememberedLoginPhone(phone, true);
     return;
@@ -4423,6 +4441,7 @@ async function loginUser() {
   updateRememberedLoginPhone(phone, true);
  } catch (error) {
   if (mappedStaffEmail) adminAuthFlowActive = false;
+  if (mappedStaffEmail && handleAdminPermissionDenied(error)) return;
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
    isAdminLoggedIn = false;
    currentSessionUserId = null;
@@ -6468,6 +6487,8 @@ function syncAdminVisibility() {
 }
 
 function showAdminSecondFactor(firebaseUser) {
+ isAdminLoggedIn = false;
+ window.TB_DISCONNECT_SCOPED_USER?.();
  pendingAdminAuthUser = firebaseUser;
  adminAuthFlowActive = true;
  document.getElementById("adminStep2Box")?.classList.remove("hidden");
@@ -6480,6 +6501,20 @@ function showAdminSecondFactor(firebaseUser) {
  closeModal("authModal");
  showPage("adminPage");
  syncAdminVisibility();
+}
+
+function handleAdminPermissionDenied(error) {
+ const code = String(error?.code || "").toLowerCase().replace(/_/g, "-");
+ const message = String(error?.message || "").toLowerCase();
+ const permissionDenied = code === "permission-denied" ||
+  code.endsWith("/permission-denied") ||
+  message.includes("permission_denied") ||
+  message.includes("permission-denied");
+ const firebaseUser = window.TB_FIREBASE_AUTH?.currentUser;
+ if (!permissionDenied || !firebaseUser || !isAdminLoginUser(firebaseUser)) return false;
+ showAdminSecondFactor(firebaseUser);
+ showPlatformToast("Staff verification required", "Your staff session is no longer authorized. Verify again, then retry the action.");
+ return true;
 }
 
 function clearAdminPinError() {
@@ -6499,6 +6534,7 @@ async function verifyAdminStep2() {
  await setFirebaseUserSession(firebaseUser, false);
  document.getElementById("adminStep2Box")?.classList.add("hidden");
  pendingAdminAuthUser = null;
+ adminAuthFlowActive = false;
  closeModal("authModal");
  showPage("adminPage");
  syncAdminVisibility();
@@ -6702,6 +6738,7 @@ async function decideAdminTransaction(transactionId, decision) {
   Object.assign(request, previousRequest);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Transaction update failed", error?.message || t("booking_save_failed"), true);
  }
 }
@@ -6797,6 +6834,7 @@ async function commitAdminFxSettings(nextValues, successTitle, successMessage) {
     } else {
      rollbackSyncFailed = true;
     }
+    if (handleAdminPermissionDenied(error)) return false;
     const errorMessage = formatPlatformOperationError(error);
     const rollbackMessage = rollbackSyncFailed
      ? "\nThe previous rate could not be confirmed on Firebase; check the live platform state before retrying."
@@ -7062,6 +7100,7 @@ async function adminSaveUserRow(userId) {
   Object.assign(u, previous);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Account update failed", error?.message || t("booking_save_failed"), true);
  }
 }
@@ -7095,6 +7134,7 @@ async function adminSetUserVerified(userId, verified) {
   });
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert(t("admin_verification_update_failed"), error?.message || t("admin_verification_update_failed"), true);
  }
 }
@@ -7277,6 +7317,7 @@ async function adminDeleteUser(userId) {
   }
   showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
  } catch (error) {
+  if (serverDeletionResult?.database !== true && handleAdminPermissionDenied(error)) return;
   if (serverDeletionResult?.database === true) {
    showCenterRoundedAlert(
     t("admin_user_delete_title"),
@@ -7315,22 +7356,36 @@ async function adminResetUserOrders(userId) {
  } catch (error) {
   Object.assign(user, previous);
   saveState();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Booking rest failed", error?.message || t("booking_save_failed"), true);
   return;
  }
  syncAllUI();
 }
 
-function adminToggleBanUser(userId) {
+async function adminToggleBanUser(userId) {
+ if (!isAdminLoggedIn) return;
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
+ const previous = JSON.parse(JSON.stringify(u));
  u.banned = !u.banned;
  if (u.banned) {
   u.online = false;
   u.lastOfflineAt = Date.now();
  }
- saveState();
- syncAllUI();
+ try {
+  if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
+   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  }
+  syncAllUI();
+ } catch (error) {
+  Object.assign(u, previous);
+  saveState();
+  syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
+  showCenterRoundedAlert("Account update failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 
 const adminCatchRuleSyncTimers = new Map();
@@ -7370,6 +7425,7 @@ function queueAdminCatchRuleSync(userId, ruleId) {
     await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
    }
   } catch (error) {
+   if (handleAdminPermissionDenied(error)) return;
    showCenterRoundedAlert("Control update failed", error?.message || t("booking_save_failed"), true);
   }
  }, 350));
@@ -7600,6 +7656,7 @@ async function saveAdminControlAccountValues(userId) {
   Object.assign(user, previous);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Account update failed", error?.message || t("booking_save_failed"), true);
  }
 }
@@ -7650,6 +7707,7 @@ async function saveAdminCatchRule(userId, ruleId = "") {
   Object.assign(user, previous);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Order rule save failed", error?.message || t("booking_save_failed"), true);
  }
 }
@@ -7681,6 +7739,7 @@ async function deleteAutoCatchRule(userId, ruleId) {
   Object.assign(u, previous);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Held order removal failed", error?.message || t("booking_save_failed"), true);
   return;
  }
@@ -7747,6 +7806,7 @@ async function adminConfirmHeldOrder(userId, ruleId) {
   Object.assign(user, previous);
   saveState();
   syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
   showCenterRoundedAlert("Held order confirmation failed", error?.message || t("booking_save_failed"), true);
   return;
  }
@@ -8499,7 +8559,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (firebaseUser && firebaseRegistrationInProgress) return;
         if (firebaseUser) {
           if (isAdminLoginUser(firebaseUser)) {
-            showAdminSecondFactor(firebaseUser);
+            if (await hasActiveAdminSession(firebaseUser)) {
+              await setFirebaseUserSession(firebaseUser, false);
+              pendingAdminAuthUser = null;
+              adminAuthFlowActive = false;
+              showPage("adminPage");
+              syncAdminVisibility();
+              renderAdminAll();
+            } else {
+              showAdminSecondFactor(firebaseUser);
+            }
             return;
           }
           const requiresPhoneProfile = String(firebaseUser.email || "")
@@ -8531,6 +8600,10 @@ document.addEventListener("DOMContentLoaded", () => {
         removeLocalStorageItem(STORAGE_KEYS.session);
         syncAllUI();
       } catch (error) {
+        if (handleAdminPermissionDenied(error)) {
+          syncAllUI();
+          return;
+        }
         console.error("Firebase authentication session could not be restored:", error);
         if (error?.code === "auth/phone-profile-mismatch" && auth.currentUser?.uid === firebaseUser?.uid) {
           try {
