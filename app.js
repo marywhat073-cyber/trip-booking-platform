@@ -8484,7 +8484,46 @@ function syncAllUI() {
  }
 }
 
+function startWelcomeSplash() {
+ const splash = document.getElementById("welcomeSplash");
+ const welcome = document.getElementById("welcomeSplashWelcome");
+ const loading = document.getElementById("experienceLoading");
+ if (!splash || !welcome || !loading || splash.dataset.started === "1") return;
+
+ splash.dataset.started = "1";
+ setTimeout(() => {
+  splash.classList.add("is-loading");
+  welcome.setAttribute("aria-hidden", "true");
+  loading.setAttribute("aria-hidden", "false");
+  const progressBar = loading.querySelector('[role="progressbar"]');
+  const progressFill = document.getElementById("welcomeProgressFill");
+  const progressValue = document.getElementById("welcomeProgressValue");
+  const duration = 4500;
+  const startedAt = performance.now();
+  const updateProgress = (timestamp) => {
+   const progress = Math.min((timestamp - startedAt) / duration, 1);
+   const percent = Math.floor(progress * 100);
+   if (progressFill) progressFill.style.width = `${percent}%`;
+   if (progressBar) progressBar.setAttribute("aria-valuenow", String(percent));
+   if (progressValue) progressValue.textContent = `${percent}%`;
+   if (progress < 1) {
+    requestAnimationFrame(updateProgress);
+   } else {
+    requestAnimationFrame(() => {
+     splash.remove();
+     document.body.classList.remove("welcome-splash-active");
+    });
+   }
+  };
+  if (progressFill) progressFill.style.width = "0%";
+  if (progressBar) progressBar.setAttribute("aria-valuenow", "0");
+  if (progressValue) progressValue.textContent = "0%";
+  requestAnimationFrame(updateProgress);
+ }, 3000);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+ startWelcomeSplash();
  observePasswordVisibilityInputs();
  const savedTheme = readLocalStorageItem("tb_theme_mode");
  if (savedTheme === "dark") document.body.classList.add("dark");
