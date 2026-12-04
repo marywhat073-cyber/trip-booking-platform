@@ -12,7 +12,7 @@ const firebaseApp = initializeApp();
 
 const REFERRAL_BONUS = 18;
 const DEFAULT_STORAGE_BUCKET = "trip-boooking-b0cd2.firebasestorage.app";
-const STAFF_LOGIN_EMAIL = "jupiterwhat8@gmail.com";
+const ADMIN_ALLOWED_EMAIL = defineSecret("ADMIN_ALLOWED_EMAIL");
 const ADMIN_SECOND_FACTOR_PIN = defineSecret("ADMIN_SECOND_FACTOR_PIN");
 const ADMIN_SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const ADMIN_PIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
@@ -40,6 +40,16 @@ function getAccountStorageBucket() {
 function normalizeContact(value, kind) {
   const text = String(value || "").trim().toLowerCase();
   return kind === "phone" ? text.replace(/\D/g, "") : text;
+}
+
+function requireConfiguredStaffEmail(email) {
+  const configuredEmail = normalizeContact(ADMIN_ALLOWED_EMAIL.value(), "email");
+  if (!configuredEmail) {
+    throw new HttpsError("failed-precondition", "The authorized staff identity is not configured.");
+  }
+  if (normalizeContact(email, "email") !== configuredEmail) {
+    throw new HttpsError("permission-denied", "This account is not permitted to access staff tools.");
+  }
 }
 
 async function requireActiveAdmin(request) {
@@ -203,19 +213,23 @@ exports.applyReferralBonus = onCall(async (request) => {
 });
 
 exports.verifyAdminSecondFactor = onCall({
-  cors: ["https://tripbookingapp.com"],
-  secrets: [ADMIN_SECOND_FACTOR_PIN]
+  cors: [
+    "https://tripbookingapp.com",
+    "https://www.tripbookingapp.com",
+    "https://admin.tripbookingapp.com",
+    "https://tripbookingadmin.com",
+    "https://www.tripbookingadmin.com"
+  ],
+  secrets: [ADMIN_ALLOWED_EMAIL, ADMIN_SECOND_FACTOR_PIN]
 }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before verifying staff access.");
   }
-  if (normalizeContact(request.auth.token.email, "email") !== STAFF_LOGIN_EMAIL) {
-    throw new HttpsError("permission-denied", "This account is not permitted to access staff tools.");
-  }
+  requireConfiguredStaffEmail(request.auth.token.email);
 
   const expectedPin = String(ADMIN_SECOND_FACTOR_PIN.value() || "").trim();
-  if (!/^\d{4}$/.test(expectedPin)) {
-    throw new HttpsError("failed-precondition", "The staff second-step secret is not configured.");
+  if (!/^(?:\d{4}|\d{8})$/.test(expectedPin)) {
+    throw new HttpsError("failed-precondition", "The staff second-step secret is not configured with a supported length.");
   }
 
   const uid = request.auth.uid;
@@ -228,7 +242,7 @@ exports.verifyAdminSecondFactor = onCall({
   const submittedPin = String(request.data?.pin || "");
   const submittedBuffer = Buffer.from(submittedPin);
   const expectedBuffer = Buffer.from(expectedPin);
-  const pinMatches = /^\d{4}$/.test(submittedPin) &&
+  const pinMatches = /^(?:\d{4}|\d{8})$/.test(submittedPin) &&
     submittedBuffer.length === expectedBuffer.length &&
     timingSafeEqual(submittedBuffer, expectedBuffer);
   if (!pinMatches) {
@@ -260,13 +274,11 @@ exports.getAdminSessionStatus = onCall(async (request) => {
   return { active, expiresAt: active ? expiresAt : null };
 });
 
-exports.endAdminSession = onCall(async (request) => {
+exports.endAdminSession = onCall({ secrets: [ADMIN_ALLOWED_EMAIL] }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before ending the staff session.");
   }
-  if (normalizeContact(request.auth.token.email, "email") !== STAFF_LOGIN_EMAIL) {
-    throw new HttpsError("permission-denied", "This account is not permitted to access staff tools.");
-  }
+  requireConfiguredStaffEmail(request.auth.token.email);
   await getDatabase().ref(`adminSessions/${request.auth.uid}`).remove();
   return { ended: true };
 });

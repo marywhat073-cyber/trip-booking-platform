@@ -553,6 +553,22 @@
 
   <!-- ADMIN PAGE -->
   <section id="adminPage" class="page">
+     <div id="adminEntryGate" class="panel admin-entry-gate hidden" role="region" aria-labelledby="adminEntryTitle">
+      <h2 id="adminEntryTitle">Admin &amp; Customer Service</h2>
+      <p id="adminEntryMessage" class="small muted">Sign in with an authorized staff account to continue.</p>
+      <button type="button" id="adminEntryLoginButton" class="btn btn-primary" onclick="openAuth('login')">Sign in</button>
+      <div id="adminVerificationBox" class="hidden">
+       <div class="field">
+        <label for="adminPinInput">Staff authorization code</label>
+        <input id="adminPinInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" />
+       </div>
+       <div id="adminPinErr" class="error-text" role="alert" aria-live="polite"></div>
+       <div class="admin-entry-actions">
+        <button type="button" class="btn btn-primary" onclick="verifyAdminAccessCode()">Verify and open Admin</button>
+        <button type="button" class="btn btn-secondary" onclick="cancelAdminLogin()">Cancel</button>
+       </div>
+      </div>
+     </div>
     <div id="adminConsole" class="hidden">
     <div id="adminLiveOrderBanner" class="live-order-banner hidden"></div>
 
@@ -1036,7 +1052,7 @@
     <button type="button" class="close-x" onclick="closeModal('authModal')">✕</button>
    </div>
 
-   <div style="display:flex;gap:8px;margin-bottom:14px">
+   <div id="authModeTabs" style="display:flex;gap:8px;margin-bottom:14px">
     <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('login')" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
     <button type="button" class="btn btn-secondary btn-sm" style="flex:1" onclick="switchAuthMode('register')" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </div>
@@ -1053,9 +1069,9 @@
      <label for="loginPassword" data-i18n="lbl_password">Password</label>
      <input id="loginPassword" type="password" data-i18n-placeholder="password_placeholder" placeholder="Enter password" autocomplete="current-password" oninput="clearAuthFieldError('loginPasswordField')" aria-describedby="loginErr" />
     </div>
-    <label class="auth-remember-row" for="loginRemember">
+    <label id="loginRememberRow" class="auth-remember-row" for="loginRemember">
      <input id="loginRemember" type="checkbox" onchange="updateRememberedLoginPhone('', true)" />
-     <span data-i18n="auth_remember_credentials">Remember phone and password</span>
+     <span data-i18n="auth_remember_credentials">Remember phone on this device</span>
     </label>
     <div id="loginErr" class="error-text"></div>
     <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;margin-top:6px" data-i18n="btn_login">အကောင့်ဝင်ရန်</button>
