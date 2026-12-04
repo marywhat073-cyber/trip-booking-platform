@@ -5947,8 +5947,8 @@ async function copyPlatformLink() {
 
 function downloadPlatformApp() {
  const link = document.createElement("a");
- link.href = new URL("/app-debug.apk", window.location.href).href;
- link.download = "app-debug.apk";
+ link.href = new URL("/tripbook.app", window.location.href).href;
+ link.download = "tripbook.app";
  link.rel = "noopener";
  document.body.appendChild(link);
  link.click();

@@ -14,6 +14,7 @@ const excludedDirectories = new Set([
   "www"
 ]);
 const rootWebExtensions = new Set([
+  ".app",
   ".apk",
   ".avif",
   ".css",
