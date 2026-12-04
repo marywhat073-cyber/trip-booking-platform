@@ -2118,6 +2118,8 @@ const DEMO_ROUND_DURATION_MS = 60 * 1000;
 let platformAudioContext = null;
 let platformSoundEnabled = readLocalStorageItem("tb_platform_sound") !== "0";
 let platformToastTimer = null;
+let adminStatusToastTimer = null;
+let adminLogoutWarningShown = false;
 
 function getPlatformAudioContext() {
  if (platformAudioContext) return platformAudioContext;
@@ -2256,6 +2258,31 @@ function showPlatformToast(title, message, onClick) {
  toast.classList.remove("hidden");
  if (platformToastTimer) clearTimeout(platformToastTimer);
  platformToastTimer = setTimeout(() => toast.classList.add("hidden"), 6000);
+}
+
+function showAdminStatusToast(message, type = "info") {
+ const toast = document.getElementById("adminStatusToast");
+ if (!toast) return;
+ toast.textContent = message;
+ toast.classList.toggle("is-error", type === "error");
+ toast.classList.remove("hidden");
+ if (adminStatusToastTimer) clearTimeout(adminStatusToastTimer);
+ adminStatusToastTimer = setTimeout(() => toast.classList.add("hidden"), 2000);
+}
+
+function syncOfflineStatusInBackground(context) {
+ try {
+  const operation = window.TB_MARK_SCOPED_USER_OFFLINE?.();
+  Promise.resolve(operation).catch((error) => {
+   console.error(`Could not sync ${context} offline status:`, error);
+   adminLogoutWarningShown = true;
+   showAdminStatusToast("Offline status could not be synced. Sign-out continued.", "error");
+  });
+ } catch (error) {
+  console.error(`Could not sync ${context} offline status:`, error);
+  adminLogoutWarningShown = true;
+  showAdminStatusToast("Offline status could not be synced. Sign-out continued.", "error");
+ }
 }
 
 function notifyPlatformEvent({ id = "", title, message, sound = "message", vibrate = false, onClick } = {}) {
@@ -4664,8 +4691,13 @@ async function loginUser() {
   if (staffClaim) {
    adminAuthFlowActive = true;
    if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
+   if (!(await hasActiveAdminAuthorizationSession())) {
+    showAdminSecondFactor(credential.user);
+    return;
+   }
    await completeFirebaseLogin(credential.user);
    adminAuthFlowActive = false;
+   showAdminStatusToast("Admin signed in.");
    return;
   }
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
@@ -4698,24 +4730,20 @@ async function loginUser() {
 async function logoutUser() {
  const u = getActiveUser();
  const auth = window.TB_FIREBASE_AUTH;
+ adminLogoutWarningShown = false;
  if (u) {
   u.online = false;
   u.lastOfflineAt = Date.now();
   saveState();
-  try {
-   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
-  } catch (error) {
-   console.error("Could not sync account offline status:", error);
-   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
-  }
+  syncOfflineStatusInBackground("account");
  }
- await endAdminAuthorizationSession();
+ void endAdminAuthorizationSession(true);
  if (auth && auth.currentUser) {
   try {
    await auth.signOut();
   } catch (error) {
    console.error("Firebase sign-out failed:", error);
-   showCenterRoundedAlert("Sign out failed. Please try again.");
+   showAdminStatusToast("Sign-out could not complete. Please try again.", "error");
    return;
   }
  }
@@ -4731,6 +4759,7 @@ async function logoutUser() {
   showPage("adminPage");
   openAuth("login");
  }
+ if (!adminLogoutWarningShown) showAdminStatusToast("Signed out.");
 }
 
 function getTierProfitForBalance(bal, orderNum = 1, alreadyEarned = 0) {
@@ -6769,7 +6798,7 @@ function handleAdminPermissionDenied(error) {
  const firebaseUser = window.TB_FIREBASE_AUTH?.currentUser;
  if (!permissionDenied || !firebaseUser || !isAdminLoginUser(firebaseUser)) return false;
  showAdminSecondFactor(firebaseUser);
- showPlatformToast("Staff verification required", "Your staff session is no longer authorized. Verify again, then retry the action.");
+ showAdminStatusToast("Staff verification required. Enter the code to continue.");
  return true;
 }
 
@@ -6812,6 +6841,7 @@ async function verifyAdminAccessCode() {
   if (pinInput) pinInput.value = "";
   syncAdminVisibility();
   focusAdminUsersTable();
+  showAdminStatusToast("Admin access verified.");
  } catch (error) {
   console.error("Staff verification failed:", error?.code || error);
   if (errEl) errEl.textContent = error?.message || "Staff verification failed. Please try again.";
@@ -6823,7 +6853,7 @@ async function verifyAdminAccessCode() {
 async function cancelAdminLogin() {
  const auth = window.TB_FIREBASE_AUTH;
  try {
-  await endAdminAuthorizationSession();
+  void endAdminAuthorizationSession();
   if (auth?.currentUser) await auth.signOut();
  } catch (error) {
   console.error("Could not cancel the admin sign-in:", error?.code || error);
@@ -6847,38 +6877,52 @@ async function cancelAdminLogin() {
  }
 }
 
-async function endAdminAuthorizationSession() {
+async function hasActiveAdminAuthorizationSession() {
+ const functions = window.TB_FIREBASE_FUNCTIONS;
+ if (!functions) throw new Error("Firebase Functions is unavailable.");
+ const getSessionStatus = functions.httpsCallable("getAdminSessionStatus");
+ const result = await getSessionStatus({});
+ return result.data?.active === true;
+}
+
+async function endAdminAuthorizationSession(notifyFailure = false) {
  const authUser = window.TB_FIREBASE_AUTH?.currentUser;
  const functions = window.TB_FIREBASE_FUNCTIONS;
- if (!authUser || authUser.uid !== staffAuthUid) return;
+ if (!authUser || authUser.uid !== staffAuthUid) return false;
  if (!functions) {
   console.error("Could not end the admin authorization session: Firebase Functions is unavailable.");
-  return;
+  if (notifyFailure) {
+   adminLogoutWarningShown = true;
+   showAdminStatusToast("Admin access could not be revoked; it will expire automatically.", "error");
+  }
+  return false;
  }
  try {
   const endSession = functions.httpsCallable("endAdminSession");
   await endSession({});
+  return true;
  } catch (error) {
   console.error("Could not end the admin authorization session:", error?.code || error);
+  if (notifyFailure) {
+   adminLogoutWarningShown = true;
+   showAdminStatusToast("Admin access could not be revoked; it will expire automatically.", "error");
+  }
+  return false;
  }
 }
 
 async function logoutAdmin() {
  const auth = window.TB_FIREBASE_AUTH;
  const user = getActiveUser();
+ adminLogoutWarningShown = false;
  if (user) {
   user.online = false;
   user.lastOfflineAt = Date.now();
   saveState();
-  try {
-   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
-  } catch (error) {
-   console.error("Could not sync staff offline status:", error);
-   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
-  }
+  syncOfflineStatusInBackground("staff");
  }
  try {
-  await endAdminAuthorizationSession();
+  void endAdminAuthorizationSession(true);
   if (auth?.currentUser) await auth.signOut();
  } catch (error) {
   console.error("Staff sign-out failed:", error);
@@ -6887,7 +6931,7 @@ async function logoutAdmin() {
    saveState();
    window.TB_CONNECT_SCOPED_USER?.(auth.currentUser);
   }
-  showCenterRoundedAlert("Sign out failed. Please try again.", "", true);
+  showAdminStatusToast("Sign-out could not complete. Please try again.", "error");
   return;
  }
  currentSessionUserId = null;
@@ -6908,6 +6952,7 @@ async function logoutAdmin() {
  } else {
   showPage("homePage");
  }
+ if (!adminLogoutWarningShown) showAdminStatusToast("Signed out.");
 }
 
 function switchAdminTab(tabName) {
@@ -8931,6 +8976,10 @@ document.addEventListener("DOMContentLoaded", () => {
           const staffClaim = tokenResult.claims.staff === true;
           staffAuthUid = staffClaim ? firebaseUser.uid : "";
           if (staffClaim) {
+            if (!(await hasActiveAdminAuthorizationSession())) {
+              showAdminSecondFactor(firebaseUser);
+              return;
+            }
             await setFirebaseUserSession(firebaseUser, false);
             pendingAdminAuthUser = null;
             adminAuthFlowActive = false;
@@ -8976,6 +9025,9 @@ document.addEventListener("DOMContentLoaded", () => {
           syncAllUI();
           return;
         }
+        if (isAdminPortalHostname() && firebaseUser) {
+          showAdminStatusToast("Could not verify the Admin session. Check your connection.", "error");
+        }
         console.error("Firebase authentication session could not be restored:", error);
         if (error?.code === "auth/phone-profile-mismatch" && auth.currentUser?.uid === firebaseUser?.uid) {
           try {
@@ -8990,9 +9042,14 @@ document.addEventListener("DOMContentLoaded", () => {
           isAdminLoggedIn = false;
           staffAuthUid = "";
           removeLocalStorageItem(STORAGE_KEYS.session);
-          showCenterRoundedAlert(error?.code === "auth/phone-profile-mismatch"
-            ? SIGNIN_ERROR_MESSAGE
-            : getFirebaseAuthErrorMessage(error));
+          const authErrorMessage = error?.code === "auth/phone-profile-mismatch"
+           ? SIGNIN_ERROR_MESSAGE
+           : getFirebaseAuthErrorMessage(error);
+          if (isAdminPortalHostname()) {
+           showAdminStatusToast(authErrorMessage, "error");
+          } else {
+           showCenterRoundedAlert(authErrorMessage);
+          }
         } else {
           const cachedUser = appState.users.find((user) =>
             user.firebaseUid === firebaseUser?.uid || user.id === savedSessionId

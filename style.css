@@ -1293,6 +1293,22 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  transition: width 0.25s ease;
 }
 .admin-demo-market-panel { border-color: var(--fb-primary); }
+.admin-status-toast {
+ position: fixed;
+ z-index: 10001;
+ top: max(16px, env(safe-area-inset-top));
+ left: 50%;
+ width: min(560px, calc(100vw - 32px));
+ padding: 12px 16px;
+ border: 1px solid var(--fb-border);
+ border-radius: 12px;
+ background: var(--fb-card);
+ color: var(--fb-text);
+ box-shadow: var(--fb-shadow);
+ text-align: center;
+ transform: translateX(-50%);
+}
+.admin-status-toast.is-error { border-color: var(--fb-danger); }
 .app-event-toast {
  position: fixed;
  z-index: 9999;
