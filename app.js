@@ -3940,12 +3940,6 @@ async function setFirebaseUserSession(
  isAdminLoggedIn = false;
  const token = await firebaseUser.getIdTokenResult(true);
  const staffClaim = token.claims.staff === true;
- const staffSessionActive = staffClaim && await hasActiveAdminSession(firebaseUser);
- if (staffClaim && !staffSessionActive) {
-  const error = new Error("The staff session is not active.");
-  error.code = "functions/permission-denied";
-  throw error;
- }
  if (typeof window.TB_PREPARE_SCOPED_USER === "function") {
   await window.TB_PREPARE_SCOPED_USER(firebaseUser);
  }
@@ -4039,7 +4033,7 @@ async function setFirebaseUserSession(
  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
   window.TB_CONNECT_SCOPED_USER(firebaseUser);
  }
- isAdminLoggedIn = staffSessionActive;
+ isAdminLoggedIn = staffClaim;
  syncAdminVisibility();
  syncAllUI();
  return user;
@@ -4349,19 +4343,6 @@ async function completeFirebaseLogin(
  playPlatformSound("login");
 }
 
-async function hasActiveAdminSession(firebaseUser) {
- const tokenResult = await firebaseUser.getIdTokenResult(true);
- if (tokenResult.claims.staff !== true) return false;
- const functions = window.TB_FIREBASE_FUNCTIONS;
- if (!functions) throw new Error("Firebase Functions is unavailable.");
- const getSessionStatus = functions.httpsCallable("getAdminSessionStatus");
- const result = await getSessionStatus({});
- if (typeof result.data?.active !== "boolean") {
-  throw new Error("Firebase returned an invalid staff session status.");
- }
- return result.data.active;
-}
-
 function updateRememberedLoginPhone(normalizedPhone = "", clearWhenUnchecked = false) {
  const checkbox = document.getElementById("loginRemember");
  if (!checkbox) return;
@@ -4429,7 +4410,8 @@ async function loginUser() {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
   if (mappedStaffEmail) {
-   if (!(await hasActiveAdminSession(credential.user))) {
+   const tokenResult = await credential.user.getIdTokenResult(true);
+   if (tokenResult.claims.staff !== true) {
     showAdminSecondFactor(credential.user);
     updateRememberedLoginPhone(phone, true);
     return;
@@ -8559,7 +8541,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (firebaseUser && firebaseRegistrationInProgress) return;
         if (firebaseUser) {
           if (isAdminLoginUser(firebaseUser)) {
-            if (await hasActiveAdminSession(firebaseUser)) {
+            const tokenResult = await firebaseUser.getIdTokenResult(true);
+            if (tokenResult.claims.staff === true) {
               await setFirebaseUserSession(firebaseUser, false);
               pendingAdminAuthUser = null;
               adminAuthFlowActive = false;
