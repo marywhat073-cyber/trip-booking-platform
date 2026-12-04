@@ -4410,9 +4410,13 @@ async function loginUser() {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
   credential = await auth.signInWithEmailAndPassword(getLoginEmailForPhone(phone), passInput);
   if (mappedStaffEmail) {
-   showAdminSecondFactor(credential.user);
-   updateRememberedLoginPhone(phone, true);
-   return;
+   const tokenResult = await credential.user.getIdTokenResult();
+   if (tokenResult.claims.staff !== true) {
+    showAdminSecondFactor(credential.user);
+    updateRememberedLoginPhone(phone, true);
+    return;
+   }
+   adminAuthFlowActive = false;
   }
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
