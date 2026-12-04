@@ -202,7 +202,10 @@ exports.applyReferralBonus = onCall(async (request) => {
   return { credited: true, amount: REFERRAL_BONUS };
 });
 
-exports.verifyAdminSecondFactor = onCall({ secrets: [ADMIN_SECOND_FACTOR_PIN] }, async (request) => {
+exports.verifyAdminSecondFactor = onCall({
+  cors: ["https://tripbookingapp.com"],
+  secrets: [ADMIN_SECOND_FACTOR_PIN]
+}, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Sign in before verifying staff access.");
   }
