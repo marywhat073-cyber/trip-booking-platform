@@ -6486,65 +6486,19 @@ function clearAdminPinError() {
 async function verifyAdminStep2() {
  const auth = window.TB_FIREBASE_AUTH;
  const firebaseUser = pendingAdminAuthUser || auth?.currentUser;
- const pin = document.getElementById("adminPinInput")?.value || "";
  const errEl = document.getElementById("adminPinErr");
- const submitButton = document.getElementById("adminPinSubmitBtn");
  if (errEl) errEl.textContent = "";
  if (!firebaseUser || !isAdminLoginUser(firebaseUser) || auth?.currentUser?.uid !== firebaseUser.uid) {
   if (errEl) errEl.textContent = t("auth_service_unavailable");
   return;
  }
- if (!/^\d{4}$/.test(pin)) {
-  if (errEl) errEl.textContent = t("signin_code_invalid");
-  document.getElementById("adminPinInput")?.focus();
-  return;
- }
- if (!window.TB_FIREBASE_FUNCTIONS) {
-  if (errEl) errEl.textContent = t("signin_verification_unavailable");
-  return;
- }
- if (submitButton?.disabled) return;
- if (submitButton) submitButton.disabled = true;
- let verificationTimeoutId;
- try {
-  const verifyPin = window.TB_FIREBASE_FUNCTIONS.httpsCallable("verifyAdminSecondFactor");
-  const verificationRequest = verifyPin({ pin });
-  const verificationTimeout = new Promise((resolve, reject) => {
-   verificationTimeoutId = setTimeout(() => {
-    const error = new Error("Admin second-factor verification timed out.");
-    error.code = "functions/unavailable";
-    reject(error);
-   }, 15000);
-  });
-  const result = await Promise.race([verificationRequest, verificationTimeout]);
-  if (result.data?.verified !== true) {
-   throw new Error("The server did not confirm the admin second factor.");
-  }
-  const token = await firebaseUser.getIdTokenResult(true);
-  if (token.claims.staff !== true) {
-   throw new Error("The server did not grant the staff authorization claim.");
-  }
-  await setFirebaseUserSession(firebaseUser, false);
-  document.getElementById("adminStep2Box")?.classList.add("hidden");
-  pendingAdminAuthUser = null;
-  closeModal("authModal");
-  showPage("adminPage");
-  syncAdminVisibility();
-  renderAdminAll();
- } catch (error) {
-  console.error("Admin second-factor verification failed:", error?.code || error);
-  const code = String(error?.code || "");
-  if (code === "functions/permission-denied") {
-   if (errEl) errEl.textContent = t("signin_code_invalid");
-  } else if (code === "functions/resource-exhausted") {
-   if (errEl) errEl.textContent = t("auth_too_many_attempts");
-  } else {
-   if (errEl) errEl.textContent = t("signin_verification_unavailable");
-  }
- } finally {
-  if (verificationTimeoutId) clearTimeout(verificationTimeoutId);
-  if (submitButton) submitButton.disabled = false;
- }
+ await setFirebaseUserSession(firebaseUser, false);
+ document.getElementById("adminStep2Box")?.classList.add("hidden");
+ pendingAdminAuthUser = null;
+ closeModal("authModal");
+ showPage("adminPage");
+ syncAdminVisibility();
+ renderAdminAll();
 }
 
 async function cancelAdminLogin() {
