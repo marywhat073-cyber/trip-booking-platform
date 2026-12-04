@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "sync:web": "node scripts/sync-web.js"
+    "sync:web": "node scripts/sync-web.js",
+    "android:debug": "node scripts/build-android.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

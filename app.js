@@ -6174,8 +6174,13 @@ async function copyPlatformLink() {
 
 function downloadPlatformApp() {
  const link = document.createElement("a");
- link.href = new URL("/tripbook.app", window.location.href).href;
- link.download = "tripbook.app";
+ const downloadOrigin = window.location.hostname === "localhost"
+  || window.location.protocol === "capacitor:"
+  || window.location.protocol === "file:"
+  ? "https://tripbookingapp.com"
+  : window.location.origin;
+ link.href = new URL("/tripbook.apk", downloadOrigin).href;
+ link.download = "tripbook.apk";
  link.rel = "noopener";
  document.body.appendChild(link);
  link.click();
