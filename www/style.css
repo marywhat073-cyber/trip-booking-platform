@@ -556,6 +556,14 @@ body {
 .admin-control-rule-table { min-width: 620px; }
 .admin-control-rule-table th { white-space: nowrap; }
 .admin-control-rule-table td:last-child { white-space: normal; }
+.admin-control-completed-rules {
+ margin-top: 16px;
+ padding-top: 12px;
+ border-top: 1px solid var(--fb-border);
+}
+.admin-control-completed-rules h4 { margin: 0 0 9px; font-size: 13px; }
+.admin-control-rule-completed { opacity: 0.62; color: var(--fb-muted); }
+.admin-control-rule-completed td { background: var(--fb-surface); }
 .admin-transaction-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .admin-transaction-actions .btn { white-space: nowrap; }
 

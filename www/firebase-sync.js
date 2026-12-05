@@ -876,7 +876,6 @@
   }
   if (preparedStaff) {
    await loadStaffData();
-   void hydrateAccountCreationDates();
   } else {
    await loadOwnData(firebaseUser);
   }
@@ -887,31 +886,6 @@
   setStatus(optionalFxReadFailed ? "error" : "connected");
   notificationBaseline = false;
   return user || null;
- }
-
- async function hydrateAccountCreationDates() {
-  const missingUids = (Array.isArray(appState.users) ? appState.users : [])
-   .filter((user) => user.firebaseUid && !user.createdAt)
-   .map((user) => String(user.firebaseUid));
-  if (!missingUids.length) return;
-  const functions = window.TB_FIREBASE_FUNCTIONS;
-  if (!functions) {
-   console.error("Could not load exact account creation dates: Firebase Functions is unavailable.");
-   return;
-  }
-  try {
-   const lookup = functions.httpsCallable("adminGetAccountCreationDates");
-   const result = await lookup({ uids: missingUids });
-   const dates = safeObject(result.data?.createdAtByUid);
-   applyRemoteUpdate(() => {
-    (Array.isArray(appState.users) ? appState.users : []).forEach((user) => {
-     const createdAt = Number(dates[user.firebaseUid]);
-     if (!user.createdAt && Number.isFinite(createdAt) && createdAt > 0) user.createdAt = createdAt;
-    });
-   });
-  } catch (error) {
-   console.error("Could not load exact account creation dates:", error);
-  }
  }
 
  function connectPresence(firebaseUser) {

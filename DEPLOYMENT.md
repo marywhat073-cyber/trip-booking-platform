@@ -1,27 +1,23 @@
 # Deployment and release checklist
 
-## Firebase rules and Cloud Functions
+## Firebase Spark deployment
 
-The configured Firebase project is `trip-boooking-b0cd2` (from `.firebaserc`). Deploy the rules and function source from the repository root:
+The configured Firebase project is `trip-boooking-b0cd2` (from `.firebaserc`). The web and Android clients use Firebase Authentication, Realtime Database, and Storage directly; they do not call or deploy Cloud Functions. Deploy database and storage rules from the repository root:
 
 ```powershell
 npm.cmd install --global firebase-tools
 firebase.cmd login
 firebase.cmd use trip-boooking-b0cd2
-firebase.cmd functions:secrets:set ADMIN_ALLOWED_EMAIL --project trip-boooking-b0cd2
-firebase.cmd functions:secrets:set ADMIN_SECOND_FACTOR_PIN --project trip-boooking-b0cd2
-firebase.cmd deploy --only database,storage,functions --project trip-boooking-b0cd2
+firebase.cmd deploy --only database,storage --project trip-boooking-b0cd2
 ```
 
-Enter the authorized staff email and second-factor PIN only at the CLI prompts. Do not put either value in source files or command arguments. The deployment requires Cloud Functions/Secret Manager to be enabled and a Firebase plan that supports deployed Functions.
+To publish Realtime Database rules only, run `firebase.cmd deploy --only database --project trip-boooking-b0cd2` from the repository root. In the Firebase Console, the equivalent rules steps are **Realtime Database → Rules** (contents of `database.rules.json`) and **Storage → Rules** (contents of `storage.rules`), then **Publish**. `firebase.json` intentionally has no Functions deployment target.
 
-To publish Realtime Database rules only, run `firebase.cmd deploy --only database --project trip-boooking-b0cd2` from the repository root. To publish both database and storage rules, use `firebase.cmd deploy --only database,storage --project trip-boooking-b0cd2`. In the Firebase Console, the equivalent rules steps are **Realtime Database → Rules** (contents of `database.rules.json`) and **Storage → Rules** (contents of `storage.rules`), then **Publish**. Deploy Cloud Functions from the CLI; changing console rules does not deploy `functions/index.js`.
-
-Admin account removal no longer needs a Cloud Function: the client writes a staff-authenticated `deletedAccounts/{uid}` tombstone and removes that account's Realtime Database records; eligible Storage objects are deleted directly. The Firebase Authentication user is not deleted by the app and must be removed manually in **Firebase Console → Authentication → Users** (available on Spark). Deploy the updated RTDB policy with `firebase.cmd deploy --only database --project trip-boooking-b0cd2` before using this flow. The tombstone blocks future account reads/writes; the rules permit only an active staff session to create it.
+Admin account removal does not use a Cloud Function: the client writes a staff-authenticated `deletedAccounts/{uid}` tombstone and removes that account's Realtime Database records; eligible Storage objects are deleted directly. The Firebase Authentication user is not deleted by the app and must be removed manually in **Firebase Console → Authentication → Users** (available on Spark). Deploy the updated RTDB policy with `firebase.cmd deploy --only database --project trip-boooking-b0cd2` before using this flow. The tombstone blocks future account reads/writes; the rules permit only an active staff session to create it.
 
 The current `firebase.json` does not configure Hosting. `npm.cmd run sync:web` prepares `www/`; it does not publish the website. Publish that directory using the hosting provider or deployment workflow configured for the live site.
 
-Staff Realtime Database and callable-function access now requires the same unexpired `staffSessionExpiresAt` claim and `adminSessions/{uid}` expiry. Storage Rules cannot query Realtime Database, so Storage authorization still depends on the time-limited ID-token claim; an already-issued token can retain that claim until token refresh or claim expiry.
+Staff access must be provisioned outside this Spark client with an existing Firebase custom `staff` claim. Firebase Spark does not provide a trusted server runtime for creating/revoking claims or securely applying referral credits. The client therefore does not attempt to award referral bonuses or revoke server-side staff sessions; signing out ends the local session, while any issued custom claim remains subject to its configured token lifetime. Storage Rules cannot query Realtime Database, so Storage authorization depends on the ID-token claims.
 
 **Remaining data-integrity limitation:** user sync currently writes whole authenticated-user records, including account/order fields, and transaction requests. The current Realtime Database owner rules therefore still allow a user to write their own balance/order/transaction data. Making those fields staff-only would break booking, account sync, and request submission. A server-authoritative financial/order-write migration is required before those fields can safely be made owner-read-only. Do not treat client-side balance or order state as tamper-proof.
 
