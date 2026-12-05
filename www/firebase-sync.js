@@ -81,6 +81,59 @@
   return user;
  }
 
+ const LOCAL_ADMIN_BALANCE_OVERRIDES_KEY = "tb_local_admin_balance_overrides_v1";
+
+ function loadAdminBalanceOverrides() {
+  try {
+   const value = JSON.parse(localStorage.getItem(LOCAL_ADMIN_BALANCE_OVERRIDES_KEY) || "{}");
+   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch (error) {
+   console.warn("Could not load locally preserved admin balance updates:", error);
+   return {};
+  }
+ }
+
+ let adminBalanceOverrides = loadAdminBalanceOverrides();
+
+ function persistAdminBalanceOverrides() {
+  try {
+   if (Object.keys(adminBalanceOverrides).length) {
+    localStorage.setItem(LOCAL_ADMIN_BALANCE_OVERRIDES_KEY, JSON.stringify(adminBalanceOverrides));
+   } else {
+    localStorage.removeItem(LOCAL_ADMIN_BALANCE_OVERRIDES_KEY);
+   }
+  } catch (error) {
+   console.error("Could not persist locally preserved admin balance updates:", error);
+  }
+ }
+
+ function recordAdminBalanceOverride(user, balance) {
+  const key = String(user?.firebaseUid || user?.id || "");
+  const amount = Number(balance);
+  if (!key || !Number.isFinite(amount)) return false;
+  adminBalanceOverrides[key] = { balance: amount, updatedAt: Date.now() };
+  persistAdminBalanceOverrides();
+  return true;
+ }
+ window.TB_RECORD_ADMIN_BALANCE_OVERRIDE = recordAdminBalanceOverride;
+
+ function applyAdminBalanceOverride(user, uid = user?.firebaseUid) {
+  const keys = [String(uid || ""), String(user?.id || "")].filter(Boolean);
+  const overrideKey = keys.find((key) => Object.prototype.hasOwnProperty.call(adminBalanceOverrides, key));
+  if (!overrideKey) return user;
+  const amount = Number(adminBalanceOverrides[overrideKey]?.balance);
+  if (Number.isFinite(amount)) user.balance = amount;
+  return user;
+ }
+
+ function clearSyncedAdminBalanceOverride(uid, balance) {
+  const override = adminBalanceOverrides[String(uid || "")];
+  if (!override || Number(override.balance) !== Number(balance)) return;
+  delete adminBalanceOverrides[String(uid)];
+  persistAdminBalanceOverrides();
+  persistLocalState();
+ }
+
  const USER_FIELDS = {
   profile: [
    "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
@@ -154,7 +207,7 @@
  }
 
  function applyUserRecord(uid, record, fallbackRecord = null) {
-  const next = toUserRecord(record || {}, uid, fallbackRecord);
+  const next = applyAdminBalanceOverride(toUserRecord(record || {}, uid, fallbackRecord), uid);
   const existingIndex = appState.users.findIndex((item) => item.firebaseUid === uid || item.id === next.id);
   if (existingIndex >= 0) appState.users[existingIndex] = next;
   else appState.users.push(next);
@@ -534,7 +587,9 @@
   const platformUsers = safeObject(platformUsersSnapshot.val());
   const rawUsers = safeObject(usersSnapshot.val());
   const userUids = Array.from(new Set([...Object.keys(platformUsers), ...Object.keys(rawUsers)]));
-  appState.users = userUids.map((uid) => toUserRecord(rawUsers[uid], uid, platformUsers[uid]));
+  appState.users = userUids.map((uid) =>
+   applyAdminBalanceOverride(toUserRecord(rawUsers[uid], uid, platformUsers[uid]), uid)
+  );
   appState.messages = {};
   appState.txRequests = [];
   appState.luckyOrderEvents = [];
@@ -606,7 +661,9 @@
     applyRemoteUpdate(() => {
      const records = safeObject(snapshot.val());
      const previousUsers = appState.users || [];
-     const nextUsers = Object.entries(records).map(([key, value]) => toUserRecord(value, key));
+     const nextUsers = Object.entries(records).map(([key, value]) =>
+      applyAdminBalanceOverride(toUserRecord(value, key), key)
+     );
      notifyAdminAccountChanges(previousUsers, nextUsers);
      appState.users = nextUsers;
      appState.luckyOrderEvents = Object.values(records).flatMap((record) =>
@@ -666,7 +723,7 @@
     const record = snapshot.val();
     if (!record) return;
     const previous = appState.users.find((item) => item.firebaseUid === uid);
-    const next = toUserRecord(record, uid);
+    const next = applyAdminBalanceOverride(toUserRecord(record, uid), uid);
     appState.users = [next];
     preparedBanned = Boolean(next.banned);
     appState.messages = { [next.id]: appState.messages[next.id] || [] };
@@ -889,6 +946,7 @@
 
   const updates = {};
   const snapshots = new Map();
+  const snapshotBalances = new Map();
   const users = preparedStaff
    ? (Array.isArray(appState.users) ? appState.users : [])
    : (Array.isArray(appState.users) ? appState.users.filter((item) => item.firebaseUid === preparedUid) : []);
@@ -902,8 +960,12 @@
     conversation: conversationArray(appState.messages?.[user.id] || []),
     luckyOrderEvents: (appState.luckyOrderEvents || []).filter((item) => item.userId === user.id)
    });
-   if (lastWrites.get(uid) === changedSnapshot) return;
+   if (lastWrites.get(uid) === changedSnapshot) {
+    clearSyncedAdminBalanceOverride(uid, user.balance);
+    return;
+   }
    snapshots.set(uid, changedSnapshot);
+   snapshotBalances.set(uid, Number(user.balance));
    updates[`users/${uid}/profile`] = record.profile;
    updates[`users/${uid}/account`] = record.account;
    updates[`users/${uid}/orders`] = {
@@ -923,6 +985,7 @@
 
   await db.ref().update(updates);
   snapshots.forEach((value, uid) => lastWrites.set(uid, value));
+  snapshotBalances.forEach((balance, uid) => clearSyncedAdminBalanceOverride(uid, balance));
   writeRetryAttempt = 0;
   setStatus("connected");
   return true;

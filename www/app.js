@@ -7181,6 +7181,7 @@ async function decideAdminTransaction(transactionId, decision) {
 
  const previousUser = JSON.parse(JSON.stringify(user));
  const previousRequest = JSON.parse(JSON.stringify(request));
+ const previousBalance = Number(user.balance) || 0;
  try {
   const previousDepositTotal = getApprovedDepositTotal(user.id);
   request.status = decision;
@@ -7207,10 +7208,13 @@ async function decideAdminTransaction(transactionId, decision) {
    ts: request.decidedAt,
    text: `${request.type === "withdraw" ? "Withdrawal" : "Deposit"} ${decision}: ${formatMoney(amount)}`
   });
+  if (Number(user.balance) !== previousBalance) user.__tbLastBalance = Number(user.balance) || 0;
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (Number(user.balance) !== previousBalance) {
+   window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
+  }
   syncAllUI();
-  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
-  if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
+  void syncFirebaseWritesInBackground("Transaction update");
   showPlatformToast(t(`history_status_${decision}`), `${t(`history_type_${request.type}`)} · ${formatMoney(amount)}`);
  } catch (error) {
   Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key]; });
@@ -7517,14 +7521,22 @@ async function saveAllAdminChanges() {
   if (!balanceInput || !shortInput) continue;
   const balance = Number(balanceInput.value);
   const short = Number(shortInput.value);
-  if (!Number.isFinite(balance) || !Number.isFinite(short) || balance < 0 || short < 0) {
+  if (!String(balanceInput.value).trim() || !String(shortInput.value).trim()
+   || !Number.isFinite(balance) || !Number.isFinite(short) || balance < 0 || short < 0) {
    showCenterRoundedAlert("Invalid account values", "Balance and shortfall must be non-negative numbers.", true);
    return;
   }
-  updates.push({ user, balance, short });
+  const originalBalance = Number(balanceInput.dataset.originalBalance);
+  updates.push({
+   user,
+   balance,
+   short,
+   balanceChanged: !Number.isFinite(originalBalance) || balance !== originalBalance
+  });
  }
- updates.forEach(({ user, balance, short }) => {
+ updates.forEach(({ user, balance, short, balanceChanged }) => {
   user.balance = Number(balance.toFixed(2));
+  user.__tbLastBalance = user.balance;
   user.negativeAmount = Number(short.toFixed(2));
   if (user.pendingLuckyOrder) {
    user.pendingLuckyOrder.negAmount = user.negativeAmount;
@@ -7536,6 +7548,9 @@ async function saveAllAdminChanges() {
   showCenterRoundedAlert("Save failed", t("booking_save_failed"), true);
   return;
  }
+ updates.forEach(({ user, balanceChanged }) => {
+  if (balanceChanged) window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
+ });
  syncAllUI();
  showPlatformToast("Saving", "Synchronizing account changes.");
  void syncFirebaseWritesInBackground("All account changes");
@@ -7576,6 +7591,24 @@ function setAdminUserVerificationFilter(value) {
  if (!filter) return;
  filter.value = value === "verified" ? "verified" : "all";
  renderAdminUsers();
+}
+
+function updateAdminUserBalance(userId, value) {
+ if (!isAdminLoggedIn) return;
+ const user = (appState.users || []).find((item) => item.id === userId);
+ if (!String(value).trim()) return;
+ const balance = Number(value);
+ if (!user || !Number.isFinite(balance) || balance < 0) return;
+ const normalizedBalance = Number(balance.toFixed(2));
+ if (Number(user.balance) === normalizedBalance) return;
+ user.balance = normalizedBalance;
+ user.__tbLastBalance = normalizedBalance;
+ window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, normalizedBalance);
+ if (saveState() === false) {
+  console.error("Could not save an admin-edited balance to local storage.");
+  return;
+ }
+ syncAllUI();
 }
 
 function renderAdminUsers() {
@@ -7624,7 +7657,7 @@ function renderAdminUsers() {
      <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
      ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
     </td>
-    <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
+    <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" data-original-balance="${Number(u.balance || 0).toFixed(2)}" value="${Number(u.balance || 0).toFixed(2)}" onchange="updateAdminUserBalance('${u.id}', this.value)" /></td>
     <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
     <td>
      <span class="small">${Math.min(30, Math.max(0, Number(u.completedOrders) || 0))}/30</span>
@@ -7655,12 +7688,15 @@ async function adminSaveUserRow(userId) {
  if (!u) return;
  const bal = Number(document.getElementById(`admBal_${userId}`)?.value);
  const box = Number(document.getElementById(`admBox_${userId}`)?.value);
- if (!Number.isFinite(bal) || !Number.isFinite(box) || bal < 0 || box < 0) {
+ if (!String(document.getElementById(`admBal_${userId}`)?.value || "").trim()
+  || !String(document.getElementById(`admBox_${userId}`)?.value || "").trim()
+  || !Number.isFinite(bal) || !Number.isFinite(box) || bal < 0 || box < 0) {
   showCenterRoundedAlert("Invalid account values", "Balance and negative amount must be non-negative numbers.", true);
   return;
  }
  const previous = JSON.parse(JSON.stringify(u));
  u.balance = Number(bal.toFixed(2));
+ u.__tbLastBalance = u.balance;
  u.negativeAmount = Number(box.toFixed(2));
  if (u.pendingLuckyOrder) {
   u.pendingLuckyOrder.negAmount = u.negativeAmount;
@@ -7668,6 +7704,7 @@ async function adminSaveUserRow(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(u, u.balance);
   syncAllUI();
   renderAdminControl();
   showPlatformToast("Saving", `Synchronizing ${u.name}.`);
@@ -8221,6 +8258,7 @@ async function saveAdminControlAccountValues(userId) {
  }
  const previous = JSON.parse(JSON.stringify(user));
  user.balance = Number(balance.toFixed(2));
+ user.__tbLastBalance = user.balance;
  user.negativeAmount = Number(negativeAmount.toFixed(2));
  if (user.pendingLuckyOrder) {
   user.pendingLuckyOrder.negAmount = user.negativeAmount;
@@ -8230,12 +8268,11 @@ async function saveAdminControlAccountValues(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
   syncAllUI();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
   renderAdminControl();
   showPlatformToast(t("adm_control_save_values"), `${user.name}: ${formatMoney(user.balance)}`);
+  void syncFirebaseWritesInBackground(`Account update for ${user.name}`);
  } catch (error) {
   Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key]; });
   Object.assign(user, previous);
