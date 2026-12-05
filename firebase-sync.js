@@ -107,31 +107,67 @@
   }
  }
 
- function recordAdminBalanceOverride(user, balance) {
+ function recordAdminAccountOverride(user, fields) {
   const key = String(user?.firebaseUid || user?.id || "");
-  const amount = Number(balance);
-  if (!key || !Number.isFinite(amount)) return false;
-  adminBalanceOverrides[key] = { balance: amount, updatedAt: Date.now() };
+  if (!key || !fields || typeof fields !== "object") return false;
+  const override = adminBalanceOverrides[key] || {};
+  ["balance", "completedOrders"].forEach((field) => {
+   if (!Object.prototype.hasOwnProperty.call(fields, field)) return;
+   const value = Number(fields[field]);
+   if (Number.isFinite(value)) override[field] = value;
+  });
+  if (!Object.prototype.hasOwnProperty.call(override, "balance")
+   && !Object.prototype.hasOwnProperty.call(override, "completedOrders")) return false;
+  override.updatedAt = Date.now();
+  adminBalanceOverrides[key] = override;
   persistAdminBalanceOverrides();
   return true;
  }
+ function recordAdminBalanceOverride(user, balance) {
+  return recordAdminAccountOverride(user, { balance });
+ }
+ function recordAdminOrderOverride(user, completedOrders) {
+  return recordAdminAccountOverride(user, { completedOrders });
+ }
  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE = recordAdminBalanceOverride;
+ window.TB_RECORD_ADMIN_ORDER_OVERRIDE = recordAdminOrderOverride;
+ window.TB_RECORD_ACCOUNT_OVERRIDE = recordAdminAccountOverride;
 
  function applyAdminBalanceOverride(user, uid = user?.firebaseUid) {
   const keys = [String(uid || ""), String(user?.id || "")].filter(Boolean);
-  const overrideKey = keys.find((key) => Object.prototype.hasOwnProperty.call(adminBalanceOverrides, key));
-  if (!overrideKey) return user;
-  const amount = Number(adminBalanceOverrides[overrideKey]?.balance);
-  if (Number.isFinite(amount)) user.balance = amount;
+  keys.reverse().forEach((key) => {
+   const override = adminBalanceOverrides[key];
+   if (!override) return;
+   const balance = Number(override.balance);
+   if (Number.isFinite(balance)) user.balance = balance;
+   const completedOrders = Number(override.completedOrders);
+   if (Number.isFinite(completedOrders)) user.completedOrders = completedOrders;
+  });
   return user;
  }
 
- function clearSyncedAdminBalanceOverride(uid, balance) {
-  const override = adminBalanceOverrides[String(uid || "")];
-  if (!override || Number(override.balance) !== Number(balance)) return;
-  delete adminBalanceOverrides[String(uid)];
-  persistAdminBalanceOverrides();
-  persistLocalState();
+ function clearSyncedAdminBalanceOverride(uid, accountState, userId = "") {
+  let changed = false;
+  const keys = Array.from(new Set([String(uid || ""), String(userId || "")].filter(Boolean)));
+  keys.forEach((key) => {
+   const override = adminBalanceOverrides[key];
+   if (!override) return;
+   ["balance", "completedOrders"].forEach((field) => {
+    if (Object.prototype.hasOwnProperty.call(override, field)
+     && Number(override[field]) === Number(accountState?.[field])) {
+     delete override[field];
+     changed = true;
+    }
+   });
+   if (!Object.prototype.hasOwnProperty.call(override, "balance")
+    && !Object.prototype.hasOwnProperty.call(override, "completedOrders")) {
+    delete adminBalanceOverrides[key];
+   }
+  });
+  if (changed) {
+   persistAdminBalanceOverrides();
+   persistLocalState();
+  }
  }
 
  const USER_FIELDS = {
@@ -954,7 +990,7 @@
 
   const updates = {};
   const snapshots = new Map();
-  const snapshotBalances = new Map();
+  const snapshotAccountStates = new Map();
   const users = preparedStaff
    ? (Array.isArray(appState.users) ? appState.users : [])
    : (Array.isArray(appState.users) ? appState.users.filter((item) => item.firebaseUid === preparedUid) : []);
@@ -969,11 +1005,15 @@
     luckyOrderEvents: (appState.luckyOrderEvents || []).filter((item) => item.userId === user.id)
    });
    if (lastWrites.get(uid) === changedSnapshot) {
-    clearSyncedAdminBalanceOverride(uid, user.balance);
+    clearSyncedAdminBalanceOverride(uid, user, user.id);
     return;
    }
    snapshots.set(uid, changedSnapshot);
-   snapshotBalances.set(uid, Number(user.balance));
+   snapshotAccountStates.set(uid, {
+    balance: Number(user.balance),
+    completedOrders: Number(user.completedOrders),
+    userId: user.id
+   });
    updates[`users/${uid}/profile`] = record.profile;
    updates[`users/${uid}/account`] = record.account;
    updates[`users/${uid}/orders`] = {
@@ -993,7 +1033,9 @@
 
   await db.ref().update(updates);
   snapshots.forEach((value, uid) => lastWrites.set(uid, value));
-  snapshotBalances.forEach((balance, uid) => clearSyncedAdminBalanceOverride(uid, balance));
+  snapshotAccountStates.forEach((accountState, uid) =>
+   clearSyncedAdminBalanceOverride(uid, accountState, accountState.userId)
+  );
   writeRetryAttempt = 0;
   setStatus("connected");
   return true;

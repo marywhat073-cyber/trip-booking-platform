@@ -1946,11 +1946,22 @@ appState.fxManualOverride = appState.fxManualOverride === true;
 appState.fxMode = ["simulation", "custom", "auto", "trend"].includes(appState.fxMode)
  ? appState.fxMode
  : appState.fxManualOverride ? "custom" : "simulation";
+Object.defineProperty(window, "appState", {
+ configurable: true,
+ enumerable: true,
+ get() {
+  return appState;
+ },
+ set(value) {
+  appState = value;
+ }
+});
 window.FX_MIN_BAND = appState.fxMinBand;
 window.FX_MAX_BAND = appState.fxMaxBand;
 if (profitTiersMigrationPending) saveState();
 
 let currentSessionUserId = null;
+let userSessionGeneration = 0;
 let firebaseRegistrationInProgress = false;
 let phoneLoginInProgress = false;
 let adminAuthFlowActive = false;
@@ -3838,6 +3849,34 @@ function showPlatformDialog(options = {}) {
  });
 }
 
+function dismissPlatformDialogs() {
+ const activeRequest = activePlatformDialogRequest;
+ activePlatformDialogRequest = null;
+ if (activeRequest) {
+  const root = document.getElementById("platformDialog");
+  if (root) {
+   if (activeRequest.onKeyDown) root.removeEventListener("keydown", activeRequest.onKeyDown, true);
+   if (activeRequest.onBackdropClick) root.removeEventListener("click", activeRequest.onBackdropClick);
+  }
+  const type = activeRequest.options?.type;
+  activeRequest.resolve(type === "prompt" ? null : type === "confirm" ? false : undefined);
+ }
+ platformDialogQueue.splice(0).forEach((request) => {
+  const type = request.options?.type;
+  request.resolve(type === "prompt" ? null : type === "confirm" ? false : undefined);
+ });
+ const root = document.getElementById("platformDialog");
+ if (root) {
+  root.classList.add("hidden");
+  root.setAttribute("aria-hidden", "true");
+  const cancelButton = root.querySelector("#platformDialogCancel");
+  const confirmButton = root.querySelector("#platformDialogConfirm");
+  if (cancelButton) cancelButton.onclick = null;
+  if (confirmButton) confirmButton.onclick = null;
+ }
+ document.body.classList.remove("platform-dialog-open");
+}
+
 window.showPlatformDialog = showPlatformDialog;
 window.alert = (message) => showPlatformDialog({
  type: "alert",
@@ -4906,6 +4945,7 @@ async function logoutUser() {
    return;
   }
  }
+ resetUserSessionOverlays();
  currentSessionUserId = null;
  isAdminLoggedIn = false;
  staffAuthUid = "";
@@ -4918,6 +4958,41 @@ async function logoutUser() {
   showPage("adminPage");
   openAuth("login");
  }
+}
+
+function resetUserSessionOverlays() {
+ userSessionGeneration += 1;
+ if (bookingSuccessTimer !== null) clearTimeout(bookingSuccessTimer);
+ bookingSuccessTimer = null;
+ Object.keys(bookingModalCloseTimers).forEach((id) => {
+  clearTimeout(bookingModalCloseTimers[id]);
+  delete bookingModalCloseTimers[id];
+ });
+ if (toastHideTimer !== null) clearTimeout(toastHideTimer);
+ if (regToastHideTimer !== null) clearTimeout(regToastHideTimer);
+ if (platformToastTimer !== null) clearTimeout(platformToastTimer);
+ toastHideTimer = null;
+ regToastHideTimer = null;
+ platformToastTimer = null;
+ pendingOrderDraft = null;
+ bookingSubmissionInProgress = false;
+ resetBookingReviewSelection();
+ dismissPlatformDialogs();
+ closeChatImageLightbox();
+ document.querySelectorAll(
+  ".modal-backdrop, .center-rounded-alert, .platform-dialog-backdrop, .chat-image-lightbox, .chat-image-context-menu, #regSuccessToast, #csIncomingToast, #platformToast"
+ ).forEach((element) => {
+  element.classList.add("hidden");
+  element.classList.remove("is-closing");
+ });
+ document.body.classList.remove("chat-image-viewer-open", "platform-dialog-open");
+ const processing = document.getElementById("bookingProcessingState");
+ if (processing) {
+  processing.style.display = "none";
+  processing.textContent = "";
+ }
+ const error = document.getElementById("centerOrderErr");
+ if (error) error.textContent = "";
 }
 
 function getTierProfitForBalance(bal, orderNum = 1, alreadyEarned = 0) {
@@ -5808,6 +5883,10 @@ async function submitCenterOrder() {
   }
 
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, {
+   balance: user.balance,
+   completedOrders: user.completedOrders
+  });
   void syncFirebaseWritesInBackground("Booking order");
  } catch (error) {
   Object.keys(user).forEach((key) => {
@@ -5903,6 +5982,10 @@ async function submitCenterOrder() {
 }
 
 async function persistLuckyOrderHoldWithFeedback() {
+ const sessionGeneration = userSessionGeneration;
+ const sessionUserId = currentSessionUserId;
+ const isCurrentSession = () =>
+  sessionGeneration === userSessionGeneration && sessionUserId === currentSessionUserId;
  const processingEl = document.getElementById("bookingProcessingState");
  const errReason = document.getElementById("bookingErrorReason");
  const errDetails = document.getElementById("bookingErrorDetails");
@@ -5922,6 +6005,7 @@ async function persistLuckyOrderHoldWithFeedback() {
    await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
   }
  } catch (error) {
+  if (!isCurrentSession()) return false;
   bookingSubmissionInProgress = false;
   if (processingEl) {
    processingEl.style.display = "none";
@@ -5936,6 +6020,7 @@ async function persistLuckyOrderHoldWithFeedback() {
   openBookingModal("bookingErrorModal");
   return false;
  }
+ if (!isCurrentSession()) return false;
  bookingSubmissionInProgress = false;
  if (processingEl) {
   processingEl.style.display = "none";
@@ -8000,9 +8085,6 @@ async function adminResetUserOrders(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
  } catch (error) {
   Object.assign(user, previous);
   saveState();
@@ -8010,7 +8092,9 @@ async function adminResetUserOrders(userId) {
   showCenterRoundedAlert("Booking rest failed", error?.message || t("booking_save_failed"), true);
   return;
  }
+ window.TB_RECORD_ADMIN_ORDER_OVERRIDE?.(user, user.completedOrders);
  syncAllUI();
+ void syncFirebaseWritesInBackground(`Order reset for ${user.name}`);
 }
 
 async function adminToggleBanUser(userId) {
@@ -8448,10 +8532,6 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  });
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  syncAllUI();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
  } catch (error) {
   Object.keys(user).forEach((key) => {
    if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key];
@@ -8463,6 +8543,10 @@ async function adminConfirmHeldOrder(userId, ruleId) {
   showCenterRoundedAlert("Held order confirmation failed", error?.message || t("booking_save_failed"), true);
   return;
  }
+ window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
+ window.TB_RECORD_ADMIN_ORDER_OVERRIDE?.(user, user.completedOrders);
+ syncAllUI();
+ void syncFirebaseWritesInBackground(`Held order confirmation for ${user.name}`);
  const lastOrder = document.getElementById("lastCompletedOrderBox");
  if (lastOrder) {
   lastOrder.classList.remove("hidden");

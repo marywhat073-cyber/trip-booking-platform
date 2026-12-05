@@ -59,8 +59,14 @@ async function requireActiveAdmin(request) {
   if (request.auth.token.staff !== true) {
     throw new HttpsError("permission-denied", "Staff access is required.");
   }
+  const now = Date.now();
+  const tokenExpiry = Number(request.auth.token.staffSessionExpiresAt);
+  if (!Number.isFinite(tokenExpiry) || tokenExpiry <= now) {
+    throw new HttpsError("permission-denied", "Complete staff second-step verification first.");
+  }
   const sessionSnapshot = await getDatabase().ref(`adminSessions/${request.auth.uid}`).once("value");
-  if (Number(sessionSnapshot.val()) <= Date.now()) {
+  const sessionExpiry = Number(sessionSnapshot.val());
+  if (!Number.isFinite(sessionExpiry) || sessionExpiry <= now || sessionExpiry !== tokenExpiry) {
     throw new HttpsError("permission-denied", "Complete staff second-step verification first.");
   }
 }
@@ -279,7 +285,11 @@ exports.getAdminSessionStatus = onCall(async (request) => {
   }
   const sessionSnapshot = await getDatabase().ref(`adminSessions/${request.auth.uid}`).once("value");
   const expiresAt = Number(sessionSnapshot.val());
-  const active = Number.isFinite(expiresAt) && expiresAt > Date.now();
+  const tokenExpiry = Number(request.auth.token.staffSessionExpiresAt);
+  const active = Number.isFinite(expiresAt)
+    && Number.isFinite(tokenExpiry)
+    && expiresAt === tokenExpiry
+    && expiresAt > Date.now();
   return { active, expiresAt: active ? expiresAt : null };
 });
 
