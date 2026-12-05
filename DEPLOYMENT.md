@@ -17,6 +17,8 @@ Admin account removal does not use a Cloud Function: the client writes a staff-a
 
 The current `firebase.json` does not configure Hosting. `npm.cmd run sync:web` prepares `www/`; it does not publish the website. Publish that directory using the hosting provider or deployment workflow configured for the live site.
 
+Location uses foreground geolocation only. The site or Android app asks for permission once per account/device, remembers the permission state, and refreshes coordinates while the app is in use or returns to the foreground; it does not request background-location access.
+
 Staff access must be provisioned outside this Spark client with an existing Firebase custom `staff` claim. Firebase Spark does not provide a trusted server runtime for creating/revoking claims or securely applying referral credits. The client therefore does not attempt to award referral bonuses or revoke server-side staff sessions; signing out ends the local session, while any issued custom claim remains subject to its configured token lifetime. Storage Rules cannot query Realtime Database, so Storage authorization depends on the ID-token claims.
 
 **Remaining data-integrity limitation:** user sync currently writes whole authenticated-user records, including account/order fields, and transaction requests. The current Realtime Database owner rules therefore still allow a user to write their own balance/order/transaction data. Making those fields staff-only would break booking, account sync, and request submission. A server-authoritative financial/order-write migration is required before those fields can safely be made owner-read-only. Do not treat client-side balance or order state as tamper-proof.

@@ -1516,6 +1516,32 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 @media (max-width: 600px) {
  .bottom-nav button { min-width: 0; padding: 5px 1px; font-size: 9px; }
  .bottom-nav button .outline-icon { width: 19px; height: 19px; }
+ .notification-panel {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  right: 8px;
+  left: 8px;
+  width: auto;
+  max-width: 380px;
+  max-height: min(350px, 52vh);
+  max-height: min(350px, 52dvh);
+  margin-inline: auto;
+ }
+ .notification-panel-heading { padding: 9px 12px; }
+ .notification-list {
+  max-height: min(290px, calc(52vh - 42px));
+  max-height: min(290px, calc(52dvh - 42px));
+ }
+ .notification-list-item { padding: 9px 12px; }
+ .notification-list-item strong { font-size: 13px; }
+ .notification-list-item span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 11px;
+ }
+ .notification-empty { padding: 12px; }
  .profile-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
  .profile-actions .btn { padding-inline: 3px; font-size: 11px; }
  .profile-info-grid { gap: 5px; }

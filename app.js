@@ -1983,6 +1983,11 @@ let currentSessionUserId = null;
 let userSessionGeneration = 0;
 let accountLocationWatchId = null;
 let accountLocationUserId = "";
+let accountLocationGeneration = 0;
+let accountLocationDeviceId = "";
+let accountLocationPermissionKey = "";
+let accountLocationUpdateHandler = null;
+let accountLocationErrorHandler = null;
 let firebaseRegistrationInProgress = false;
 let phoneLoginInProgress = false;
 let adminAuthFlowActive = false;
@@ -2025,22 +2030,85 @@ function getAccountClientDetails() {
 }
 
 function stopAccountLocationTracking() {
+ accountLocationGeneration += 1;
  if (accountLocationWatchId !== null && navigator.geolocation) {
   navigator.geolocation.clearWatch(accountLocationWatchId);
  }
  accountLocationWatchId = null;
  accountLocationUserId = "";
+ accountLocationDeviceId = "";
+ accountLocationPermissionKey = "";
+ accountLocationUpdateHandler = null;
+ accountLocationErrorHandler = null;
 }
 
-function startAccountLocationTracking(user) {
+function getAccountLocationDeviceId() {
+ const key = "tb_location_device_id_v1";
+ let deviceId = readLocalStorageItem(key);
+ if (!deviceId) {
+  deviceId = window.crypto?.randomUUID?.()
+   || `loc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+  writeLocalStorageItem(key, deviceId);
+ }
+ return deviceId;
+}
+
+function getStoredAccountLocationPermission(user, deviceId, key) {
+ const localState = readLocalStorageItem(key);
+ if (["granted", "denied", "prompted"].includes(localState)) return localState;
+ const cloudState = user?.locationPermissionByClient?.[deviceId]?.state;
+ return ["granted", "denied", "prompted"].includes(cloudState) ? cloudState : "";
+}
+
+function isNativeAndroidLocationClient() {
+ return String(window.Capacitor?.getPlatform?.() || "").toLowerCase() === "android";
+}
+
+function storeAccountLocationPermission(userId, deviceId, key, state) {
+ writeLocalStorageItem(key, state);
+ const user = (appState.users || []).find((item) => String(item.id) === userId);
+ if (!user) return;
+ const records = user.locationPermissionByClient && typeof user.locationPermissionByClient === "object"
+  ? user.locationPermissionByClient
+  : {};
+ if (records[deviceId]?.state === state) return;
+ records[deviceId] = { state, updatedAt: Date.now() };
+ const recentDevices = Object.entries(records)
+  .sort((left, right) => Number(right[1]?.updatedAt) - Number(left[1]?.updatedAt))
+  .slice(0, 8);
+ user.locationPermissionByClient = Object.fromEntries(recentDevices);
+ if (saveState() === false) console.warn("Could not save account location permission state.");
+}
+
+async function queryAccountLocationPermission() {
+ if (!navigator.permissions?.query) return "";
+ try {
+  const permission = await navigator.permissions.query({ name: "geolocation" });
+  return String(permission?.state || "");
+ } catch (error) {
+  console.warn("Geolocation permission state could not be checked:", error?.message || error);
+  return "";
+ }
+}
+
+async function startAccountLocationTracking(user) {
  stopAccountLocationTracking();
  if (!user?.id || !navigator.geolocation || isAdminLoggedIn) return;
  const userId = String(user.id);
  accountLocationUserId = userId;
+ const generation = accountLocationGeneration;
+ const deviceId = getAccountLocationDeviceId();
+ const permissionKey = `tb_location_permission_v1_${encodeURIComponent(userId)}_${deviceId}`;
+ accountLocationDeviceId = deviceId;
+ accountLocationPermissionKey = permissionKey;
+ const storedPermission = getStoredAccountLocationPermission(user, deviceId, permissionKey);
  let lastSavedAt = 0;
  const updateLocation = (position) => {
   const activeUser = getActiveUser();
-  if (!activeUser || String(activeUser.id) !== userId || accountLocationUserId !== userId) return;
+  if (generation !== accountLocationGeneration
+   || !activeUser
+   || String(activeUser.id) !== userId
+   || accountLocationUserId !== userId) return;
   const latitude = Number(position?.coords?.latitude);
   const longitude = Number(position?.coords?.longitude);
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
@@ -2062,19 +2130,94 @@ function startAccountLocationTracking(user) {
   }
  };
  const reportLocationError = (error) => {
-  if (error?.code !== 1) console.warn("Current account location could not be updated:", error?.message || error);
+  if (generation !== accountLocationGeneration) return;
+  if (error?.code === 1) {
+   storeAccountLocationPermission(userId, deviceId, permissionKey, "denied");
+   if (accountLocationWatchId !== null) navigator.geolocation.clearWatch(accountLocationWatchId);
+   accountLocationWatchId = null;
+   return;
+  }
+  console.warn("Current account location could not be updated:", error?.message || error);
  };
- try {
-  accountLocationWatchId = navigator.geolocation.watchPosition(updateLocation, reportLocationError, {
-   enableHighAccuracy: true,
-   maximumAge: 30000,
-   timeout: 15000
-  });
- } catch (error) {
-  accountLocationUserId = "";
-  console.warn("Current account location tracking could not start:", error);
+ accountLocationUpdateHandler = updateLocation;
+ accountLocationErrorHandler = reportLocationError;
+ const startWatch = (requestPermission) => {
+  if (generation !== accountLocationGeneration) return;
+  if (requestPermission) storeAccountLocationPermission(userId, deviceId, permissionKey, "prompted");
+  try {
+   accountLocationWatchId = navigator.geolocation.watchPosition(updateLocation, reportLocationError, {
+    enableHighAccuracy: true,
+    maximumAge: 30000,
+    timeout: 15000
+   });
+  } catch (error) {
+   accountLocationUserId = "";
+   accountLocationUpdateHandler = null;
+   accountLocationErrorHandler = null;
+   console.warn("Current account location tracking could not start:", error);
+  }
+ };
+ const permissionState = await queryAccountLocationPermission();
+ if (generation !== accountLocationGeneration) return;
+ if (permissionState === "granted") {
+  storeAccountLocationPermission(userId, deviceId, permissionKey, "granted");
+  startWatch(false);
+ } else if (permissionState === "denied") {
+  storeAccountLocationPermission(userId, deviceId, permissionKey, "denied");
+ } else if (storedPermission === "granted"
+  && (!permissionState || (permissionState === "prompt" && isNativeAndroidLocationClient()))) {
+  startWatch(false);
+ } else if (!storedPermission) {
+  startWatch(true);
  }
 }
+
+async function refreshAccountLocationOnResume() {
+ if (document.visibilityState === "hidden" || !accountLocationUserId || !navigator.geolocation) return;
+ const userId = accountLocationUserId;
+ const generation = accountLocationGeneration;
+ const permissionState = await queryAccountLocationPermission();
+ if (generation !== accountLocationGeneration || userId !== accountLocationUserId) return;
+ const user = getActiveUser();
+ if (!user || String(user.id) !== userId) return;
+ const storedPermission = getStoredAccountLocationPermission(
+  user,
+  accountLocationDeviceId,
+  accountLocationPermissionKey
+ );
+ if (permissionState === "denied") {
+  storeAccountLocationPermission(userId, accountLocationDeviceId, accountLocationPermissionKey, "denied");
+  if (accountLocationWatchId !== null) navigator.geolocation.clearWatch(accountLocationWatchId);
+  accountLocationWatchId = null;
+  return;
+ }
+ if (permissionState === "prompt"
+  && storedPermission
+  && !(storedPermission === "granted" && isNativeAndroidLocationClient())) return;
+ if (permissionState !== "granted" && storedPermission !== "granted") return;
+ if (permissionState === "granted") {
+  storeAccountLocationPermission(userId, accountLocationDeviceId, accountLocationPermissionKey, "granted");
+ }
+ if (accountLocationWatchId === null) {
+  void startAccountLocationTracking(user);
+  return;
+ }
+ if (accountLocationUpdateHandler) {
+  navigator.geolocation.getCurrentPosition(
+   accountLocationUpdateHandler,
+   accountLocationErrorHandler,
+   { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+  );
+ }
+}
+
+function handleAccountLocationResume() {
+ if (document.visibilityState === "visible") void refreshAccountLocationOnResume();
+}
+
+document.addEventListener("visibilitychange", handleAccountLocationResume);
+window.addEventListener("focus", handleAccountLocationResume);
+window.addEventListener("pageshow", handleAccountLocationResume);
 
 function refreshFxSeriesCache() {
  const baseRate = Number(appState.liveRate) || FX_BASE_RATE;
@@ -5615,6 +5758,7 @@ function hasStaleBookingCycleData(user) {
  );
  return Number(user?.cycleProfit) > 0
   || Number(user?.bookingProfitTotal) > 0
+  || Number(user?.negativeAmount) > 0
   || Boolean(user?.bookingCycle || user?.lastCompletedOrder || user?.orderDraft || user?.isPlacingOrder)
   || (Array.isArray(user?.catchRules) && user.catchRules.some((rule) => rule.used === true || rule.status === "confirmed"))
   || hasBookingRecords;
@@ -5645,6 +5789,7 @@ function resetUserBookingCycleData(user, forceLocalReset = false) {
  user.completedOrders = 0;
  user.cycleProfit = 0;
  user.bookingProfitTotal = 0;
+ user.negativeAmount = 0;
  user.isPlacingOrder = false;
  ["bookingCapital", "bookingCycle", "lastCompletedOrder", "orderDraft", "pendingLuckyOrder"].forEach((key) => {
   delete user[key];
@@ -5660,6 +5805,9 @@ function resetUserBookingCycleData(user, forceLocalReset = false) {
  appState.luckyOrderEvents = (Array.isArray(appState.luckyOrderEvents) ? appState.luckyOrderEvents : [])
   .filter((event) => String(event.userId || "") !== String(user.id || ""));
  if (forceLocalReset || String(getActiveUser()?.id || "") === String(user.id || "")) {
+  const hadPendingDraft = Boolean(pendingOrderDraft);
+  pendingOrderDraft = null;
+  if (hadPendingDraft) closeBookingModal("centerOrderModal");
   bookingCycle.orderCount = 0;
   bookingCycle.isLocked = false;
   bookingCycle.usedProfits = [];
@@ -5670,6 +5818,11 @@ function resetUserBookingCycleData(user, forceLocalReset = false) {
   persistBookingCycleState();
  }
 }
+
+window.TB_HANDLE_REMOTE_ORDER_RESET = function (user) {
+ if (!user || String(getActiveUser()?.id || "") !== String(user.id || "")) return;
+ resetUserBookingCycleData(user, true);
+};
 
 function getCatchRuleValue(rule, field) {
  const aliases = {

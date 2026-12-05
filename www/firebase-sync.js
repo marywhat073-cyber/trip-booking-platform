@@ -186,7 +186,7 @@
   profile: [
    "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
    "legacyInviteCodes", "referredBy", "avatarDataUrl", "avatarStoragePath", "boundBank", "online",
-   "clientType", "clientDevice", "location", "createdAt", "lastSeenAt", "lastOfflineAt",
+   "clientType", "clientDevice", "location", "locationPermissionByClient", "createdAt", "lastSeenAt", "lastOfflineAt",
    "operatingContractAcceptedAt", "operatingContractVersion",
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
@@ -778,7 +778,20 @@
     if (!record) return;
     const previous = appState.users.find((item) => item.firebaseUid === uid);
     const next = applyAdminBalanceOverride(toUserRecord(record, uid), uid);
+    const hasOrderCycleState = (user) =>
+     Number(user?.negativeAmount) > 0
+     || Boolean(user?.pendingLuckyOrder)
+     || (Array.isArray(user?.catchRules) && user.catchRules.some((rule) =>
+      rule.used === true || rule.status === "confirmed" || rule.status === "settled"
+     ));
+    const orderCountReset = Boolean(previous)
+     && Number(next.completedOrders) === 0
+     && (
+      Number(previous.completedOrders) > 0
+      || (hasOrderCycleState(previous) && !hasOrderCycleState(next))
+     );
     appState.users = [next];
+    if (orderCountReset) window.TB_HANDLE_REMOTE_ORDER_RESET?.(next);
     preparedBanned = Boolean(next.banned);
     appState.messages = { [next.id]: appState.messages[next.id] || [] };
     if (previous?.id !== next.id) appState.messages = { [next.id]: [] };
