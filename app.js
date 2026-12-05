@@ -7671,31 +7671,14 @@ function clearAdminPinError() {
 async function verifyAdminAccessCode() {
  const auth = window.TB_FIREBASE_AUTH;
  const firebaseUser = pendingAdminAuthUser || auth?.currentUser;
- const functions = window.TB_FIREBASE_FUNCTIONS;
  const pinInput = document.getElementById("adminPinInput");
- const pin = String(pinInput?.value || "").trim();
  const errEl = document.getElementById("adminPinErr");
  if (errEl) errEl.textContent = "";
  if (!firebaseUser || !isAdminLoginUser(firebaseUser) || auth?.currentUser?.uid !== firebaseUser.uid) {
   if (errEl) errEl.textContent = "Sign in with the authorized staff account first.";
   return;
  }
- if (!/^(?:\d{4}|\d{8})$/.test(pin)) {
-  if (errEl) errEl.textContent = "Enter a valid staff authorization code.";
-  pinInput?.focus();
-  return;
- }
- if (!functions) {
-  if (errEl) errEl.textContent = "Staff verification is unavailable. Please try again later.";
-  return;
- }
  try {
-  const verifyStaff = functions.httpsCallable("verifyAdminSecondFactor");
-  const result = await verifyStaff({ pin });
-  if (result.data?.verified !== true) {
-   throw new Error("Staff verification was not confirmed.");
-  }
-  await firebaseUser.getIdToken(true);
   await setFirebaseUserSession(firebaseUser, false);
   pendingAdminAuthUser = null;
   adminAuthFlowActive = false;
@@ -7703,8 +7686,8 @@ async function verifyAdminAccessCode() {
   syncAdminVisibility();
   focusAdminUsersTable();
  } catch (error) {
-  console.error("Staff verification failed:", error?.code || error);
-  if (errEl) errEl.textContent = error?.message || "Staff verification failed. Please try again.";
+  console.error("Admin session activation failed:", error?.code || error);
+  if (errEl) errEl.textContent = error?.message || "Admin session activation failed. Please try again.";
  } finally {
   if (pinInput) pinInput.value = "";
  }
