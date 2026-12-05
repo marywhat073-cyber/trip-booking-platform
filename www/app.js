@@ -6862,29 +6862,19 @@ async function handleSupportPhotoUpload(event) {
 }
 
 function syncAdminVisibility() {
- const entryGate = document.getElementById("adminEntryGate");
- const verificationBox = document.getElementById("adminVerificationBox");
- const entryLoginButton = document.getElementById("adminEntryLoginButton");
- const entryMessage = document.getElementById("adminEntryMessage");
- const consoleEl = document.getElementById("adminConsole");
- const verificationPending = adminAuthFlowActive && Boolean(pendingAdminAuthUser);
- const showEntryGate = isAdminPortalHostname() || verificationPending;
- if (isAdminLoggedIn) {
+  const entryGate = document.getElementById("adminEntryGate");
+  const verificationBox = document.getElementById("adminVerificationBox");
+  const entryLoginButton = document.getElementById("adminEntryLoginButton");
+  const consoleEl = document.getElementById("adminConsole");
   entryGate?.classList.add("hidden");
-  consoleEl?.classList.remove("hidden");
- } else {
-  consoleEl?.classList.add("hidden");
-  entryGate?.classList.toggle("hidden", !showEntryGate);
-  verificationBox?.classList.toggle("hidden", !verificationPending);
-  entryLoginButton?.classList.toggle("hidden", verificationPending);
-  if (entryMessage && showEntryGate) {
-   entryMessage.textContent = verificationPending
-    ? "Enter the staff authorization code to continue."
-    : "Sign in with an authorized staff account to continue.";
+  verificationBox?.classList.add("hidden");
+  entryLoginButton?.classList.add("hidden");
+  if (isAdminLoggedIn) {
+    consoleEl?.classList.remove("hidden");
+  } else {
+    consoleEl?.classList.add("hidden");
   }
- }
 }
-
 function showAdminSecondFactor(firebaseUser) {
  isAdminLoggedIn = false;
  window.TB_DISCONNECT_SCOPED_USER?.();
