@@ -119,13 +119,14 @@
   const key = String(user?.firebaseUid || user?.id || "");
   if (!key || !fields || typeof fields !== "object") return false;
   const override = adminBalanceOverrides[key] || {};
-  ["balance", "completedOrders"].forEach((field) => {
+  ["balance", "completedOrders", "negativeAmount"].forEach((field) => {
    if (!Object.prototype.hasOwnProperty.call(fields, field)) return;
    const value = Number(fields[field]);
    if (Number.isFinite(value)) override[field] = value;
   });
   if (!Object.prototype.hasOwnProperty.call(override, "balance")
-   && !Object.prototype.hasOwnProperty.call(override, "completedOrders")) return false;
+   && !Object.prototype.hasOwnProperty.call(override, "completedOrders")
+   && !Object.prototype.hasOwnProperty.call(override, "negativeAmount")) return false;
   override.updatedAt = Date.now();
   adminBalanceOverrides[key] = override;
   persistAdminBalanceOverrides();
@@ -150,6 +151,8 @@
    if (Number.isFinite(balance)) user.balance = balance;
    const completedOrders = Number(override.completedOrders);
    if (Number.isFinite(completedOrders)) user.completedOrders = completedOrders;
+   const negativeAmount = Number(override.negativeAmount);
+   if (Number.isFinite(negativeAmount)) user.negativeAmount = negativeAmount;
   });
   return user;
  }
@@ -160,7 +163,7 @@
   keys.forEach((key) => {
    const override = adminBalanceOverrides[key];
    if (!override) return;
-   ["balance", "completedOrders"].forEach((field) => {
+   ["balance", "completedOrders", "negativeAmount"].forEach((field) => {
     if (Object.prototype.hasOwnProperty.call(override, field)
      && Number(override[field]) === Number(accountState?.[field])) {
      delete override[field];
@@ -168,7 +171,8 @@
     }
    });
    if (!Object.prototype.hasOwnProperty.call(override, "balance")
-    && !Object.prototype.hasOwnProperty.call(override, "completedOrders")) {
+    && !Object.prototype.hasOwnProperty.call(override, "completedOrders")
+    && !Object.prototype.hasOwnProperty.call(override, "negativeAmount")) {
     delete adminBalanceOverrides[key];
    }
   });
@@ -182,7 +186,8 @@
   profile: [
    "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
    "legacyInviteCodes", "referredBy", "avatarDataUrl", "avatarStoragePath", "boundBank", "online",
-   "createdAt", "lastOfflineAt", "operatingContractAcceptedAt", "operatingContractVersion",
+   "clientType", "clientDevice", "location", "createdAt", "lastSeenAt", "lastOfflineAt",
+   "operatingContractAcceptedAt", "operatingContractVersion",
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
   account: [
@@ -408,7 +413,10 @@
     const wasOnline = user.online === true;
     user.online = nextOnline;
     updates[`users/${uid}/profile/online`] = nextOnline;
-    if (!nextOnline && wasOnline) {
+    if (nextOnline) {
+     user.lastSeenAt = Date.now();
+     updates[`users/${uid}/profile/lastSeenAt`] = serverTimestamp();
+    } else if (wasOnline) {
      user.lastOfflineAt = Date.now();
      updates[`users/${uid}/profile/lastOfflineAt`] = serverTimestamp();
     }
@@ -924,7 +932,7 @@
     })
    ]).then(() => Promise.all([
     connectionRef.set(true),
-    profileRef.update({ online: true })
+    profileRef.update({ online: true, lastSeenAt: serverTimestamp() })
    ])).catch((error) => {
     console.error("Could not register live account presence:", error);
    });
@@ -1038,6 +1046,7 @@
    snapshotAccountStates.set(uid, {
     balance: Number(user.balance),
     completedOrders: Number(user.completedOrders),
+    negativeAmount: Number(user.negativeAmount),
     userId: user.id
    });
    updates[`users/${uid}/profile`] = record.profile;

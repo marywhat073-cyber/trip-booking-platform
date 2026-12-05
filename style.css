@@ -388,7 +388,15 @@ body {
  font-size: 12px; line-height: 1.15; box-shadow: 0 3px 10px rgba(22, 163, 74, 0.3);
 }
 .order-circle > .btn:hover { background: #15803d; }
-.order-circle > .btn:disabled { background: #15803d; opacity: 0.55; cursor: not-allowed; }
+.order-circle > .btn:disabled,
+.order-circle > .btn.is-held {
+ background: #64748b;
+ opacity: 0.48;
+ filter: saturate(0.35);
+ cursor: not-allowed;
+ pointer-events: none;
+ box-shadow: none;
+}
 
 .pending-profit-banner {
  margin: 10px auto 6px; max-width: 560px; padding: 10px 14px; border-radius: 10px;
@@ -456,20 +464,24 @@ body {
  background: var(--fb-surface);
 }
 .admin-control-account-sidebar { display: grid; gap: 10px; }
-.admin-control-account-list { display: grid; gap: 7px; max-height: 68vh; overflow-y: auto; }
+.admin-control-account-list { display: grid; gap: 8px; max-height: 68vh; overflow-y: auto; }
 .admin-control-account-option {
+ display: grid;
+ gap: 2px;
  width: 100%;
- padding: 10px;
+ padding: 11px;
  border: 1px solid var(--fb-border);
  border-radius: 9px;
  background: var(--fb-card);
  color: var(--fb-text);
  text-align: left;
  cursor: pointer;
+ transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 .admin-control-account-option[aria-pressed="true"] {
  border-color: var(--fb-primary);
  box-shadow: 0 0 0 1px var(--fb-primary);
+ background: var(--fb-surface);
 }
 .admin-control-account-option-head,
 .admin-control-account-option-meta,
@@ -480,7 +492,7 @@ body {
  gap: 8px;
 }
 .admin-control-account-option-meta,
-.admin-control-account-dates { margin-top: 5px; font-size: 11px; }
+.admin-control-account-dates { margin-top: 5px; font-size: 11px; line-height: 1.45; }
 .admin-control-account-dates { align-items: flex-start; flex-direction: column; }
 .admin-control-account-details > .small { padding: 12px 2px; }
 .admin-control-account {
@@ -523,6 +535,10 @@ body {
  align-items: end;
  gap: 8px;
  margin-bottom: 12px;
+ padding: 10px;
+ border: 1px solid var(--fb-border);
+ border-radius: 10px;
+ background: var(--fb-surface);
 }
 .admin-control-new-rule label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; }
 .admin-control-new-rule input,

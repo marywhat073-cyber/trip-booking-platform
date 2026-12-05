@@ -894,7 +894,7 @@ const I18N = {
   th_invite: "Invite",
   th_device: "Device",
   th_coords: "Coordinates",
-  th_updated: "Updated",
+  th_updated: "နောက်ဆုံးတွေ့ရှိချိန်",
   th_map: "Map",
   nav_home: "Home",
   nav_service: "Service",
@@ -1136,7 +1136,7 @@ const I18N = {
   th_invite: "Invite",
   th_device: "Device",
   th_coords: "Coordinates",
-  th_updated: "Updated",
+  th_updated: "Last seen",
   th_map: "Map",
   nav_home: "Home",
   nav_service: "Service",
@@ -1981,6 +1981,8 @@ if (profitTiersMigrationPending) saveState();
 
 let currentSessionUserId = null;
 let userSessionGeneration = 0;
+let accountLocationWatchId = null;
+let accountLocationUserId = "";
 let firebaseRegistrationInProgress = false;
 let phoneLoginInProgress = false;
 let adminAuthFlowActive = false;
@@ -1993,6 +1995,86 @@ let activeFxTimeframe = "1D";
 let fxSeriesCache = {};
 let fxScrubIndex = null;
 let fxIsScrubbing = false;
+
+function getAccountClientDetails() {
+ const capacitor = window.Capacitor;
+ const capacitorPlatform = String(capacitor?.getPlatform?.() || "").toLowerCase();
+ const isNativeApp = capacitor?.isNativePlatform?.() === true || ["android", "ios"].includes(capacitorPlatform);
+ const userAgent = String(navigator.userAgent || "");
+ const platform = String(navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+ const devicePlatform = capacitorPlatform || platform;
+ let device = "Unknown device";
+ if (/android/i.test(userAgent) || devicePlatform === "android") device = "Android";
+ else if (/iphone/i.test(userAgent)) device = "iPhone";
+ else if (/ipad/i.test(userAgent) || (devicePlatform === "macintel" && navigator.maxTouchPoints > 1)) device = "iPad";
+ else if (/windows/i.test(devicePlatform) || /windows/i.test(userAgent)) device = "Windows";
+ else if (/mac/i.test(devicePlatform) || /macintosh/i.test(userAgent)) device = "macOS";
+ else if (/linux/i.test(devicePlatform) || /linux/i.test(userAgent)) device = "Linux";
+
+ let browser = "Browser";
+ if (/edg\//i.test(userAgent)) browser = "Edge";
+ else if (/opr\//i.test(userAgent)) browser = "Opera";
+ else if (/firefox\//i.test(userAgent)) browser = "Firefox";
+ else if (/samsungbrowser\//i.test(userAgent)) browser = "Samsung Internet";
+ else if (/chrome\//i.test(userAgent)) browser = isNativeApp ? "WebView" : "Chrome";
+ else if (/safari\//i.test(userAgent)) browser = "Safari";
+ return {
+  clientType: isNativeApp ? "App" : "Website",
+  clientDevice: `${device} · ${browser}`
+ };
+}
+
+function stopAccountLocationTracking() {
+ if (accountLocationWatchId !== null && navigator.geolocation) {
+  navigator.geolocation.clearWatch(accountLocationWatchId);
+ }
+ accountLocationWatchId = null;
+ accountLocationUserId = "";
+}
+
+function startAccountLocationTracking(user) {
+ stopAccountLocationTracking();
+ if (!user?.id || !navigator.geolocation || isAdminLoggedIn) return;
+ const userId = String(user.id);
+ accountLocationUserId = userId;
+ let lastSavedAt = 0;
+ const updateLocation = (position) => {
+  const activeUser = getActiveUser();
+  if (!activeUser || String(activeUser.id) !== userId || accountLocationUserId !== userId) return;
+  const latitude = Number(position?.coords?.latitude);
+  const longitude = Number(position?.coords?.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+  const previous = activeUser.location;
+  const sameCoordinates = Number(previous?.latitude) === latitude
+   && Number(previous?.longitude) === longitude;
+  const now = Date.now();
+  if (sameCoordinates && now - lastSavedAt < 30000) return;
+  activeUser.location = {
+   latitude,
+   longitude,
+   accuracy: Number(position.coords.accuracy) || null,
+   updatedAt: now
+  };
+  lastSavedAt = now;
+  saveState();
+  if (!document.getElementById("accountInfoModal")?.classList.contains("hidden")) {
+   renderAccountInfoModalRows();
+  }
+ };
+ const reportLocationError = (error) => {
+  if (error?.code !== 1) console.warn("Current account location could not be updated:", error?.message || error);
+ };
+ try {
+  accountLocationWatchId = navigator.geolocation.watchPosition(updateLocation, reportLocationError, {
+   enableHighAccuracy: true,
+   maximumAge: 30000,
+   timeout: 15000
+  });
+ } catch (error) {
+  accountLocationUserId = "";
+  console.warn("Current account location tracking could not start:", error);
+ }
+}
 
 function refreshFxSeriesCache() {
  const baseRate = Number(appState.liveRate) || FX_BASE_RATE;
@@ -4613,6 +4695,9 @@ async function setFirebaseUserSession(
   }
  }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
+ const clientDetails = getAccountClientDetails();
+ user.clientType = clientDetails.clientType;
+ user.clientDevice = clientDetails.clientDevice;
  if (recordLogin) removeLocalStorageItem(PENDING_OPERATING_CONTRACT_KEY);
  const profilePhone = user.phone || expectedPhone || firebaseUser.phoneNumber || "";
  if (!user.phone && profilePhone) {
@@ -4654,6 +4739,7 @@ async function setFirebaseUserSession(
  const { accountIds, inviteCodes } = getUsedPublicCodes(user);
  await ensurePublicCodesForUser(user, firebaseUser.uid, accountIds, inviteCodes);
  user.online = true;
+ user.lastSeenAt = Date.now();
  user.history = Array.isArray(user.history) ? user.history : [];
  if (recordLogin) user.history.unshift({ ts: nowTimeStr(), text: "Logged in" });
  currentSessionUserId = user.id;
@@ -4677,6 +4763,7 @@ async function setFirebaseUserSession(
  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
   window.TB_CONNECT_SCOPED_USER(firebaseUser);
  }
+ if (!staffClaim) startAccountLocationTracking(user);
  isAdminLoggedIn = staffClaim;
  syncAdminVisibility();
  syncAllUI();
@@ -5214,6 +5301,7 @@ async function loginUser() {
 async function logoutUser() {
  const u = getActiveUser();
  const auth = window.TB_FIREBASE_AUTH;
+ stopAccountLocationTracking();
  if (u) {
   u.online = false;
   u.lastOfflineAt = Date.now();
@@ -5516,6 +5604,27 @@ function removePendingBookingShortfallRecord(user, heldOrder) {
  });
 }
 
+function getCatchRuleValue(rule, field) {
+ const aliases = {
+  orderNum: "targetOrder",
+  negAmount: "negativeAmount",
+  profit: "orderProfit"
+ };
+ return rule?.[field] ?? rule?.[aliases[field]];
+}
+
+function getUserOrderProgress(user) {
+ const completedOrders = Math.max(0, Number(user?.completedOrders) || 0);
+ const pendingOrderNum = Math.max(0, Number(user?.pendingLuckyOrder?.orderNum) || 0);
+ return Math.min(30, Math.max(completedOrders, pendingOrderNum));
+}
+
+function releasePendingLuckyOrderHold(user, heldOrder) {
+ if (!user || !heldOrder?.holdApplied) return;
+ if (Number(user.negativeAmount) !== Number(heldOrder.negAmount)) return;
+ user.negativeAmount = Math.max(0, Number(heldOrder.previousNegativeAmount) || 0);
+}
+
 function formatBookingMessage(key, values = {}) {
   return Object.entries(values).reduce(
     (message, [name, value]) => message.split(`{${name}}`).join(String(value)),
@@ -5806,10 +5915,10 @@ function syncBookingCycleUI() {
   const ordersText = document.getElementById("taskOrdersText");
   const user = getActiveUser();
   const completedOrders = Math.min(30, Math.max(0, Number(user?.completedOrders) || 0));
-  const pendingOrderNum = Math.min(30, Math.max(0, Number(user?.pendingLuckyOrder?.orderNum) || 0));
-  const progressOrders = Math.max(completedOrders, pendingOrderNum);
+  const progressOrders = getUserOrderProgress(user);
   const cycleComplete = completedOrders >= 30;
   const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
+  const isNegativeHold = (Number(user?.negativeAmount) || 0) > 0;
   const hotel = user && !cycleComplete ? getBookingHotelForActiveOffer(user, completedOrders + 1) : null;
   const eligibilityKey = cycleComplete || hasPendingLuckyOrder
     ? ""
@@ -5828,7 +5937,10 @@ function syncBookingCycleUI() {
   if (ordersText) ordersText.textContent = `${progressOrders}/30`;
   updateBookingProgressUI(progressOrders);
   if (startBtn) {
-    startBtn.disabled = cycleComplete || hasPendingLuckyOrder || Boolean(eligibilityKey) || bookingSubmissionInProgress;
+    const disabled = cycleComplete || hasPendingLuckyOrder || Boolean(eligibilityKey) || bookingSubmissionInProgress;
+    startBtn.disabled = disabled;
+    startBtn.classList.toggle("is-held", isNegativeHold || hasPendingLuckyOrder);
+    startBtn.setAttribute("aria-disabled", String(disabled));
   }
   if (lockMsg) lockMsg.style.display = "none";
   const holdPanel = document.getElementById("pendingLuckyOrderPanel");
@@ -5923,15 +6035,17 @@ async function triggerGetOrder() {
  const rule = Array.isArray(user.catchRules)
   ? user.catchRules.find((r) => !r.used
    && r.id
-   && Number(r.orderNum) === nextOrderNum
-   && (r.negAmount == null || (Number.isFinite(Number(r.negAmount)) && Number(r.negAmount) >= 0))
-   && (r.profit == null || (Number.isFinite(Number(r.profit)) && Number(r.profit) >= 0)))
+   && Number(getCatchRuleValue(r, "orderNum")) === nextOrderNum
+   && (getCatchRuleValue(r, "negAmount") == null
+    || (Number.isFinite(Number(getCatchRuleValue(r, "negAmount"))) && Number(getCatchRuleValue(r, "negAmount")) >= 0))
+   && (getCatchRuleValue(r, "profit") == null
+    || (Number.isFinite(Number(getCatchRuleValue(r, "profit"))) && Number(getCatchRuleValue(r, "profit")) >= 0)))
   : null;
 
  const capital = getBookingCapital(user);
  const tierInfo = getTierProfitForBalance(capital, nextOrderNum, user.cycleProfit || 0);
- const orderProfit = rule ? Number(rule.profit ?? tierInfo.perOrder) : tierInfo.perOrder;
- const orderNeg = rule ? Number(rule.negAmount || 0) : 0;
+ const orderProfit = rule ? Number(getCatchRuleValue(rule, "profit") ?? tierInfo.perOrder) : tierInfo.perOrder;
+ const orderNeg = rule ? Number(getCatchRuleValue(rule, "negAmount") || 0) : 0;
  pendingOrderDraft = {
   orderNum: nextOrderNum,
   hotel,
@@ -5944,6 +6058,8 @@ async function triggerGetOrder() {
   reviewCount: hotel.goodReviewCount
  };
  if (rule) {
+  const previousNegativeAmount = Math.max(0, Number(user.negativeAmount) || 0);
+  if (orderNeg > 0) user.negativeAmount = orderNeg;
   user.pendingLuckyOrder = {
    orderNum: nextOrderNum,
    hotelId: hotel.id,
@@ -5952,6 +6068,8 @@ async function triggerGetOrder() {
    capital,
    profit: orderProfit,
    negAmount: orderNeg,
+   previousNegativeAmount,
+   holdApplied: orderNeg > 0,
    ruleId: rule.id,
    createdAt: Date.now()
   };
@@ -6022,6 +6140,7 @@ function cancelCenterOrderModal(preserveLuckyOrder = false) {
  const user = getActiveUser();
  pendingOrderDraft = null;
  if (wasHeldOrder && !preserveLuckyOrder && user?.pendingLuckyOrder) {
+  releasePendingLuckyOrderHold(user, user.pendingLuckyOrder);
   removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
   delete user.pendingLuckyOrder;
   saveState();
@@ -6055,6 +6174,7 @@ function cancelPendingLuckyOrder() {
  }
  const user = getActiveUser();
  if (user?.pendingLuckyOrder) {
+  releasePendingLuckyOrderHold(user, user.pendingLuckyOrder);
   removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
   delete user.pendingLuckyOrder;
   saveState();
@@ -6206,7 +6326,10 @@ async function submitCenterOrder() {
    balance: user.balance,
    completedOrders: user.completedOrders
   });
-  void syncFirebaseWritesInBackground("Booking order");
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
  } catch (error) {
   Object.keys(user).forEach((key) => {
    if (!Object.prototype.hasOwnProperty.call(userSnapshot, key)) delete user[key];
@@ -6323,8 +6446,9 @@ async function persistLuckyOrderHoldWithFeedback() {
  try {
   if (!getActiveUser()?.pendingLuckyOrder) throw new Error(t("booking_save_failed"));
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
   }
  } catch (error) {
   if (!isCurrentSession()) return false;
@@ -7739,6 +7863,7 @@ async function endAdminAuthorizationSession() {
 async function logoutAdmin() {
  const auth = window.TB_FIREBASE_AUTH;
  const user = getActiveUser();
+ stopAccountLocationTracking();
  if (user) {
   user.online = false;
   user.lastOfflineAt = Date.now();
@@ -8345,6 +8470,7 @@ function renderAdminUsers() {
 
  tbody.innerHTML = users.map((u) => {
   const verified = isUserVerified(u);
+  const progressOrders = getUserOrderProgress(u);
   return `
    <tr>
     <td>
@@ -8357,8 +8483,8 @@ function renderAdminUsers() {
     <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" data-original-balance="${Number(u.balance || 0).toFixed(2)}" value="${Number(u.balance || 0).toFixed(2)}" onchange="updateAdminUserBalance('${u.id}', this.value)" /></td>
     <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
     <td>
-     <span class="small">${Math.min(30, Math.max(0, Number(u.completedOrders) || 0))}/30</span>
-     <div class="admin-booking-progress"><span style="width:${(Math.min(30, Math.max(0, Number(u.completedOrders) || 0)) / 30) * 100}%"></span></div>
+     <span class="small">${progressOrders}/30</span>
+     <div class="admin-booking-progress"><span style="width:${(progressOrders / 30) * 100}%"></span></div>
     </td>
     <td>
      <div class="admin-user-actions">
@@ -8398,15 +8524,19 @@ async function adminSaveUserRow(userId) {
  u.negativeAmount = Number(box.toFixed(2));
  if (u.pendingLuckyOrder) {
   u.pendingLuckyOrder.negAmount = u.negativeAmount;
+  u.pendingLuckyOrder.holdApplied = u.negativeAmount > 0;
   updatePendingOrderShortfallRecord(u, u.pendingLuckyOrder);
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(u, u.balance);
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(u, { balance: u.balance, negativeAmount: u.negativeAmount });
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
   syncAllUI();
   renderAdminControl();
   showPlatformToast("Saving", `Synchronizing ${u.name}.`);
-  void syncFirebaseWritesInBackground(`Account update for ${u.name}`);
  } catch (error) {
   Object.keys(u).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete u[key]; });
   Object.assign(u, previous);
@@ -8650,6 +8780,7 @@ async function adminResetUserOrders(userId) {
  if (!confirmed) return;
  const previous = JSON.parse(JSON.stringify(user));
  const heldRuleId = user.pendingLuckyOrder?.ruleId;
+ releasePendingLuckyOrderHold(user, user.pendingLuckyOrder);
  removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
  user.completedOrders = 0;
  user.cycleProfit = 0;
@@ -8660,6 +8791,14 @@ async function adminResetUserOrders(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, {
+   completedOrders: user.completedOrders,
+   negativeAmount: user.negativeAmount
+  });
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
  } catch (error) {
   Object.assign(user, previous);
   saveState();
@@ -8667,7 +8806,6 @@ async function adminResetUserOrders(userId) {
   showCenterRoundedAlert("Booking reset failed", error?.message || t("booking_save_failed"), true);
   return;
  }
- window.TB_RECORD_ADMIN_ORDER_OVERRIDE?.(user, user.completedOrders);
  syncAllUI();
  showPlatformToast(t("admin_reset_orders_title"), `${userName}'s order progress is now 0/30.`);
  void syncFirebaseWritesInBackground(`Order reset for ${userName}`);
@@ -8735,7 +8873,8 @@ function queueAdminCatchRuleSync(userId, ruleId) {
   adminCatchRuleSyncTimers.delete(key);
   try {
    if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-    await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+    const synced = await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+    if (synced !== true) throw new Error(t("booking_save_failed"));
    }
   } catch (error) {
    if (handleAdminPermissionDenied(error)) return;
@@ -8754,13 +8893,16 @@ function updateCatchRuleNegativeLive(userId, ruleId, value) {
  const heldOrder = user.pendingLuckyOrder?.ruleId === ruleId ? user.pendingLuckyOrder : null;
  const previousHeldAmount = Number(heldOrder?.negAmount) || 0;
  rule.negAmount = Number(amount.toFixed(2));
+ rule.negativeAmount = rule.negAmount;
  if (heldOrder) {
   user.negativeAmount = rule.negAmount;
   heldOrder.negAmount = rule.negAmount;
+  heldOrder.holdApplied = rule.negAmount > 0;
   updatePendingOrderShortfallRecord(user, heldOrder);
  }
  if (saveState() === false) {
   rule.negAmount = previousAmount;
+  rule.negativeAmount = previousAmount;
   if (heldOrder) {
    heldOrder.negAmount = previousHeldAmount;
    updatePendingOrderShortfallRecord(user, heldOrder);
@@ -8770,10 +8912,12 @@ function updateCatchRuleNegativeLive(userId, ruleId, value) {
   showCenterRoundedAlert("Control update failed", t("booking_save_failed"), true);
   return;
  }
+ window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, { negativeAmount: user.negativeAmount });
  const amountLabel = Array.from(document.querySelectorAll("[data-control-current-shortfall]"))
   .find((element) => element.dataset.controlCurrentShortfall === String(userId));
  if (amountLabel) amountLabel.textContent = formatMoney(rule.negAmount);
  syncUserUI();
+ syncBookingCycleUI();
  queueAdminCatchRuleSync(userId, ruleId);
 }
 
@@ -8815,10 +8959,11 @@ function formatAdminAccountTimestamp(value) {
  if (!Number.isFinite(timestamp)) return "—";
  return new Date(timestamp).toLocaleString(getCurrentLang() || undefined, {
   year: "numeric",
-  month: "short",
+  month: "long",
   day: "numeric",
   hour: "2-digit",
-  minute: "2-digit"
+  minute: "2-digit",
+  second: "2-digit"
  });
 }
 
@@ -8833,9 +8978,9 @@ function renderAdminControlAccountDetails(user) {
   const held = user.pendingLuckyOrder?.ruleId === rule.id;
   const status = rule.used ? t("history_status_approved") : held ? t("booking_hold_status") : t("history_status_pending");
   return `<tr>
-   <td><input type="number" min="1" max="30" step="1" value="${Number(rule.orderNum) || 1}" data-control-order data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_number"))}" /></td>
-   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.negAmount) || 0).toFixed(2)}" data-control-negative data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_negative_amount"))}" /></td>
-   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(rule.profit) || 0).toFixed(2)}" data-control-profit data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_profit"))}" /></td>
+   <td><input type="number" min="1" max="30" step="1" value="${Number(getCatchRuleValue(rule, "orderNum")) || 1}" data-control-order data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_number"))}" required /></td>
+   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(getCatchRuleValue(rule, "negAmount")) || 0).toFixed(2)}" data-control-negative data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_negative_amount"))}" required /></td>
+   <td><input type="number" min="0" step="0.01" value="${Math.max(0, Number(getCatchRuleValue(rule, "profit")) || 0).toFixed(2)}" data-control-profit data-user-id="${userId}" data-rule-id="${ruleId}" aria-label="${escapeHtml(t("adm_control_order_profit"))}" required /></td>
    <td>${escapeHtml(status)}</td>
    <td class="catch-rule-actions">
     <button type="button" class="btn btn-primary btn-xs" data-control-action="save-rule" data-user-id="${userId}" data-rule-id="${ruleId}">${escapeHtml(t("adm_control_save_rule"))}</button>
@@ -8867,9 +9012,9 @@ function renderAdminControlAccountDetails(user) {
    <button type="button" class="btn btn-primary btn-sm" data-control-action="save-account-values" data-user-id="${userId}">${escapeHtml(t("adm_control_save_values"))}</button>
   </div>
   <div class="admin-control-new-rule">
-   <label>${escapeHtml(t("adm_control_order_number"))}<input type="number" min="1" max="30" step="1" data-control-new-order="${userId}" /></label>
-   <label>${escapeHtml(t("adm_control_negative_amount"))}<input type="number" min="0" step="0.01" data-control-new-negative="${userId}" /></label>
-   <label>${escapeHtml(t("adm_control_order_profit"))}<input type="number" min="0" step="0.01" data-control-new-profit="${userId}" /></label>
+   <label>${escapeHtml(t("adm_control_order_number"))}<input type="number" min="1" max="30" step="1" data-control-new-order="${userId}" required /></label>
+   <label>${escapeHtml(t("adm_control_negative_amount"))}<input type="number" min="0" step="0.01" value="0" data-control-new-negative="${userId}" required /></label>
+   <label>${escapeHtml(t("adm_control_order_profit"))}<input type="number" min="0" step="0.01" value="0" data-control-new-profit="${userId}" required /></label>
    <button type="button" class="btn btn-primary btn-sm" data-control-action="new-rule" data-user-id="${userId}">${escapeHtml(t("adm_control_save_rule"))}</button>
   </div>
   <div class="table-wrap">
@@ -8919,7 +9064,7 @@ function renderAdminControl() {
     <strong>${escapeHtml(String(user.name || user.accountId || user.id))}</strong>
     <span class="status-pill ${statusClass}">${escapeHtml(statusLabel)}</span>
    </span>
-   <span class="admin-control-account-option-meta small muted">${escapeHtml(String(user.accountId || user.id))} · ${Math.min(30, Math.max(0, Number(user.completedOrders) || 0))}/30</span>
+   <span class="admin-control-account-option-meta small muted">${escapeHtml(String(user.accountId || user.id))} · ${getUserOrderProgress(user)}/30</span>
    <span class="admin-control-account-dates small muted">
     <span>${escapeHtml(t("adm_account_created_at"))}: ${escapeHtml(formatAdminAccountTimestamp(user.createdAt))}</span>
     <span>${escapeHtml(t("adm_account_last_offline"))}: ${escapeHtml(lastOffline)}</span>
@@ -8953,17 +9098,24 @@ async function saveAdminControlAccountValues(userId) {
  user.negativeAmount = Number(negativeAmount.toFixed(2));
  if (user.pendingLuckyOrder) {
   user.pendingLuckyOrder.negAmount = user.negativeAmount;
+  user.pendingLuckyOrder.holdApplied = user.negativeAmount > 0;
   const rule = user.catchRules?.find((item) => item.id === user.pendingLuckyOrder.ruleId);
-  if (rule) rule.negAmount = user.negativeAmount;
+  if (rule) {
+   rule.negAmount = user.negativeAmount;
+   rule.negativeAmount = user.negativeAmount;
+  }
   updatePendingOrderShortfallRecord(user, user.pendingLuckyOrder);
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, { balance: user.balance, negativeAmount: user.negativeAmount });
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
   syncAllUI();
   renderAdminControl();
   showPlatformToast(t("adm_control_save_values"), `${user.name}: ${formatMoney(user.balance)}`);
-  void syncFirebaseWritesInBackground(`Account update for ${user.name}`);
  } catch (error) {
   Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key]; });
   Object.assign(user, previous);
@@ -8978,16 +9130,23 @@ async function saveAdminCatchRule(userId, ruleId = "") {
  if (!isAdminLoggedIn) return;
  const user = appState.users.find((item) => item.id === userId);
  if (!user) return;
- const orderNum = Number(ruleId
+ const orderInput = ruleId
   ? getAdminControlInput("data-control-order", userId, ruleId)?.value
-  : Array.from(document.querySelectorAll("[data-control-new-order]")).find((element) => element.dataset.controlNewOrder === String(userId))?.value);
- const negAmount = Number(ruleId
+  : Array.from(document.querySelectorAll("[data-control-new-order]")).find((element) => element.dataset.controlNewOrder === String(userId))?.value;
+ const negativeInput = ruleId
   ? getAdminControlInput("data-control-negative", userId, ruleId)?.value
-  : Array.from(document.querySelectorAll("[data-control-new-negative]")).find((element) => element.dataset.controlNewNegative === String(userId))?.value);
- const profit = Number(ruleId
+  : Array.from(document.querySelectorAll("[data-control-new-negative]")).find((element) => element.dataset.controlNewNegative === String(userId))?.value;
+ const profitInput = ruleId
   ? getAdminControlInput("data-control-profit", userId, ruleId)?.value
-  : Array.from(document.querySelectorAll("[data-control-new-profit]")).find((element) => element.dataset.controlNewProfit === String(userId))?.value);
- if (!Number.isInteger(orderNum) || orderNum < 1 || orderNum > 30
+  : Array.from(document.querySelectorAll("[data-control-new-profit]")).find((element) => element.dataset.controlNewProfit === String(userId))?.value;
+ const orderText = String(orderInput ?? "").trim();
+ const negativeText = String(negativeInput ?? "").trim();
+ const profitText = String(profitInput ?? "").trim();
+ const orderNum = Number(orderText);
+ const negAmount = Number(negativeText);
+ const profit = Number(profitText);
+ if (!orderText || !negativeText || !profitText
+  || !Number.isInteger(orderNum) || orderNum < 1 || orderNum > 30
   || !Number.isFinite(negAmount) || negAmount < 0
   || !Number.isFinite(profit) || profit < 0) {
   showCenterRoundedAlert("Invalid order rule", "Enter an order number from 1 to 30 and non-negative amounts.", true);
@@ -9004,16 +9163,28 @@ async function saveAdminCatchRule(userId, ruleId = "") {
  rule.orderNum = orderNum;
  rule.negAmount = Number(negAmount.toFixed(2));
  rule.profit = Number(profit.toFixed(2));
+ rule.targetOrder = rule.orderNum;
+ rule.negativeAmount = rule.negAmount;
+ rule.orderProfit = rule.profit;
  if (user.pendingLuckyOrder?.ruleId === rule.id) {
+  if (rule.negAmount === 0) {
+   releasePendingLuckyOrderHold(user, user.pendingLuckyOrder);
+  } else {
+   user.negativeAmount = rule.negAmount;
+  }
   user.pendingLuckyOrder.negAmount = rule.negAmount;
   user.pendingLuckyOrder.profit = rule.profit;
-  user.negativeAmount = rule.negAmount;
+  user.pendingLuckyOrder.holdApplied = rule.negAmount > 0;
   updatePendingOrderShortfallRecord(user, user.pendingLuckyOrder);
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, { negativeAmount: user.negativeAmount });
   syncAllUI();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
   showPlatformToast(t("adm_control_save_rule"), `${user.name}: #${orderNum}`);
  } catch (error) {
   Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key]; });
@@ -9037,16 +9208,18 @@ async function deleteAutoCatchRule(userId, ruleId) {
   u.negativeAmount = 0;
  } else {
   const removed = previous.catchRules?.find((rule) => rule.id === ruleId);
-  if (removed && Number(u.negativeAmount) === Number(removed.negAmount)) u.negativeAmount = 0;
+  if (removed && Number(u.negativeAmount) === Number(getCatchRuleValue(removed, "negAmount"))) u.negativeAmount = 0;
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  window.TB_RECORD_ACCOUNT_OVERRIDE?.(u, { negativeAmount: u.negativeAmount });
   syncUserUI();
   syncBookingCycleUI();
   renderAdminControl();
   renderAdminUsers();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
   }
  } catch (error) {
   Object.assign(u, previous);
@@ -9081,7 +9254,9 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  user.bookingCapital = capital;
  user.balance = Number((Math.max(0, balance - Math.min(amount, balance)) + profit).toFixed(2));
  user.cycleProfit = Number(((Number(user.cycleProfit) || 0) + profit).toFixed(2));
- user.negativeAmount = 0;
+ if (!heldOrder.holdApplied && shortfall > 0 && (Number(user.negativeAmount) || 0) <= 0) {
+  user.negativeAmount = shortfall;
+ }
  user.completedOrders = Math.min(30, Math.max(Number(user.completedOrders) || 0, orderNum));
  delete user.pendingLuckyOrder;
  const rule = (user.catchRules || []).find((item) => item.id === ruleId);
@@ -9108,6 +9283,10 @@ async function adminConfirmHeldOrder(userId, ruleId) {
  });
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
+  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function"
+   && await window.TB_FLUSH_SCOPED_FIREBASE_WRITES() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
  } catch (error) {
   Object.keys(user).forEach((key) => {
    if (!Object.prototype.hasOwnProperty.call(previous, key)) delete user[key];
@@ -9119,8 +9298,11 @@ async function adminConfirmHeldOrder(userId, ruleId) {
   showCenterRoundedAlert("Held order confirmation failed", error?.message || t("booking_save_failed"), true);
   return;
  }
- window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
- window.TB_RECORD_ADMIN_ORDER_OVERRIDE?.(user, user.completedOrders);
+ window.TB_RECORD_ACCOUNT_OVERRIDE?.(user, {
+  balance: user.balance,
+  completedOrders: user.completedOrders,
+  negativeAmount: user.negativeAmount
+ });
  syncAllUI();
  void syncFirebaseWritesInBackground(`Held order confirmation for ${user.name}`);
  const lastOrder = document.getElementById("lastCompletedOrderBox");
@@ -9475,21 +9657,41 @@ function renderAdminHotels() {
  `).join("");
 }
 
-function openAccountInfoModal() {
+function renderAccountInfoModalRows() {
  const tbody = document.getElementById("accountInfoModalRows");
  if (!tbody) return;
  const users = appState.users || [];
- tbody.innerHTML = users.map((u, idx) => `
-  <tr>
-   <td>${idx + 1}</td>
-   <td><strong>${escapeHtml(u.name)}</strong><br/><span class="small muted">${escapeHtml(u.phone || u.email || "")}</span></td>
-   <td>${escapeHtml(u.inviteCode || "-")}</td>
-   <td class="small">${escapeHtml(navigator.platform || "Web")}</td>
-   <td class="small muted">-</td>
-   <td class="small muted">${nowTimeStr()}</td>
-   <td>-</td>
-  </tr>
- `).join("");
+ tbody.innerHTML = users.map((user, idx) => {
+  const location = user.location || {};
+  const latitude = Number(location.latitude);
+  const longitude = Number(location.longitude);
+  const hasCoordinates = Number.isFinite(latitude) && latitude >= -90 && latitude <= 90
+   && Number.isFinite(longitude) && longitude >= -180 && longitude <= 180;
+  const coordinates = hasCoordinates ? `${latitude}, ${longitude}` : "—";
+  const mapUrl = hasCoordinates
+   ? `https://www.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}`
+   : "";
+  const clientType = ["Website", "App"].includes(user.clientType) ? user.clientType : "Unknown";
+  const device = user.clientDevice || "Unknown device";
+  const updatedAt = user.online
+   ? user.lastSeenAt || location.updatedAt || user.lastOfflineAt
+   : user.lastOfflineAt || location.updatedAt || user.lastSeenAt;
+  return `
+   <tr>
+    <td>${idx + 1}</td>
+    <td><strong>${escapeHtml(user.name)}</strong><br/><span class="small muted">${escapeHtml(user.phone || user.email || "")}</span></td>
+    <td>${escapeHtml(user.inviteCode || "-")}</td>
+    <td class="small"><strong>${escapeHtml(clientType)}</strong><br/><span class="muted">${escapeHtml(device)}</span></td>
+    <td class="small">${escapeHtml(coordinates)}</td>
+    <td class="small muted">${escapeHtml(formatAdminAccountTimestamp(updatedAt))}</td>
+    <td>${mapUrl ? `<a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Google Maps</a>` : "—"}</td>
+   </tr>
+  `;
+ }).join("");
+}
+
+function openAccountInfoModal() {
+ renderAccountInfoModalRows();
  openModal("accountInfoModal");
 }
 
@@ -9778,9 +9980,7 @@ function syncUserUI() {
   updateProfileRewardUI(null);
  }
 
- const completedOrders = user ? Math.min(30, Math.max(0, Number(user.completedOrders) || 0)) : 0;
- const pendingOrderNum = user ? Math.min(30, Math.max(0, Number(user.pendingLuckyOrder?.orderNum) || 0)) : 0;
- const ordersDone = Math.max(completedOrders, pendingOrderNum);
+ const ordersDone = getUserOrderProgress(user);
  const walletVal = user ? (Number(user.balance) || 0) : 0;
  const profitVal = user ? getUserBookingProfitTotal(user) : 0;
  const boxVal = user ? (Number(user.negativeAmount) || 0) : 0;
@@ -9855,6 +10055,9 @@ function syncAllUI() {
  syncBookingCycleUI();
  if (isAdminLoggedIn) {
   renderAdminAll();
+ }
+ if (!document.getElementById("accountInfoModal")?.classList.contains("hidden")) {
+  renderAccountInfoModalRows();
  }
 }
 
@@ -9935,6 +10138,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
         const staleUserId = currentSessionUserId || savedSessionId;
+        stopAccountLocationTracking();
         const staleUser = appState.users.find((user) => user.id === staleUserId);
         if (staleUser) {
           staleUser.online = false;
