@@ -833,15 +833,14 @@ const I18N = {
   admin_reset_orders_confirm: "{name} ၏ အော်ဒါတိုးတက်မှုကို 0/30 သို့ ပြန်စမည်။ ဆက်လုပ်မည်လား။",
   admin_verified_badge: "အတည်ပြုပြီး",
   admin_user_delete_title: "အကောင့်ကို ဖျက်ရန်",
-  admin_user_delete_confirm: "အကောင့်ကို ဖျက်ရန် အတည်ပြုပါ\nအမည်: {name}\nဖုန်း: {phone}\nဒေတာနှင့် တင်ထားသောဖိုင်များကို အပြီးဖျက်မည်ဖြစ်ပြီး ပြန်ပြင်၍မရပါ။",
+  admin_user_delete_confirm: "အကောင့်ဒေတာကို ဖျက်ရန် အတည်ပြုပါ\nအမည်: {name}\nဖုန်း: {phone}\nRealtime Database မှတ်တမ်းများကို ဖယ်ရှားမည်။ Firebase Authentication အကောင့်ကို Firebase Console တွင် ကိုယ်တိုင်ဖျက်ရန် လိုအပ်သည်။",
   admin_user_delete_button: "ဖျက်ရန်",
   admin_user_deleted: "အကောင့်နှင့် ဆက်စပ်ဒေတာကို ဖျက်ပြီးပါပြီ။",
   admin_user_delete_failed: "အကောင့်ကို အပြီးဖျက်၍ မရပါ။",
   admin_user_delete_missing_uid: "Firebase အကောင့် ID မရှိသောကြောင့် cloud ဒေတာနှင့် အကောင့်ကို အပြီးဖျက်၍မရပါ။ အသုံးပြုသူစာရင်းကို ပြန်လည်ရယူပြီး ထပ်စမ်းပါ။",
-  admin_user_delete_blaze_required: "Firebase Authentication အကောင့်ကို ဖျက်ရန် Firebase Cloud Function လိုအပ်ပြီး Cloud Functions ကို အသုံးပြု/တင်ရန် Blaze (pay-as-you-go) အစီအစဉ်လိုအပ်သည်။ Server-side ဖျက်မှုကို အတည်မပြုနိုင်သဖြင့် cloud ဒေတာနှင့် ဖိုင်များကို ဖျက်ပြီးဟု မယူဆပါနှင့်။ Blaze ကိုဖွင့်ပြီး adminDeleteUserAccount ကို deploy လုပ်ကာ ထပ်စမ်းပါ။",
-  admin_user_delete_auth_blaze_required: "Firebase Authentication အကောင့်ဖျက်မှုအတွက် Blaze အစီအစဉ်ပေါ်တွင် Firebase Cloud Function လိုအပ်သည်။ အထက်ပါ Database နှင့် Storage အခြေအနေများသည် အမှန်တကယ်ပြီးမြောက်မှုကို ပြသပြီး Authentication ဖျက်မှု မအောင်မြင်သေးပါ။ Blaze ကိုဖွင့်ပြီး Cloud Function ကို ပြင်ဆင်ကာ ထပ်စမ်းပါ။",
+  admin_user_delete_auth_manual: "Realtime Database မှ အကောင့်ဒေတာကို ဖယ်ရှားပြီးပါပြီ။ Firebase Spark အစီအစဉ်တွင် Authentication အကောင့်ကို Firebase Console > Authentication > Users မှ ကိုယ်တိုင်ဖျက်ပါ။",
   admin_user_delete_partial: "အကောင့်ဖျက်မှု မပြီးစီးပါ။ Realtime Database: {database}; Storage: {storage}; Firebase Authentication: {authentication}.{error}",
-  admin_user_delete_not_confirmed: "Server-side ဖျက်မှုကို အတည်မပြုနိုင်ပါ။ Database၊ uploaded files သို့မဟုတ် Authentication အကောင့်ကို အပြီးဖျက်ပြီးဟု မယူဆပါနှင့်။",
+  admin_user_delete_not_confirmed: "အကောင့်ဒေတာဖျက်ခြင်းကို အတည်မပြုနိုင်ပါ။",
   admin_user_delete_local_only: "အကောင့်ကို ဤစက်ရှိ local platform state မှသာ ဖယ်ရှားထားသည်။ Firebase cloud data၊ uploaded files နှင့် Authentication account ကို မဖျက်ထားပါ။",
   admin_verification_update_failed: "အတည်ပြုမှု အခြေအနေကို သိမ်း၍ မရပါ။",
   th_user: "အသုံးပြုသူ / ဖုန်း",
@@ -1076,15 +1075,14 @@ const I18N = {
   admin_reset_orders_confirm: "Reset {name}'s booking progress to 0/30?",
   admin_verified_badge: "Verified",
   admin_user_delete_title: "Delete account",
-  admin_user_delete_confirm: "Confirm account deletion\nName: {name}\nPhone: {phone}\nThe account, data, and uploaded files will be permanently deleted. This cannot be undone.",
+  admin_user_delete_confirm: "Confirm removal of account data\nName: {name}\nPhone: {phone}\nRealtime Database records will be removed. Delete the Firebase Authentication user manually in Firebase Console.",
   admin_user_delete_button: "Delete",
   admin_user_deleted: "The account and its related data were deleted.",
   admin_user_delete_failed: "The account could not be completely deleted.",
   admin_user_delete_missing_uid: "This account has no Firebase UID, so its cloud data and Authentication account cannot be verified or deleted. Refresh the user list before retrying.",
-  admin_user_delete_blaze_required: "Deleting a Firebase Authentication account requires a deployed Firebase Cloud Function, and deploying/using Cloud Functions requires the Blaze (pay-as-you-go) plan. Server-side deletion was not confirmed, so do not assume cloud data or files were removed. Enable Blaze, deploy adminDeleteUserAccount, then retry.",
-  admin_user_delete_auth_blaze_required: "Deleting the Firebase Authentication account requires a Firebase Cloud Function deployed on the Blaze plan. The Database and Storage statuses above report what actually completed; Authentication deletion has not completed. Enable Blaze, configure the Cloud Function, then retry.",
+  admin_user_delete_auth_manual: "Realtime Database account data was removed. On the Firebase Spark plan, delete the Authentication user manually in Firebase Console > Authentication > Users.",
   admin_user_delete_partial: "Account deletion is incomplete. Realtime Database: {database}; Storage: {storage}; Firebase Authentication: {authentication}.{error}",
-  admin_user_delete_not_confirmed: "The server could not confirm deletion. Do not assume the database records, uploaded files, or Authentication account were fully deleted.",
+  admin_user_delete_not_confirmed: "Account data removal could not be confirmed.",
   admin_user_delete_local_only: "The account was removed from this device's local platform state only. Firebase cloud data, uploaded files, and the Authentication account were not deleted.",
   admin_verification_update_failed: "Could not save the verification status.",
   th_user: "User / Phone",
@@ -7627,14 +7625,12 @@ function syncAdminVisibility() {
   const verificationBox = document.getElementById("adminVerificationBox");
   const entryLoginButton = document.getElementById("adminEntryLoginButton");
   const consoleEl = document.getElementById("adminConsole");
-  entryGate?.classList.add("hidden");
-  verificationBox?.classList.add("hidden");
-  entryLoginButton?.classList.add("hidden");
-  if (isAdminLoggedIn) {
-    consoleEl?.classList.remove("hidden");
-  } else {
-    consoleEl?.classList.add("hidden");
-  }
+  const awaitingSecondFactor = !isAdminLoggedIn && adminAuthFlowActive && Boolean(pendingAdminAuthUser);
+  const showEntryGate = !isAdminLoggedIn && (awaitingSecondFactor || isAdminPortalHostname());
+  entryGate?.classList.toggle("hidden", !showEntryGate);
+  verificationBox?.classList.toggle("hidden", !awaitingSecondFactor);
+  entryLoginButton?.classList.toggle("hidden", !isAdminPortalHostname() || awaitingSecondFactor || isAdminLoggedIn);
+  consoleEl?.classList.toggle("hidden", !isAdminLoggedIn);
 }
 function showAdminSecondFactor(firebaseUser) {
  isAdminLoggedIn = false;
@@ -8491,28 +8487,12 @@ function formatAccountDeletionProgress(result, extraError = "") {
   .replace("{storage}", result?.storage === true ? "complete" : "not confirmed")
   .replace("{authentication}", result?.authentication === true ? "complete" : "not confirmed")
   .replace("{error}", errorText);
- const diagnostic = errors.join(" ");
- return /billing|blaze|pay-as-you-go|cloud functions.*not enabled/i.test(diagnostic)
-  ? `${status}\n${t("admin_user_delete_auth_blaze_required")}`
+ return result?.database === true && result?.authentication !== true
+  ? `${status}\n${t("admin_user_delete_auth_manual")}`
   : status;
 }
 
-function isCloudFunctionSetupError(error) {
- const code = String(error?.code || "").replace(/^functions\//, "");
- const diagnostic = [
-  error?.message,
-  error?.details?.causeCode,
-  error?.details?.causeMessage,
-  error?.customData?.details?.causeCode,
-  error?.customData?.details?.causeMessage
- ].filter(Boolean).join(" ");
- return code === "not-found" || /billing|blaze|pay-as-you-go|cloud functions.*not enabled/i.test(diagnostic);
-}
-
 function getAccountDeletionCallErrorMessage(error) {
- if (isCloudFunctionSetupError(error)) {
-  return `${t("admin_user_delete_blaze_required")}\n${t("admin_user_delete_not_confirmed")}`;
- }
  return `${t("admin_user_delete_not_confirmed")}\n${formatPlatformOperationError(error)}`;
 }
 
@@ -8542,18 +8522,18 @@ async function adminDeleteUser(userId) {
   return;
  }
 
- let serverDeletionResult = null;
+ let deletionResult = null;
  const localOnlyDeletion = !firebaseUid;
  try {
   if (firebaseUid) {
    if (typeof window.TB_DELETE_SCOPED_USER !== "function") {
-    throw new Error("The server-side account deletion function is unavailable.");
+    throw new Error("Realtime Database account deletion is unavailable.");
    }
-   serverDeletionResult = await window.TB_DELETE_SCOPED_USER(firebaseUid);
-   if (serverDeletionResult?.database !== true) {
+   deletionResult = await window.TB_DELETE_SCOPED_USER(firebaseUid);
+   if (deletionResult?.database !== true) {
     showCenterRoundedAlert(
      t("admin_user_delete_title"),
-     formatAccountDeletionProgress(serverDeletionResult),
+     formatAccountDeletionProgress(deletionResult),
      true
     );
     return;
@@ -8627,7 +8607,7 @@ async function adminDeleteUser(userId) {
   }
   syncAllUI();
   let stateSyncError = "";
-  if (serverDeletionResult?.database === true) {
+  if (deletionResult?.database === true) {
    if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES !== "function") {
     stateSyncError = "Remote account records were cleaned, but the remaining platform state could not be synchronized.";
    } else {
@@ -8641,10 +8621,10 @@ async function adminDeleteUser(userId) {
     }
    }
   }
-  if (serverDeletionResult && serverDeletionResult.deleted !== true || stateSyncError) {
+  if (deletionResult && deletionResult.deleted !== true || stateSyncError) {
    showCenterRoundedAlert(
     t("admin_user_delete_title"),
-    formatAccountDeletionProgress(serverDeletionResult, stateSyncError),
+    formatAccountDeletionProgress(deletionResult, stateSyncError),
     true
    );
    return;
@@ -8655,11 +8635,11 @@ async function adminDeleteUser(userId) {
   }
   showPlatformToast(t("admin_user_delete_title"), t("admin_user_deleted"));
  } catch (error) {
-  if (serverDeletionResult?.database !== true && handleAdminPermissionDenied(error)) return;
-  if (serverDeletionResult?.database === true) {
+  if (deletionResult?.database !== true && handleAdminPermissionDenied(error)) return;
+  if (deletionResult?.database === true) {
    showCenterRoundedAlert(
     t("admin_user_delete_title"),
-    formatAccountDeletionProgress(serverDeletionResult, formatPlatformOperationError(error)),
+    formatAccountDeletionProgress(deletionResult, formatPlatformOperationError(error)),
     true
    );
    return;

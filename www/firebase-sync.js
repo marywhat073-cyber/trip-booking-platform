@@ -1133,39 +1133,155 @@
 
  async function deleteScopedUser(uid) {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
-  const functions = window.TB_FIREBASE_FUNCTIONS;
-  if (!db || !functions || typeof uid !== "string" || !uid || !preparedUid || !authUser
+  if (!db || typeof uid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !preparedUid || !authUser
    || authUser.uid !== preparedUid || !preparedStaff) {
    throw new Error("User deletion is unavailable for this account.");
   }
+  if (uid === preparedUid) throw new Error("Staff cannot delete their own account.");
   clearTimeout(writeTimer);
   writeTimer = null;
   if (await flushWrites() !== true) {
    throw new Error("Could not synchronize pending platform changes before account deletion.");
   }
+
+  const [userSnapshot, platformUserSnapshot, usersSnapshot, presenceSnapshot, legacySnapshot, publicSnapshot] =
+   await Promise.all([
+    db.ref(`users/${uid}`).once("value"),
+    db.ref(`platform/users/${uid}`).once("value"),
+    db.ref("users").once("value"),
+    db.ref(`presence/${uid}`).once("value"),
+    db.ref(statePath).once("value"),
+    db.ref("platform/public").once("value")
+   ]);
+  const userRecord = safeObject(userSnapshot.val());
+  const platformUserRecord = safeObject(platformUserSnapshot.val());
+  const profile = {
+   ...safeObject(platformUserRecord.profile || platformUserRecord),
+   ...safeObject(userRecord.profile || userRecord)
+  };
+  const userId = String(profile.id || `USR-${uid.toUpperCase()}`);
+  const accountId = String(profile.accountId || "");
+  const internalIds = new Set([userId, uid, `USR-${uid.toUpperCase()}`]);
+  const inviteCodes = new Set([
+   profile.accountId,
+   profile.inviteCode,
+   ...(Array.isArray(profile.legacyInviteCodes) ? profile.legacyInviteCodes : [])
+  ].map((code) => String(code || "").trim().toUpperCase()).filter(Boolean));
+  const updates = {
+   [`deletedAccounts/${uid}`]: {
+    status: "deleted",
+    deletedAt: Date.now(),
+    deletedBy: preparedUid
+   },
+   [`users/${uid}`]: null,
+   [`platform/users/${uid}`]: null,
+   [`conversations/${uid}`]: null,
+   [`transactions/${uid}`]: null
+  };
+  Object.keys(safeObject(presenceSnapshot.val())).forEach((connectionId) => {
+   updates[`presence/${uid}/${connectionId}`] = null;
+  });
+
+  Object.entries(safeObject(usersSnapshot.val())).forEach(([otherUid, record]) => {
+   if (otherUid === uid) return;
+   const account = safeObject(record?.account);
+   const rewards = account.referralRewards;
+   if (Array.isArray(rewards)) {
+    const filtered = rewards.filter((reward) => reward?.inviteeFirebaseUid !== uid);
+    if (filtered.length !== rewards.length) {
+     updates[`users/${otherUid}/account/referralRewards`] = filtered;
+    }
+   } else if (rewards && typeof rewards === "object" && Object.prototype.hasOwnProperty.call(rewards, uid)) {
+    const filtered = { ...rewards };
+    delete filtered[uid];
+    updates[`users/${otherUid}/account/referralRewards`] = filtered;
+   }
+   if (account.referredByUid === uid) {
+    updates[`users/${otherUid}/account/referredByUid`] = null;
+    updates[`users/${otherUid}/account/referredByCode`] = null;
+   }
+   if (inviteCodes.has(String(record?.profile?.referredBy || "").toUpperCase())) {
+    updates[`users/${otherUid}/profile/referredBy`] = null;
+   }
+  });
+
+  const removeReferences = (state) => {
+   if (!state || typeof state !== "object") return state;
+   const next = { ...state };
+   const belongsToDeletedAccount = (item) =>
+    item?.firebaseUid === uid ||
+    internalIds.has(String(item?.userId || "")) ||
+    Boolean(accountId && item?.accountId === accountId);
+   if (Array.isArray(next.users)) {
+    next.users = next.users.filter((item) =>
+     item?.firebaseUid !== uid &&
+     !internalIds.has(String(item?.id || "")) &&
+     !(accountId && item?.accountId === accountId)
+    );
+   }
+   ["txRequests", "luckyOrderEvents"].forEach((key) => {
+    if (Array.isArray(next[key])) next[key] = next[key].filter((item) => !belongsToDeletedAccount(item));
+   });
+   ["messages", "typing", "csReadState"].forEach((key) => {
+    if (!next[key] || typeof next[key] !== "object" || Array.isArray(next[key])) return;
+    next[key] = { ...next[key] };
+    internalIds.forEach((id) => delete next[key][id]);
+   });
+   return next;
+  };
+  const legacyState = legacySnapshot.val();
+  const publicState = publicSnapshot.val();
+  if (legacyState) updates[statePath] = removeReferences(legacyState);
+  if (publicState) updates["platform/public"] = removeReferences(publicState);
+
   try {
-   const deleteAccount = functions.httpsCallable("adminDeleteUserAccount");
-   const result = await deleteAccount({ uid });
-   const data = result?.data;
-   if (!data || typeof data.deleted !== "boolean"
-    || typeof data.database !== "boolean"
-    || typeof data.storage !== "boolean"
-    || typeof data.authentication !== "boolean") {
-    throw new Error("The server returned an invalid account-deletion status.");
-   }
-   if (data.deleted !== (data.database && data.storage && data.authentication)) {
-    throw new Error("The server returned inconsistent account-deletion status.");
-   }
-   if (data.database) {
-    deletedUids.add(uid);
-    lastWrites.delete(uid);
-   }
-   setStatus("connected");
-   return data;
+   await db.ref().update(updates);
   } catch (error) {
    setStatus("error");
    throw error;
   }
+  deletedUids.add(uid);
+  lastWrites.delete(uid);
+
+  const errors = [];
+  let storageDeleted = true;
+  const storage = window.TB_FIREBASE_STORAGE;
+  if (!storage) {
+   storageDeleted = false;
+   errors.push({
+    stage: "deleting uploaded files",
+    code: "storage-unavailable",
+    message: "Firebase Storage is unavailable."
+   });
+  } else {
+   const deleteStorageTree = async (reference) => {
+    const listing = await reference.listAll();
+    await Promise.all([
+     ...listing.items.map((item) => item.delete()),
+     ...listing.prefixes.map((prefix) => deleteStorageTree(prefix))
+    ]);
+   };
+   for (const folder of ["chat", "verification", "profile"]) {
+    try {
+     await deleteStorageTree(storage.ref(`users/${uid}/${folder}`));
+    } catch (error) {
+     storageDeleted = false;
+     errors.push({
+      stage: `deleting uploaded ${folder} files`,
+      code: String(error?.code || "unknown"),
+      message: String(error?.message || error)
+     });
+    }
+   }
+  }
+  setStatus("connected");
+  return {
+   deleted: false,
+   database: true,
+   storage: storageDeleted,
+   authentication: false,
+   errors
+  };
  }
 
  function installSaveHook() {
