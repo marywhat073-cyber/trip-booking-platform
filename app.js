@@ -2161,6 +2161,7 @@ const CHECKIN_DAY_MS = 24 * 60 * 60 * 1000;
 const MYANMAR_TIME_OFFSET_MS = (6 * 60 + 30) * 60 * 1000;
 const DEMO_ROUND_DURATION_MS = 60 * 1000;
 let platformAudioContext = null;
+let platformAudioGestureSeen = false;
 let platformSoundEnabled = readLocalStorageItem("tb_platform_sound") !== "0";
 let platformToastTimer = null;
 
@@ -2173,6 +2174,7 @@ function getPlatformAudioContext() {
 }
 
 function unlockPlatformAudio() {
+ platformAudioGestureSeen = true;
  try {
   const context = getPlatformAudioContext();
   if (context && context.state === "suspended") {
@@ -2190,7 +2192,7 @@ document.addEventListener("keydown", unlockPlatformAudio, { once: true });
 
 function playPlatformSound(kind = "message", vibrationPattern = 20) {
  vibratePlatformDevice(vibrationPattern);
- if (!platformSoundEnabled) return;
+ if (!platformSoundEnabled || !platformAudioGestureSeen) return;
  const patterns = {
   register: [523, 659, 784],
   login: [587, 784],
@@ -3673,6 +3675,9 @@ function openModal(id) {
 function closeModal(id) {
  const el = document.getElementById(id);
  if (el) el.classList.add("hidden");
+ if (id === "authModal" && !document.querySelector(".page.active")) {
+  showPage(isAdminPortalHostname() ? "adminPage" : "homePage");
+ }
 }
 
 let operatingContractReturnFocus = null;
@@ -3803,6 +3808,14 @@ function showPage(pageId, navBtnEl) {
   pageId = "supportPage";
   navBtnEl = null;
  }
+ let target = document.getElementById(pageId);
+ if (!target || !target.classList.contains("page")) {
+  target = document.querySelector(".page.active") ||
+   document.getElementById(isAdminPortalHostname() ? "adminPage" : "homePage");
+  if (!target) return;
+  pageId = target.id;
+  navBtnEl = null;
+ }
  if (pageId === "homePage" && navBtnEl?.id === "homeNavButton") {
   handleHomeRefreshTap(navBtnEl);
  } else if (pageId !== "homePage") {
@@ -3810,8 +3823,7 @@ function showPage(pageId, navBtnEl) {
   clearTimeout(homeRefreshTapTimer);
  }
  document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
- const target = document.getElementById(pageId);
- if (target) target.classList.add("active");
+ target.classList.add("active");
 
  document.querySelectorAll(".bottom-nav button").forEach((b) => b.classList.remove("active"));
  if (navBtnEl) {
@@ -6953,7 +6965,7 @@ async function checkForPlatformUpdate(force = false) {
   if (!localResponse.ok) throw new Error(`Local version metadata returned HTTP ${localResponse.status}.`);
   const localMetadata = await localResponse.json();
   const repository = String(localMetadata.githubRepository || "");
-  const expectedEndpoint = `https://api.github.com/repos/${PLATFORM_GITHUB_REPOSITORY}/releases/latest`;
+  const expectedEndpoint = `https://api.github.com/repos/${PLATFORM_GITHUB_REPOSITORY}/releases?per_page=100`;
   if (repository !== PLATFORM_GITHUB_REPOSITORY
    || localMetadata.githubReleaseApiUrl !== expectedEndpoint
    || !/^\d+\.\d+\.\d+/.test(String(localMetadata.version || ""))) {
@@ -6979,9 +6991,16 @@ async function checkForPlatformUpdate(force = false) {
    return false;
   }
   if (!response.ok) throw new Error(`GitHub release check returned HTTP ${response.status}.`);
-  const release = await response.json();
+  const releases = await response.json();
+  if (!Array.isArray(releases)) throw new Error("GitHub returned an invalid releases list.");
+  const release = releases.find((item) => !item?.draft && !item?.prerelease);
+  if (!release) {
+   latestPlatformUpdate = null;
+   renderPlatformUpdateBanner();
+   return false;
+  }
   const version = String(release.tag_name || "").replace(/^v/i, "");
-  if (release.draft || release.prerelease || comparePlatformVersions(version, localMetadata.version) <= 0) {
+  if (!/^\d+\.\d+\.\d+/.test(version) || comparePlatformVersions(version, localMetadata.version) <= 0) {
    latestPlatformUpdate = null;
    renderPlatformUpdateBanner();
    return false;

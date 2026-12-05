@@ -3,7 +3,7 @@
   "androidVersionCode": 1001002,
   "androidPackageName": "com.tripbooking.app",
   "githubRepository": "marywhat073-cyber/trip-booking-platform",
-  "githubReleaseApiUrl": "https://api.github.com/repos/marywhat073-cyber/trip-booking-platform/releases/latest",
+  "githubReleaseApiUrl": "https://api.github.com/repos/marywhat073-cyber/trip-booking-platform/releases?per_page=100",
   "githubReleasesUrl": "https://github.com/marywhat073-cyber/trip-booking-platform/releases/latest",
   "apkAssetName": "tripbook.apk",
   "iosInstallUrl": "https://tripbookingapp.com/"

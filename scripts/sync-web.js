@@ -25,7 +25,7 @@ const appVersionMetadata = {
   androidVersionCode,
   androidPackageName: "com.tripbooking.app",
   githubRepository,
-  githubReleaseApiUrl: `https://api.github.com/repos/${githubRepository}/releases/latest`,
+  githubReleaseApiUrl: `https://api.github.com/repos/${githubRepository}/releases?per_page=100`,
   githubReleasesUrl: `https://github.com/${githubRepository}/releases/latest`,
   apkAssetName: "tripbook.apk",
   iosInstallUrl: "https://tripbookingapp.com/"

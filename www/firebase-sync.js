@@ -25,6 +25,8 @@
  let initialStateResolved = false;
  let notificationBaseline = false;
  let optionalFxReadFailed = false;
+ let fxWriteBlocked = false;
+ let lastFxSnapshot = "";
 
  function setStatus(status) {
   window.TB_FIREBASE_SYNC_STATUS = status;
@@ -58,7 +60,12 @@
   } catch (error) {
    optionalFxReadFailed = true;
    setStatus("error");
-   console.error("Could not read optional Firebase exchange-rate settings; retaining the local rate:", error);
+   if (isPermissionDenied(error)) {
+    fxWriteBlocked = true;
+    console.warn("Exchange-rate settings are unavailable to this account; retaining local settings.");
+   } else {
+    console.error("Could not read optional Firebase exchange-rate settings; retaining the local rate:", error);
+   }
    return null;
   }
  }
@@ -646,10 +653,10 @@
   applyPlatform(publicState);
   if (fxSnapshotValue?.exists()) {
    applyFxSettings(fxSnapshotValue.val());
-  } else if (fxSnapshotValue) {
+  } else {
    applyFxSettings(publicState);
-   await db.ref(fxStatePath).set(fxSnapshot());
   }
+  lastFxSnapshot = JSON.stringify(fxSnapshot());
  }
 
  async function loadOwnData(firebaseUser) {
@@ -687,6 +694,8 @@
   const publicState = safeObject(platformSnapshotValue.val());
   applyPlatform(publicState);
   if (fxSnapshotValue?.exists()) applyFxSettings(fxSnapshotValue.val());
+  else applyFxSettings(publicState);
+  lastFxSnapshot = JSON.stringify(fxSnapshot());
  }
 
  function connectListeners(firebaseUser) {
@@ -783,7 +792,10 @@
    }));
   }
   watch(db.ref("platform/public"), (snapshot) => applyRemoteUpdate(() => applyPlatform(snapshot.val())));
-  watch(db.ref(fxStatePath), (snapshot) => applyRemoteUpdate(() => applyFxSettings(snapshot.val())));
+  watch(db.ref(fxStatePath), (snapshot) => applyRemoteUpdate(() => {
+   applyFxSettings(snapshot.val());
+   lastFxSnapshot = JSON.stringify(fxSnapshot());
+  }));
  }
 
  function purgeLocallyDeletedUser(uid) {
@@ -836,6 +848,8 @@
   const token = await firebaseUser.getIdTokenResult();
   preparedUid = firebaseUser.uid;
   preparedStaff = token.claims.staff === true;
+  fxWriteBlocked = false;
+  lastFxSnapshot = "";
   setStatus("connecting");
   if (!preparedStaff) {
    const deletedSnapshot = await db.ref(`deletedAccounts/${firebaseUser.uid}`).once("value");
@@ -1040,10 +1054,18 @@
    updates[`transactions/${uid}`] = transactionsFor(user);
   });
   if (preparedStaff) updates["platform/public"] = platformSnapshot();
-  if (preparedStaff) updates[fxStatePath] = fxSnapshot();
+  const nextFxSnapshot = JSON.stringify(fxSnapshot());
+  const shouldWriteFx = preparedStaff && !fxWriteBlocked && nextFxSnapshot !== lastFxSnapshot;
+  if (shouldWriteFx) updates[fxStatePath] = JSON.parse(nextFxSnapshot);
   if (!Object.keys(updates).length) return true;
 
-  await db.ref().update(updates);
+  try {
+   await db.ref().update(updates);
+  } catch (error) {
+   if (shouldWriteFx && isPermissionDenied(error)) fxWriteBlocked = true;
+   throw error;
+  }
+  if (shouldWriteFx) lastFxSnapshot = nextFxSnapshot;
   snapshots.forEach((value, uid) => lastWrites.set(uid, value));
   snapshotAccountStates.forEach((accountState, uid) =>
    clearSyncedAdminBalanceOverride(uid, accountState, accountState.userId)
