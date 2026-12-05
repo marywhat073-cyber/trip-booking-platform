@@ -35,6 +35,16 @@ npm.cmd run android:debug
 
 The Android version name follows `package.json`; the default version code is derived from its major/minor/patch components. For CI or an exceptional version-code override, set `ANDROID_VERSION_CODE` and optionally `ANDROID_VERSION_NAME`. `android:debug` copies the generated APK to `tripbook.apk`, `tripbook.app`, `www/tripbook.apk`, and `www/tripbook.app`.
 
+`npm.cmd run sync:web` also generates `app-version.json` from `package.json` and copies it into `www/`. The web app checks the public GitHub Releases API for a newer, non-draft release. The release must include an APK asset named exactly `tripbook.apk` for in-app Android installation. The Android installer verifies that the download URL belongs to this repository; Android still asks the user to confirm installation, and may require allowing installs from this source. Updates can only install over an existing app when the package ID, release signing certificate, and increasing version code match.
+
+To publish an Android update, build with the production release key, create a GitHub Release tagged `v<package version>`, and attach the release-signed APK as `tripbook.apk`. Do not use a debug APK as an update for production-signed installations. The app updater was added in version 1.1.2; installations older than 1.1.2 need one manual update before they can show the in-app prompt. The unauthenticated `releases/latest` endpoint returned HTTP 404 during this change, so a publicly available latest release could not be verified and the prompt will remain hidden until one is accessible.
+
+Web and PWA updates still require the hosting provider to publish the current `www/` bundle. “Update now” reloads the website with a cache-busting version query; it cannot deploy files to the host. The repository has no GitHub Actions workflow or Firebase Hosting configuration that publishes the site automatically.
+
+### iPhone and iPad installation
+
+The website is available in Safari and other iOS browsers; an Android APK is not an iOS installer. On iPhone or iPad, open `https://tripbookingapp.com/` in Safari, tap **Share**, choose **Add to Home Screen**, then tap **Add**. The Home Screen web app uses the website and updates when the hosted site is refreshed/reloaded. Native iOS packaging is a separate release: it requires a Mac with Xcode, an iOS Capacitor project, Apple signing, and distribution through TestFlight or the App Store. This Windows project currently builds Android only; no native iOS/Xcode app is included.
+
 ## Release signing
 
 Create and safeguard a release keystore outside source control. For example, from the repository root in PowerShell:

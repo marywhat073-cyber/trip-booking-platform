@@ -592,6 +592,33 @@ body {
 .profile-actions .btn { min-width: 0; min-height: 38px; padding: 7px 5px; font-size: 12px; white-space: normal; }
 .profile-download-action { display: flex; justify-content: center; padding: 8px 0 2px; }
 .profile-download-action .btn { width: min(100%, 260px); }
+.ios-install-guidance {
+ margin: 10px auto;
+ max-width: 760px;
+ padding: 10px 12px;
+ border: 1px solid var(--fb-border);
+ border-radius: 10px;
+ background: var(--fb-card);
+ color: var(--fb-muted);
+ font-size: 13px;
+ line-height: 1.5;
+}
+.app-update-banner {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+ margin: 10px auto;
+ padding: 10px 14px;
+ max-width: 1200px;
+ border: 1px solid var(--fb-primary);
+ border-radius: 12px;
+ background: var(--fb-card);
+ box-shadow: var(--fb-shadow);
+}
+.app-update-message { color: var(--fb-text); font-size: 14px; font-weight: 700; }
+.app-update-actions { display: flex; flex: 0 0 auto; gap: 8px; }
+.app-update-actions .btn { min-height: 34px; }
 #loggedInProfileCard > .panel { padding: 14px; }
 
 .suspended-banner {
@@ -1203,6 +1230,9 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .hotel-body .btn-sm { padding: 5px 8px; font-size: 11.5px; }
 }
 
+.app-update-banner { align-items: stretch; flex-direction: column; margin: 8px; padding: 10px; }
+.app-update-actions { width: 100%; }
+.app-update-actions .btn { flex: 1; }
 .demo-market-panel,
 .member-rewards-panel {
  margin-top: 16px;

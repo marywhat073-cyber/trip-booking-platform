@@ -4453,6 +4453,12 @@ async function setFirebaseUserSession(
  expectedPhone = "",
  allowMappedStaffEmailPhone = false
 ) {
+ const previousSessionUser = getActiveUser();
+ if (previousSessionUser?.firebaseUid && previousSessionUser.firebaseUid !== firebaseUser.uid) {
+  previousSessionUser.online = false;
+  previousSessionUser.lastOfflineAt = Date.now();
+  saveState();
+ }
  isAdminLoggedIn = false;
  const token = await firebaseUser.getIdTokenResult(true);
  const staffClaim = token.claims.staff === true;
@@ -4594,9 +4600,10 @@ async function registerUser() {
  }
  if (submitButton) submitButton.disabled = true;
  firebaseRegistrationInProgress = true;
+ let credential = null;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
-  const credential = await auth.createUserWithEmailAndPassword(getPhoneLoginEmail(phone), password);
+  credential = await auth.createUserWithEmailAndPassword(getPhoneLoginEmail(phone), password);
   if (window.TB_PLATFORM_STATE_READY) await window.TB_PLATFORM_STATE_READY;
   const phoneRegionDetails = getPhoneRegionDetails(phone, region);
   const user = {
@@ -4662,7 +4669,29 @@ async function registerUser() {
    : inviteCode ? t("reg_referral_pending") : t("reg_success_sub"));
   playPlatformSound("register");
  } catch (error) {
-  if (errEl) errEl.textContent = getFirebaseAuthErrorMessage(error);
+  let registrationRecoveryFailed = false;
+  if (credential?.user && auth.currentUser?.uid === credential.user.uid) {
+   resetUserSessionOverlays();
+   currentSessionUserId = null;
+   isAdminLoggedIn = false;
+   staffAuthUid = "";
+   removeLocalStorageItem(STORAGE_KEYS.session);
+   window.TB_DISCONNECT_SCOPED_USER?.();
+   try {
+    await auth.signOut();
+   } catch (signOutError) {
+    registrationRecoveryFailed = true;
+    console.error("Could not clear the incomplete registration session:", signOutError?.code || "unknown");
+   }
+   syncAllUI();
+  }
+  if (errEl) {
+   errEl.textContent = credential?.user
+    ? registrationRecoveryFailed
+     ? t("reg_session_recovery_failed")
+     : t("reg_session_finish_failed")
+    : getFirebaseAuthErrorMessage(error);
+  }
  } finally {
   firebaseRegistrationInProgress = false;
   if (submitButton) submitButton.disabled = false;
@@ -4903,6 +4932,20 @@ function initializeRememberedLoginPhone() {
  }
 }
 
+async function waitForScopedUserOfflineSync() {
+ const offlineSync = window.TB_MARK_SCOPED_USER_OFFLINE?.();
+ if (!offlineSync || typeof offlineSync.then !== "function") return;
+ let timeoutId;
+ try {
+  await Promise.race([
+   offlineSync,
+   new Promise((resolve) => { timeoutId = setTimeout(resolve, 1000); })
+  ]);
+ } finally {
+  if (timeoutId) clearTimeout(timeoutId);
+ }
+}
+
 async function loginUser() {
  const adminPortal = isAdminPortalHostname();
  const region = document.getElementById("loginCountryCode")?.value || "";
@@ -4935,8 +4978,36 @@ async function loginUser() {
  if (submitButton) submitButton.disabled = true;
  phoneLoginInProgress = true;
  let credential = null;
+ let previousSessionState = null;
  try {
   if (window.TB_FIREBASE_AUTH_PERSISTENCE_READY) await window.TB_FIREBASE_AUTH_PERSISTENCE_READY;
+  const activeUser = getActiveUser();
+  const activeAuthUser = auth.currentUser;
+  if (activeUser?.firebaseUid && activeAuthUser?.uid === activeUser.firebaseUid) {
+   const targetEmail = adminPortal ? adminEmail : getLoginEmailForPhone(phone);
+   const targetProfile = !adminPortal && (appState.users || []).find((user) =>
+    normalizePhoneForAuth(user.phone) === phone
+   );
+   const sameAccount = String(activeAuthUser.email || "").trim().toLowerCase() === targetEmail ||
+    targetProfile?.firebaseUid === activeUser.firebaseUid;
+   if (!sameAccount) {
+    previousSessionState = {
+     userId: activeUser.id,
+     firebaseUid: activeUser.firebaseUid,
+     online: activeUser.online,
+     hadLastOfflineAt: Object.prototype.hasOwnProperty.call(activeUser, "lastOfflineAt"),
+     lastOfflineAt: activeUser.lastOfflineAt
+    };
+    activeUser.online = false;
+    activeUser.lastOfflineAt = Date.now();
+    saveState();
+    try {
+     await waitForScopedUserOfflineSync();
+    } catch (error) {
+     console.warn("Could not sync the previous account's offline status:", error?.code || error);
+    }
+   }
+  }
   credential = await auth.signInWithEmailAndPassword(
    adminPortal ? adminEmail : getLoginEmailForPhone(phone),
    passInput
@@ -4968,6 +5039,20 @@ async function loginUser() {
   await completeFirebaseLogin(credential.user, true, phone, mappedStaffEmail);
   updateRememberedLoginPhone(phone, true);
  } catch (error) {
+  if (previousSessionState && auth.currentUser?.uid === previousSessionState.firebaseUid) {
+   const previousUser = (appState.users || []).find((user) => user.id === previousSessionState.userId);
+   if (previousUser?.firebaseUid === previousSessionState.firebaseUid) {
+    previousUser.online = previousSessionState.online;
+    if (previousSessionState.hadLastOfflineAt) {
+     previousUser.lastOfflineAt = previousSessionState.lastOfflineAt;
+    } else {
+     delete previousUser.lastOfflineAt;
+    }
+    saveState();
+    window.TB_CONNECT_SCOPED_USER?.(auth.currentUser);
+    syncAllUI();
+   }
+  }
   if (staffAccountLogin) adminAuthFlowActive = false;
   if (staffAccountLogin && handleAdminPermissionDenied(error)) return;
   if (credential?.user && error?.code === "auth/phone-profile-mismatch") {
@@ -4999,7 +5084,7 @@ async function logoutUser() {
   u.lastOfflineAt = Date.now();
   saveState();
   try {
-   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
+   await waitForScopedUserOfflineSync();
   } catch (error) {
    console.warn("Could not sync account offline status:", error?.code || error);
   }
@@ -6596,31 +6681,62 @@ function isNativeAppContext() {
  const capacitor = window.Capacitor;
  if (typeof capacitor?.isNativePlatform === "function" && capacitor.isNativePlatform()) return true;
  if (capacitor?.getPlatform?.() && capacitor.getPlatform() !== "web") return true;
+ if (window.navigator?.standalone === true
+  || window.matchMedia?.("(display-mode: standalone)")?.matches === true) return true;
+ const userAgent = window.navigator?.userAgent || "";
+ const iosEmbeddedWebView = /iPad|iPhone|iPod/i.test(userAgent)
+  && !/(Safari|CriOS|FxiOS|EdgiOS|OPiOS)/i.test(userAgent);
  return window.location.protocol === "capacitor:"
-  || /\bwv\b/i.test(window.navigator?.userAgent || "");
+  || /\bwv\b/i.test(userAgent)
+  || iosEmbeddedWebView;
+}
+
+function isIosDevice() {
+ const userAgent = window.navigator?.userAgent || "";
+ const platform = window.navigator?.platform || "";
+ return /iPad|iPhone|iPod/i.test(userAgent)
+  || (platform === "MacIntel" && Number(window.navigator?.maxTouchPoints) > 1);
+}
+
+function isAndroidDevice() {
+ return window.Capacitor?.getPlatform?.() === "android"
+  || /Android/i.test(window.navigator?.userAgent || "");
 }
 
 function updateProfileAppDownloadVisibility() {
  const action = document.querySelector(".profile-download-action");
  if (action) action.classList.toggle("hidden", isNativeAppContext());
+ const iosGuidance = document.getElementById("iosInstallGuidance");
+ if (iosGuidance) iosGuidance.classList.toggle("hidden", !isIosDevice() || isNativeAppContext());
+}
+
+function registerApkDownloadFailureListener(nativeInstaller) {
+ if (window.__tbApkDownloadFailureListenerRegistered
+  || typeof nativeInstaller?.addListener !== "function") return;
+ window.__tbApkDownloadFailureListenerRegistered = true;
+ nativeInstaller.addListener("apkDownloadFailed", (event) => {
+  showCenterRoundedAlert(
+   t("app_download_unavailable_title"),
+   event?.message || t("app_download_unavailable_message"),
+   true
+  );
+ }).catch((error) => console.warn("Could not listen for APK download errors:", error));
 }
 
 function downloadPlatformApp() {
  if (isNativeAppContext()) return false;
+ if (isIosDevice()) {
+  void showPlatformDialog({
+   type: "alert",
+   title: t("ios_install_title"),
+   message: t("ios_install_message")
+  });
+  return true;
+ }
  const capacitor = window.Capacitor;
  const nativeInstaller = capacitor?.Plugins?.ApkInstaller;
  if (typeof nativeInstaller?.downloadAndInstall === "function") {
-  if (!window.__tbApkDownloadFailureListenerRegistered
-   && typeof nativeInstaller.addListener === "function") {
-   window.__tbApkDownloadFailureListenerRegistered = true;
-   nativeInstaller.addListener("apkDownloadFailed", (event) => {
-    showCenterRoundedAlert(
-     t("app_download_unavailable_title"),
-     event?.message || t("app_download_unavailable_message"),
-     true
-    );
-   }).catch((error) => console.warn("Could not listen for APK download errors:", error));
-  }
+  registerApkDownloadFailureListener(nativeInstaller);
   nativeInstaller.downloadAndInstall()
    .then((result) => {
     if (result?.status === "download_started") {
@@ -6652,6 +6768,192 @@ function downloadPlatformApp() {
  link.remove();
  return true;
 }
+
+const PLATFORM_GITHUB_REPOSITORY = "marywhat073-cyber/trip-booking-platform";
+const PLATFORM_UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
+let latestPlatformUpdate = null;
+let platformUpdateCheckPromise = null;
+let lastPlatformUpdateCheckAt = 0;
+
+function comparePlatformVersions(left, right) {
+ const parse = (value) => {
+  const match = String(value || "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
+  return match ? match.slice(1).map(Number) : null;
+ };
+ const a = parse(left);
+ const b = parse(right);
+ if (!a || !b) return 0;
+ for (let index = 0; index < 3; index += 1) {
+  if (a[index] !== b[index]) return a[index] > b[index] ? 1 : -1;
+ }
+ return 0;
+}
+
+function isTrustedGitHubApkUrl(value, assetName) {
+ try {
+  const url = new URL(value);
+  const expectedPrefix = `/${PLATFORM_GITHUB_REPOSITORY}/releases/download/`;
+  return url.protocol === "https:"
+   && url.hostname === "github.com"
+   && !url.search
+   && !url.hash
+   && url.pathname.startsWith(expectedPrefix)
+   && url.pathname.endsWith(`/${assetName}`);
+ } catch {
+  return false;
+ }
+}
+
+function renderPlatformUpdateBanner() {
+ const banner = document.getElementById("appUpdateBanner");
+ const message = document.getElementById("appUpdateMessage");
+ if (!banner || !message) return;
+ const dismissedVersion = readLocalStorageItem("tb_dismissed_app_update") || "";
+ if (!latestPlatformUpdate || dismissedVersion === latestPlatformUpdate.version) {
+  banner.classList.add("hidden");
+  return;
+ }
+ message.textContent = t("update_available").replace("{version}", latestPlatformUpdate.version);
+ banner.classList.remove("hidden");
+}
+
+async function checkForPlatformUpdate(force = false) {
+ if (platformUpdateCheckPromise) return platformUpdateCheckPromise;
+ if (!force && Date.now() - lastPlatformUpdateCheckAt < PLATFORM_UPDATE_CHECK_INTERVAL_MS) {
+  return Boolean(latestPlatformUpdate);
+ }
+ lastPlatformUpdateCheckAt = Date.now();
+ platformUpdateCheckPromise = (async () => {
+  const localResponse = await fetch(new URL("app-version.json", document.baseURI), { cache: "no-store" });
+  if (!localResponse.ok) throw new Error(`Local version metadata returned HTTP ${localResponse.status}.`);
+  const localMetadata = await localResponse.json();
+  const repository = String(localMetadata.githubRepository || "");
+  const expectedEndpoint = `https://api.github.com/repos/${PLATFORM_GITHUB_REPOSITORY}/releases/latest`;
+  if (repository !== PLATFORM_GITHUB_REPOSITORY
+   || localMetadata.githubReleaseApiUrl !== expectedEndpoint
+   || !/^\d+\.\d+\.\d+/.test(String(localMetadata.version || ""))) {
+   throw new Error("Local app version metadata is invalid.");
+  }
+
+  const endpoint = localMetadata.githubReleaseApiUrl;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 8000) : null;
+  let response;
+  try {
+   response = await fetch(endpoint, {
+    cache: "no-store",
+    headers: { Accept: "application/vnd.github+json" },
+    ...(controller ? { signal: controller.signal } : {})
+   });
+  } finally {
+   if (timeout !== null) clearTimeout(timeout);
+  }
+  if (response.status === 404) {
+   latestPlatformUpdate = null;
+   renderPlatformUpdateBanner();
+   return false;
+  }
+  if (!response.ok) throw new Error(`GitHub release check returned HTTP ${response.status}.`);
+  const release = await response.json();
+  const version = String(release.tag_name || "").replace(/^v/i, "");
+  if (release.draft || release.prerelease || comparePlatformVersions(version, localMetadata.version) <= 0) {
+   latestPlatformUpdate = null;
+   renderPlatformUpdateBanner();
+   return false;
+  }
+  const assetName = String(localMetadata.apkAssetName || "tripbook.apk");
+  const apkAsset = Array.isArray(release.assets)
+   ? release.assets.find((asset) => asset?.name === assetName
+    && isTrustedGitHubApkUrl(asset.browser_download_url, assetName))
+   : null;
+  latestPlatformUpdate = {
+   version,
+   releaseUrl: `https://github.com/${PLATFORM_GITHUB_REPOSITORY}/releases/latest`,
+   apkUrl: apkAsset ? apkAsset.browser_download_url : ""
+  };
+  renderPlatformUpdateBanner();
+  return true;
+ })().catch((error) => {
+  console.warn("GitHub app update check could not complete:", error?.message || error);
+  return false;
+ }).finally(() => {
+  platformUpdateCheckPromise = null;
+ });
+ return platformUpdateCheckPromise;
+}
+
+function dismissPlatformUpdate() {
+ if (latestPlatformUpdate) {
+  writeLocalStorageItem("tb_dismissed_app_update", latestPlatformUpdate.version);
+ }
+ renderPlatformUpdateBanner();
+}
+
+async function updatePlatformApp() {
+ if (!latestPlatformUpdate) {
+  await checkForPlatformUpdate(true);
+ }
+ const update = latestPlatformUpdate;
+ if (!update) return false;
+
+ if (isIosDevice() || window.Capacitor?.getPlatform?.() === "ios") {
+  const shouldReload = await showPlatformDialog({
+   type: "confirm",
+   title: t("ios_install_title"),
+   message: t("ios_install_message"),
+   confirmLabel: t("update_now")
+  });
+  if (shouldReload) {
+   const url = new URL(window.location.href);
+   url.searchParams.set("_tb_update", update.version);
+   window.location.replace(url.href);
+  }
+  return Boolean(shouldReload);
+ }
+
+ if (isAndroidDevice()) {
+  if (!update.apkUrl) {
+   const openRelease = await showPlatformDialog({
+    type: "confirm",
+    title: t("app_download_unavailable_title"),
+    message: t("update_apk_missing"),
+    confirmLabel: t("update_open_release")
+   });
+   if (openRelease) window.location.assign(update.releaseUrl);
+   return false;
+  }
+  const nativeInstaller = window.Capacitor?.Plugins?.ApkInstaller;
+  if (typeof nativeInstaller?.downloadAndInstall !== "function") {
+   window.location.assign(update.apkUrl);
+   return true;
+  }
+  registerApkDownloadFailureListener(nativeInstaller);
+  try {
+   const result = await nativeInstaller.downloadAndInstall({ url: update.apkUrl });
+   if (result?.status === "download_started") {
+    showPlatformToast(t("update_now"), `Downloading Trip Booking ${update.version}. Android will ask you to confirm installation.`);
+   }
+   return true;
+  } catch (error) {
+   console.error("Android app update could not start:", error?.message || error);
+   showCenterRoundedAlert(t("app_download_unavailable_title"), error?.message || t("update_failed"), true);
+   return false;
+  }
+ }
+
+ if (isAndroidDevice() && update.apkUrl) {
+  window.location.assign(update.apkUrl);
+  return true;
+ }
+ const url = new URL(window.location.href);
+ url.searchParams.set("_tb_update", update.version);
+ window.location.replace(url.href);
+ return true;
+}
+
+window.checkForPlatformUpdate = checkForPlatformUpdate;
+window.updatePlatformApp = updatePlatformApp;
+window.dismissPlatformUpdate = dismissPlatformUpdate;
 
 function syncChatMessage(user, message) {
  const append = window.TB_APPEND_SCOPED_CHAT_MESSAGE;
@@ -7319,7 +7621,7 @@ async function logoutAdmin() {
   user.lastOfflineAt = Date.now();
   saveState();
   try {
-   await window.TB_MARK_SCOPED_USER_OFFLINE?.();
+   await waitForScopedUserOfflineSync();
   } catch (error) {
    console.warn("Could not sync staff offline status:", error?.code || error);
   }
@@ -9573,6 +9875,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         syncAllUI();
       }
+    });
+
+    window.addEventListener("load", () => { void checkForPlatformUpdate(); }, { once: true });
+    window.addEventListener("focus", () => { void checkForPlatformUpdate(); });
+    document.addEventListener("visibilitychange", () => {
+     if (!document.hidden) void checkForPlatformUpdate();
     });
   } else {
     currentSessionUserId = null;

@@ -77,6 +77,14 @@
   </div>
  </header>
 
+ <section id="appUpdateBanner" class="app-update-banner hidden" role="status" aria-live="polite">
+  <div id="appUpdateMessage" class="app-update-message"></div>
+  <div class="app-update-actions">
+   <button type="button" class="btn btn-primary btn-sm" onclick="updatePlatformApp()" data-i18n="update_now">Update now</button>
+   <button type="button" class="btn btn-secondary btn-sm" onclick="dismissPlatformUpdate()" data-i18n="update_dismiss">Not now</button>
+  </div>
+ </section>
+
  <div id="csIncomingToast" class="cs-incoming-toast hidden" onclick="handleCsToastClick()">
   <div class="cs-toast-top">
    <span class="cs-toast-badge" data-i18n="new_msg_badge">NEW MESSAGE</span>
@@ -105,6 +113,7 @@
      <span id="heroHotelGoodReviews" class="hotel-good-reviews"></span>
     </div>
    </div>
+   <aside id="iosInstallGuidance" class="ios-install-guidance hidden" data-i18n="ios_install_guidance"></aside>
 
    <section class="panel home-search-panel" aria-label="Hotel and account search" data-i18n-aria-label="home_search_region">
     <label for="homeSearch" data-i18n="home_search_label">Search hotels or your Account ID</label>

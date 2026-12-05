@@ -19,6 +19,7 @@
  let lastWrites = new Map();
  let subscriptions = [];
  let activePresenceRef = null;
+ let presenceOperationGeneration = 0;
  let latestPresence = {};
  const deletedUids = new Set();
  let initialStateResolved = false;
@@ -918,29 +919,39 @@
 
  function markScopedUserOffline() {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
-  if (!db || !preparedUid || !authUser || authUser.uid !== preparedUid) return;
+  if (!db || !preparedUid || !authUser || authUser.uid !== preparedUid) return Promise.resolve();
   const uid = preparedUid;
+  const generation = ++presenceOperationGeneration;
   const presenceRef = activePresenceRef;
   activePresenceRef = null;
-  void flushWrites()
+  const presenceRemoval = presenceRef
+   ? presenceRef.remove().catch((error) => {
+    console.warn("Could not remove the account presence record:", error);
+   })
+   : Promise.resolve();
+  const offlineUpdate = flushWrites()
    .catch((error) => {
     console.warn("Could not synchronize account changes before updating offline status:", error);
    })
-   .then(() => db.ref(`users/${uid}/profile`).update({
-    online: false,
-    lastOfflineAt: serverTimestamp()
-   }))
+   .then(() => {
+    if (
+     generation !== presenceOperationGeneration ||
+     preparedUid !== uid ||
+     window.TB_FIREBASE_AUTH?.currentUser?.uid !== uid
+    ) return;
+    return db.ref(`users/${uid}/profile`).update({
+     online: false,
+     lastOfflineAt: serverTimestamp()
+    });
+   })
    .catch((error) => {
     console.warn("Could not sync account offline status:", error);
    });
-  if (presenceRef) {
-   void presenceRef.remove().catch((error) => {
-    console.warn("Could not remove the account presence record:", error);
-   });
-  }
+  return Promise.all([presenceRemoval, offlineUpdate]).then(() => undefined);
  }
 
  function connect(firebaseUser) {
+  presenceOperationGeneration += 1;
   connectListeners(firebaseUser);
   if (!preparedBanned) {
    connectPresence(firebaseUser);
@@ -949,6 +960,7 @@
  }
 
  function disconnect() {
+  presenceOperationGeneration += 1;
   if (activePresenceRef) {
    activePresenceRef.remove().catch((error) => {
     console.error("Could not remove the account presence record:", error);

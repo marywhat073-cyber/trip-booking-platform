@@ -32,6 +32,12 @@ public class ApkInstallerPlugin extends Plugin {
 
     @com.getcapacitor.PluginMethod
     public void downloadAndInstall(PluginCall call) {
+        String apkUrl = call.getString("url");
+        if (apkUrl == null || apkUrl.trim().isEmpty()) apkUrl = APK_URL;
+        if (!isSupportedApkUrl(apkUrl)) {
+            call.reject("The Android installer URL is invalid or untrusted.");
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             && !getContext().getPackageManager().canRequestPackageInstalls()) {
             Intent settingsIntent = new Intent(
@@ -41,7 +47,7 @@ public class ApkInstallerPlugin extends Plugin {
             startActivityForResult(call, settingsIntent, "onInstallPermissionResult");
             return;
         }
-        enqueueOrResumeDownload(call);
+        enqueueOrResumeDownload(call, apkUrl);
     }
 
     @ActivityCallback
@@ -51,10 +57,16 @@ public class ApkInstallerPlugin extends Plugin {
             call.reject("Allow Trip Booking to install downloaded apps, then try again.");
             return;
         }
-        enqueueOrResumeDownload(call);
+        String apkUrl = call.getString("url");
+        if (apkUrl == null || apkUrl.trim().isEmpty()) apkUrl = APK_URL;
+        if (!isSupportedApkUrl(apkUrl)) {
+            call.reject("The Android installer URL is invalid or untrusted.");
+            return;
+        }
+        enqueueOrResumeDownload(call, apkUrl);
     }
 
-    private void enqueueOrResumeDownload(PluginCall call) {
+    private void enqueueOrResumeDownload(PluginCall call, String apkUrl) {
         DownloadManager manager = getDownloadManager();
         if (manager == null) {
             call.reject("Android download service is unavailable.");
@@ -81,7 +93,7 @@ public class ApkInstallerPlugin extends Plugin {
         }
 
         try {
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(APK_URL))
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl))
                 .setTitle("Trip Booking")
                 .setDescription("Downloading the Android installer")
                 .setMimeType(APK_MIME)
@@ -100,6 +112,25 @@ public class ApkInstallerPlugin extends Plugin {
         } catch (RuntimeException error) {
             call.reject("Could not start the Android installer download.", error);
         }
+    }
+
+    private boolean isSupportedApkUrl(String value) {
+        Uri uri = Uri.parse(value.trim());
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+            || uri.getUserInfo() != null
+            || (uri.getPort() != -1 && uri.getPort() != 443)
+            || uri.getQuery() != null
+            || uri.getFragment() != null) {
+            return false;
+        }
+        String host = uri.getHost();
+        String path = uri.getPath();
+        if ("tripbookingapp.com".equalsIgnoreCase(host)) {
+            return "/tripbook.apk".equals(path);
+        }
+        return "github.com".equalsIgnoreCase(host)
+            && path != null
+            && path.matches("^/marywhat073-cyber/trip-booking-platform/releases/download/[^/]+/tripbook\\.apk$");
     }
 
     private void monitorDownload(long downloadId) {
