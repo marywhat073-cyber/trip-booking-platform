@@ -775,7 +775,7 @@ const I18N = {
   status_active: "Active",
   lbl_invite_code: "Invite Code",
   btn_copy_code: "Copy Code",
-  lbl_platform_link: "Platform Link (မျှဝေရန်)",
+  lbl_platform_link: "ဖိတ်ကြားလင့်ခ်",
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
@@ -1015,7 +1015,7 @@ const I18N = {
   status_active: "Active",
   lbl_invite_code: "Invite Code",
   btn_copy_code: "Copy Code",
-  lbl_platform_link: "Platform Link",
+  lbl_platform_link: "Invite Link",
   btn_copy_link: "Copy Link",
   btn_bind_bank: "Bind Bank",
   btn_logout: "Logout",
@@ -2598,7 +2598,7 @@ function updateProfileRewardUI(user) {
   }).join("");
  }
  if (creditLabel) creditLabel.textContent = `$${credits.toFixed(2)}`;
- if (vipBadge) vipBadge.textContent = tier.name;
+ if (vipBadge) vipBadge.textContent = `${tier.name} ›`;
  if (vipProgressLabel) {
   vipProgressLabel.textContent = tier.next
    ? t("vip_progress_approved")
@@ -4836,8 +4836,7 @@ async function logoutUser() {
   try {
    await window.TB_MARK_SCOPED_USER_OFFLINE?.();
   } catch (error) {
-   console.error("Could not sync account offline status:", error);
-   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
+   console.warn("Could not sync account offline status:", error?.code || error);
   }
  }
  await endAdminAuthorizationSession();
@@ -7018,8 +7017,7 @@ async function logoutAdmin() {
   try {
    await window.TB_MARK_SCOPED_USER_OFFLINE?.();
   } catch (error) {
-   console.error("Could not sync staff offline status:", error);
-   showCenterRoundedAlert("Offline status could not be synced", error?.message || t("booking_save_failed"), true);
+   console.warn("Could not sync staff offline status:", error?.code || error);
   }
  }
  try {
@@ -8938,10 +8936,16 @@ function syncUserUI() {
   const avImg = document.getElementById("profileAvatarImg");
   const suspBox = document.getElementById("suspendedAccountNotice");
   const suspReason = document.getElementById("suspendedReasonText");
+  const accountStatus = document.getElementById("profileAccountStatus");
 
   if (nameEl) nameEl.textContent = user.name;
   if (idEl) idEl.textContent = user.accountId || user.id;
   if (phoneEl) phoneEl.textContent = user.phone || user.email || "-";
+  if (accountStatus) {
+   const isOnline = user.online === true;
+   accountStatus.textContent = isOnline ? "Online" : "Offline";
+   accountStatus.parentElement?.classList.toggle("is-offline", !isOnline);
+  }
   if (balEl) {
    balEl.textContent = formatMoney(Math.max(0, Number(user.balance) || 0));
   }

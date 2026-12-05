@@ -704,7 +704,7 @@
    status_active: "正常",
    lbl_invite_code: "邀请码",
    btn_copy_code: "复制代码",
-   lbl_platform_link: "平台链接",
+   lbl_platform_link: "邀请链接",
    btn_copy_link: "复制链接",
    btn_bind_bank: "绑定银行账户",
    btn_logout: "退出登录",

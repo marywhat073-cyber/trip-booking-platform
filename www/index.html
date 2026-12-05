@@ -402,7 +402,10 @@
    <div class="panel" style="text-align:center">
     <h3 data-i18n="booking_center_title">Booking Order</h3>
 
-    <div id="orderCircle" class="order-circle"><span>0/30</span></div>
+    <div id="orderCircle" class="order-circle">
+     <span>0/30</span>
+     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking</button>
+    </div>
     <div class="booking-progress-block">
      <div class="booking-progress-heading">
       <span data-i18n="booking_progress_label">Booking progress</span>
@@ -421,10 +424,7 @@
     </div>
     <div id="pendingProfitNoticeBox" class="pending-profit-banner hidden"></div>
 
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">
-     <button type="button" id="startBookingOrderBtn" class="btn btn-primary" onclick="triggerGetOrder()" data-i18n="btn_start_order">Get Booking</button>
-     <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed</div>
-    </div>
+    <div id="bookingCycleLockMsg" class="small muted" style="margin-top:8px;display:none;">30/30 completed</div>
     <div id="bookingEligibilityMsg" class="small muted" role="status" aria-live="polite" style="margin-top:8px;display:none;"></div>
 
     <div id="lastCompletedOrderBox" class="last-order-box hidden"></div>
@@ -481,37 +481,38 @@
        </label>
       </div>
 
-      <div style="flex:1;min-width:220px">
-       <h2 style="margin-bottom:10px"><span id="profileName">Member</span> <span id="profileVerificationMark" class="profile-verified-mark hidden" role="img" aria-label="Verified">✓</span></h2>
-       <div class="profile-info-grid">
-        <div class="profile-info-box">
-         <div class="small muted" data-i18n="lbl_account_id">Account ID</div>
-         <div id="profileAccountId" class="profile-info-val">-</div>
-        </div>
-        <div class="profile-info-box">
-         <div class="small muted" data-i18n="lbl_contact">Contact</div>
-         <div id="profilePhone" class="profile-info-val">-</div>
-        </div>
-        <div class="profile-info-box">
-         <div class="small muted" data-i18n="lbl_balance_status">Balance &amp; Status</div>
-         <div class="profile-info-val">
-          <span id="profileBalance">$0.00</span> · <span id="profileAccountStatus" data-i18n="status_active">Active</span>
+      <div class="profile-identity">
+       <div class="profile-identity-heading">
+        <div class="profile-identity-name">
+         <h2><span id="profileName">Member</span> <span id="profileVerificationMark" class="profile-verified-mark hidden" role="img" aria-label="Verified">✓</span></h2>
+         <div class="profile-identity-meta">
+          <span>ID-<strong id="profileAccountId">-</strong></span>
+          <span id="profilePhone">-</span>
+          <span class="profile-online-status"><i aria-hidden="true"></i><span id="profileAccountStatus">Online</span></span>
          </div>
         </div>
-        <div class="profile-info-box">
-         <div class="small muted" data-i18n="booking_progress_label">Booking progress</div>
-         <div class="booking-progress-heading"><span id="profileBookingProgressText">0/30</span></div>
-         <div id="profileBookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
-          <div id="profileBookingProgressFill" class="booking-progress-fill"></div>
-         </div>
-        </div>
-        <div class="profile-info-box">
-         <div class="small muted" data-i18n="lbl_invite_code">Invite Code</div>
-         <div class="profile-copy-row">
-          <span id="profileInvite" class="profile-info-val">-</span>
-          <button type="button" class="btn btn-secondary btn-xs" onclick="copyInviteCode()" data-i18n="btn_copy_code">Copy Code</button>
-         </div>
-        </div>
+        <button type="button" class="vip-level-badge" id="vipLevelBadge" onclick="document.getElementById('memberRewardsPanel')?.scrollIntoView({behavior:'smooth',block:'center'})">VIP 1 ›</button>
+       </div>
+      </div>
+     </div>
+
+     <div class="profile-info-grid">
+      <div class="profile-info-box">
+       <div class="small muted" data-i18n="stat_wallet">Balance</div>
+       <div id="profileBalance" class="profile-info-val">$0.00</div>
+      </div>
+      <div class="profile-info-box">
+       <div class="small muted" data-i18n="booking_progress_label">Booking progress</div>
+       <div class="booking-progress-heading"><span id="profileBookingProgressText">0/30</span></div>
+       <div id="profileBookingProgressTrack" class="booking-progress-track" role="progressbar" aria-label="Booking progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+        <div id="profileBookingProgressFill" class="booking-progress-fill"></div>
+       </div>
+      </div>
+      <div class="profile-info-box">
+       <div class="small muted" data-i18n="lbl_invite_code">Invite Code</div>
+       <div class="profile-copy-row">
+        <span id="profileInvite" class="profile-info-val">-</span>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="copyInviteCode()" data-i18n="btn_copy_code">Copy Code</button>
        </div>
       </div>
      </div>
@@ -525,19 +526,18 @@
 
      <div class="share-link-box" style="margin-top:14px">
       <div style="min-width:0;flex:1">
-       <div class="small muted" style="font-weight:700" data-i18n="lbl_platform_link">Platform Link (မျှဝေရန်)</div>
+       <div class="small muted" style="font-weight:700" data-i18n="lbl_platform_link">Invite Link</div>
        <div id="platformShareLinkText" class="share-link-text"></div>
       </div>
       <button type="button" class="btn btn-primary btn-sm" onclick="copyPlatformLink()" data-i18n="btn_copy_link">Copy Link</button>
      </div>
 
-      <section class="panel member-rewards-panel" aria-label="Member rewards" data-i18n-aria-label="member_rewards_label">
+      <section class="panel member-rewards-panel" id="memberRewardsPanel" aria-label="Member rewards" data-i18n-aria-label="member_rewards_label">
        <div class="section-head">
         <div>
          <h3 data-i18n="rewards_title">7-Day Check-in &amp; VIP Rewards</h3>
          <div class="small muted" data-i18n="checkin_pool_total">$400 total</div>
         </div>
-        <div class="vip-level-badge" id="vipLevelBadge">VIP 1</div>
        </div>
        <div class="member-rewards-grid">
         <div class="member-reward-card" id="checkinRewardCard">
