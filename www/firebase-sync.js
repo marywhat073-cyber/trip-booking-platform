@@ -15,7 +15,6 @@
  let preparedBanned = false;
  let syncingRemote = false;
  let writeTimer = null;
- let writeQueue = Promise.resolve();
  let writeRetryAttempt = 0;
  let lastWrites = new Map();
  let subscriptions = [];
@@ -934,14 +933,11 @@
   clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
    writeTimer = null;
-   writeQueue = writeQueue
-    .catch((error) => {
-     console.warn("Retrying after a previous scoped Firebase write failed:", error);
-    })
-    .then(async () => {
-     if (await persistSnapshot() !== true) {
-      throw new Error("The scoped Firebase write could not be completed.");
-     }
+   persistSnapshot()
+    .then((synced) => {
+     if (synced === true) return;
+     setStatus("error");
+     scheduleWriteRetry(new Error("The scoped Firebase write could not be completed."));
     })
     .catch((error) => {
      setStatus("error");
@@ -957,10 +953,7 @@
   clearTimeout(writeTimer);
   writeTimer = null;
   try {
-   writeQueue = writeQueue.catch((error) => {
-    console.warn("Retrying the scoped Firebase queue after an earlier failure:", error);
-   }).then(persistSnapshot);
-   if (await writeQueue !== true) {
+   if (await persistSnapshot() !== true) {
     setStatus("error");
     scheduleWriteRetry(new Error("Scoped Firebase save was not completed."));
     return false;

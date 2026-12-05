@@ -2283,7 +2283,6 @@ function syncFirebaseWritesInBackground(label) {
   })
   .catch((error) => {
    console.warn(`${label} is saved locally and awaiting Firebase sync:`, error);
-   showPlatformToast("Sync pending", "Your changes remain saved locally; cloud sync needs attention.");
    return false;
   });
 }
@@ -6959,7 +6958,6 @@ function handleAdminPermissionDenied(error) {
  const firebaseUser = window.TB_FIREBASE_AUTH?.currentUser;
  if (!permissionDenied || !firebaseUser || !isAdminLoginUser(firebaseUser)) return false;
  showAdminSecondFactor(firebaseUser);
- showPlatformToast("Staff verification required", "Your staff session is no longer authorized. Verify again, then retry the action.");
  return true;
 }
 
