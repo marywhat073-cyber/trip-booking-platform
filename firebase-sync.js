@@ -175,7 +175,7 @@
   profile: [
    "id", "firebaseUid", "name", "phone", "phoneRegion", "phoneCountryCode", "email", "accountId", "inviteCode",
    "legacyInviteCodes", "referredBy", "avatarDataUrl", "avatarStoragePath", "boundBank", "online",
-   "createdAt", "lastOfflineAt",
+   "createdAt", "lastOfflineAt", "operatingContractAcceptedAt", "operatingContractVersion",
    "banned", "suspended", "suspendReason", "publicCodesReserved"
   ],
   account: [

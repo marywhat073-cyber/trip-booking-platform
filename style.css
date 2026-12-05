@@ -1095,9 +1095,53 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
 @media (max-width: 520px) {
  .pending-lucky-order-panel { align-items: stretch; flex-direction: column; }
  .pending-lucky-order-actions { justify-content: flex-end; }
+ .operating-contract-header { padding: 15px 16px 12px; }
+ .operating-contract-header h2 { font-size: 18px; }
+ .operating-contract-body { padding: 14px 16px; font-size: 12.5px; }
+ .operating-contract-parties { grid-template-columns: 1fr; gap: 7px; }
+ .operating-contract-footer { gap: 8px; padding: 11px 16px; }
+ .operating-contract-signature { font-size: 11px; }
+ .operating-contract-actions { padding: 10px 16px 14px; }
+ .operating-contract-actions .btn { flex: 1; }
 }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .close-x { background: none; border: none; color: var(--fb-muted); font-size: 20px; cursor: pointer; }
+.operating-contract-card {
+ display: flex; flex-direction: column; width: min(100%, 760px); max-height: min(92vh, 900px);
+ padding: 0; overflow: hidden; background: var(--fb-card); color: var(--fb-text);
+ border: 1px solid var(--fb-border); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+}
+.operating-contract-header { padding: 18px 22px 14px; border-bottom: 1px solid var(--fb-border); }
+.operating-contract-header .modal-header { margin-bottom: 5px; gap: 12px; }
+.operating-contract-header h2 { font-size: 21px; line-height: 1.25; }
+.operating-contract-eyebrow { margin-bottom: 5px; color: var(--fb-muted); font-size: 10px; font-weight: 800; letter-spacing: 0.1em; }
+.operating-contract-subtitle { color: var(--fb-muted); font-size: 13px; }
+.operating-contract-body {
+ min-height: 0; padding: 18px 22px; overflow-y: auto; overscroll-behavior: contain;
+ -webkit-overflow-scrolling: touch; font-size: 13px; line-height: 1.6;
+}
+.operating-contract-intro { margin-bottom: 14px; }
+.operating-contract-parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.operating-contract-parties article {
+ padding: 12px; border: 1px solid var(--fb-border); border-radius: 9px; background: var(--fb-surface);
+}
+.operating-contract-parties h3 { margin-bottom: 5px; font-size: 13px; }
+.operating-contract-section-title { margin-bottom: 8px; font-size: 15px; }
+.operating-contract-terms { display: grid; gap: 9px; padding-left: 21px; }
+.operating-contract-terms li { padding-left: 2px; }
+.operating-contract-acceptance-note { margin-top: 16px; padding: 11px 12px; border-left: 3px solid var(--fb-primary); background: var(--fb-surface); }
+.operating-contract-footer {
+ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+ padding: 13px 22px; border-top: 1px solid var(--fb-border); background: var(--fb-surface);
+}
+.operating-contract-signature { display: grid; gap: 3px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.operating-contract-signature strong { font-size: 13px; }
+.operating-contract-signature time { font-variant-numeric: tabular-nums; }
+.operating-contract-actions { display: flex; justify-content: flex-end; gap: 9px; padding: 12px 22px 18px; }
+.operating-contract-profile-action,.register-contract-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.operating-contract-profile-action { margin-top: 8px; }
+.register-contract-link { margin: -4px 0 8px 26px; }
+.register-contract-link .btn { flex: 0 0 auto; }
 .field { margin-bottom: 11px; }
 .field label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; color: var(--fb-muted); }
 .field input, .field select {

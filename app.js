@@ -632,6 +632,8 @@ const STORAGE_KEYS = {
  loginPhone: "tb_remembered_login_phone",
  bookingCycle: "tb_booking_cycle_v1"
 };
+const OPERATING_CONTRACT_VERSION = "1.0";
+const PENDING_OPERATING_CONTRACT_KEY = "tb_pending_operating_contract_v1";
 
 function readLocalStorageItem(key) {
  try {
@@ -3673,6 +3675,120 @@ function closeModal(id) {
  if (el) el.classList.add("hidden");
 }
 
+let operatingContractReturnFocus = null;
+
+function getOperatingContractDate(value = new Date()) {
+ const date = value instanceof Date ? value : new Date(value);
+ if (Number.isNaN(date.getTime())) return "";
+ const year = date.getFullYear();
+ const month = String(date.getMonth() + 1).padStart(2, "0");
+ const day = String(date.getDate()).padStart(2, "0");
+ return `${year}-${month}-${day}`;
+}
+
+function getPendingOperatingContractConsent() {
+ const raw = readLocalStorageItem(PENDING_OPERATING_CONTRACT_KEY);
+ if (!raw) return null;
+ try {
+  const consent = JSON.parse(raw);
+  if (
+   consent?.version !== OPERATING_CONTRACT_VERSION ||
+   typeof consent.acceptedAt !== "string" ||
+   !Number.isFinite(Date.parse(consent.acceptedAt))
+  ) return null;
+  return consent;
+ } catch (error) {
+  console.warn("Could not read the pending operating-contract consent:", error);
+  return null;
+ }
+}
+
+function syncOperatingContractUI() {
+ const user = getActiveUser();
+ const consent = user
+  ? user.operatingContractVersion === OPERATING_CONTRACT_VERSION && user.operatingContractAcceptedAt
+   ? { acceptedAt: user.operatingContractAcceptedAt }
+   : null
+  : getPendingOperatingContractConsent();
+ const status = consent
+  ? t("operating_contract_signed_on").replace("{date}", getOperatingContractDate(consent.acceptedAt))
+  : t("operating_contract_not_signed");
+ ["profileOperatingContractStatus", "registerOperatingContractStatus"].forEach((id) => {
+  const element = document.getElementById(id);
+  if (element) element.textContent = status;
+ });
+}
+
+function openOperatingContractModal() {
+ const date = getOperatingContractDate();
+ const user = getActiveUser();
+ ["operatingContractPartyADate", "operatingContractPartyBDate"].forEach((id) => {
+  const element = document.getElementById(id);
+  if (element) {
+   element.textContent = date;
+   element.dateTime = date;
+  }
+ });
+ const partyB = document.getElementById("operatingContractPartyB");
+ if (partyB) partyB.textContent = user?.name
+  ? `${user.name} — the account holder using Trip Booking.`
+  : "The individual using or registering for a Trip Booking account.";
+ const partyBName = document.getElementById("operatingContractPartyBName");
+ if (partyBName) partyBName.textContent = user?.name || "User / Partner";
+ const error = document.getElementById("operatingContractError");
+ if (error) error.textContent = "";
+ operatingContractReturnFocus = document.activeElement;
+ openModal("operatingContractModal");
+ syncOperatingContractUI();
+ document.querySelector("#operatingContractModal .operating-contract-actions button")?.focus();
+}
+
+function closeOperatingContractModal() {
+ closeModal("operatingContractModal");
+ if (operatingContractReturnFocus?.isConnected) operatingContractReturnFocus.focus();
+ operatingContractReturnFocus = null;
+}
+
+function acceptOperatingContract() {
+ const acceptedAt = new Date().toISOString();
+ const consent = {
+  version: OPERATING_CONTRACT_VERSION,
+  acceptedAt,
+  acceptedDate: getOperatingContractDate()
+ };
+ const user = getActiveUser();
+ let saved = false;
+ if (user) {
+  user.operatingContractAcceptedAt = consent.acceptedAt;
+  user.operatingContractVersion = consent.version;
+  saved = saveState();
+ } else {
+  saved = writeLocalStorageItem(PENDING_OPERATING_CONTRACT_KEY, JSON.stringify(consent));
+ }
+ if (!saved) {
+  const error = document.getElementById("operatingContractError");
+  if (error) error.textContent = t("operating_contract_save_failed");
+  return false;
+ }
+ const termsCheckbox = document.getElementById("regTerms");
+ if (termsCheckbox) {
+  termsCheckbox.checked = true;
+  clearAuthFieldError("regTermsField");
+ }
+ const registrationError = document.getElementById("regErr");
+ if (registrationError) registrationError.textContent = "";
+ closeOperatingContractModal();
+ syncOperatingContractUI();
+ return true;
+}
+
+document.addEventListener("keydown", (event) => {
+ const modal = document.getElementById("operatingContractModal");
+ if (event.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+  closeOperatingContractModal();
+ }
+});
+
 function showPage(pageId, navBtnEl) {
  if (isAdminPortalHostname() && pageId !== "adminPage") {
   pageId = "adminPage";
@@ -4487,6 +4603,7 @@ async function setFirebaseUserSession(
   }
  }
  const user = getOrCreateFirebaseUserProfile(firebaseUser);
+ if (recordLogin) removeLocalStorageItem(PENDING_OPERATING_CONTRACT_KEY);
  const profilePhone = user.phone || expectedPhone || firebaseUser.phoneNumber || "";
  if (!user.phone && profilePhone) {
   user.phone = normalizePhoneForAuth(profilePhone) || String(profilePhone).trim();
@@ -4573,6 +4690,7 @@ async function registerUser() {
  const phone = normalizePhoneForCountry(region, phoneInput);
  const password = document.getElementById("regPassword")?.value || "";
  const acceptedTerms = document.getElementById("regTerms")?.checked === true;
+ const contractConsent = getPendingOperatingContractConsent();
  let inviteCode = (document.getElementById("regInvite")?.value || "").trim();
  try {
   if (!inviteCode) inviteCode = (sessionStorage.getItem("tb_pending_ref_code") || "").trim();
@@ -4584,11 +4702,16 @@ async function registerUser() {
  if (!phone) invalidFields.push("regPhoneField");
  if (password.length < 6) invalidFields.push("regPasswordField");
  if (!acceptedTerms) invalidFields.push("regTermsField");
+ if (!contractConsent) invalidFields.push("regTermsField");
  invalidFields.forEach(shakeAuthField);
  if (invalidFields.length) {
-  if (errEl) errEl.textContent = !acceptedTerms
-   ? t("auth_terms_required")
-   : t("auth_invalid_credentials");
+  if (errEl) {
+   errEl.textContent = !acceptedTerms
+    ? t("auth_terms_required")
+    : !contractConsent
+     ? t("operating_contract_required")
+     : t("auth_invalid_credentials");
+  }
   document.querySelector(`#${invalidFields[0]} input, #${invalidFields[0]} select`)?.focus();
   return;
  }
@@ -4631,6 +4754,8 @@ async function registerUser() {
    online: true,
    avatarDataUrl: "",
    boundBank: null,
+   operatingContractAcceptedAt: contractConsent.acceptedAt,
+   operatingContractVersion: contractConsent.version,
    catchRules: [],
    demoRewardCredits: 0,
    demoMarketPoints: 1000,
@@ -4638,7 +4763,7 @@ async function registerUser() {
    history: [{ ts: nowTimeStr(), text: "Account registered" }]
   };
   appState.users.push(user);
-  saveState();
+  if (saveState()) removeLocalStorageItem(PENDING_OPERATING_CONTRACT_KEY);
   await setFirebaseUserSession(credential.user, false, true, phone);
   notifyPlatformEvent({
    id: `account-registration:${credential.user.uid}`,
@@ -9741,6 +9866,7 @@ function syncAllUI() {
  drawFxChart();
  renderActivityTicker();
  syncUserUI();
+ syncOperatingContractUI();
  renderNotificationCenter();
  renderDemoMarket();
  syncAdminVisibility();

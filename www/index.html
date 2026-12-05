@@ -553,6 +553,10 @@
       <button type="button" class="btn btn-secondary" onclick="handleWithdrawAction()" data-i18n="btn_withdraw">Withdraw</button>
       <button type="button" id="profileLogoutBtn" class="btn btn-danger" onclick="logoutUser()" data-i18n="btn_logout">Logout</button>
      </div>
+     <div class="operating-contract-profile-action">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="openOperatingContractModal()" data-i18n="operating_contract_open">Operating Contract</button>
+      <span id="profileOperatingContractStatus" class="small muted" aria-live="polite"></span>
+     </div>
 
      <div class="share-link-box" style="margin-top:14px">
       <div style="min-width:0;flex:1">
@@ -1118,10 +1122,79 @@
      <input id="regTerms" type="checkbox" onchange="clearAuthFieldError('regTermsField')" aria-describedby="regErr" />
      <span data-i18n="auth_terms_agreement">ပလက်ဖောင်းစည်းမျဉ်းစည်းကမ်းကို လက်ခံသဘောတူသည်။</span>
     </label>
+    <div class="register-contract-link">
+     <button type="button" class="btn btn-secondary btn-sm" onclick="openOperatingContractModal()" data-i18n="operating_contract_open">Review Operating Contract</button>
+     <span id="registerOperatingContractStatus" class="small muted" aria-live="polite"></span>
+    </div>
     <div id="regErr" class="error-text"></div>
     <button type="submit" id="registerSubmitBtn" class="btn btn-success" style="width:100%;margin-top:6px" data-i18n="btn_register">အကောင့်ဖွင့်ရန်</button>
    </form>
   </div>
+ </div>
+
+ <div id="operatingContractModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeOperatingContractModal()">
+  <section class="operating-contract-card" role="dialog" aria-modal="true" aria-labelledby="operatingContractTitle">
+   <header class="operating-contract-header">
+    <div class="modal-header">
+     <div>
+      <p class="operating-contract-eyebrow">TRIP BOOKING · HOTEL BOOKING COOPERATION</p>
+      <h2 id="operatingContractTitle" data-i18n="operating_contract_title">Operating Contract</h2>
+     </div>
+     <button type="button" class="close-x" aria-label="Close operating contract" onclick="closeOperatingContractModal()">×</button>
+    </div>
+    <p class="operating-contract-subtitle" data-i18n="operating_contract_subtitle">Hotel booking cooperation and platform participation terms</p>
+   </header>
+
+   <div class="operating-contract-body">
+    <p class="operating-contract-intro">
+     This Operating Contract describes the responsibilities of the Trip Booking platform and the account holder when using hotel listings, booking tools, promotions, and support services. Please read it before signing.
+    </p>
+
+    <div class="operating-contract-parties">
+     <article>
+      <h3>Party A — Platform</h3>
+      <p><strong>Trip Booking</strong>, the operator of this hotel booking and account-services platform.</p>
+     </article>
+     <article>
+      <h3>Party B — User / Partner</h3>
+      <p id="operatingContractPartyB">The individual using or registering for a Trip Booking account.</p>
+     </article>
+    </div>
+
+    <h3 class="operating-contract-section-title">Terms and responsibilities</h3>
+    <ol class="operating-contract-terms">
+     <li><strong>Purpose and scope.</strong> Party A provides hotel information, booking-related features, promotions, account tools, and customer support. Availability, prices, and promotion terms may change and are subject to the details shown when an action is submitted.</li>
+     <li><strong>User responsibilities.</strong> Party B must provide accurate account and booking information, protect sign-in credentials, use the platform lawfully, and avoid fraud, impersonation, abusive conduct, or knowingly false booking activity or reviews.</li>
+     <li><strong>Bookings and charges.</strong> Party B is responsible for reviewing the hotel, dates, price, and applicable conditions before confirming a booking or transaction. A request is not confirmed until the platform or relevant service provider confirms it.</li>
+     <li><strong>Balances and rewards.</strong> Account balances and transaction requests are displayed and processed according to the platform's stated procedures and applicable verification. Promotional or check-in credits identified as virtual are not cash, are not guaranteed earnings, and are not withdrawable unless a specific offer expressly says otherwise.</li>
+     <li><strong>Platform responsibilities.</strong> Party A will make reasonable efforts to keep platform features available, display relevant booking and promotion details, and provide support. Temporary maintenance, network issues, or third-party service interruptions may affect availability.</li>
+     <li><strong>Account safety and enforcement.</strong> Party B must promptly report suspected unauthorized access. Party A may restrict or suspend an account when reasonably needed to investigate suspected fraud, protect users, or enforce these terms, subject to applicable law.</li>
+     <li><strong>Privacy and communications.</strong> Party A may use account, booking, transaction, and support information to operate the service, protect accounts, respond to requests, and meet legal obligations, as described in the platform's privacy information.</li>
+     <li><strong>Changes and support.</strong> Updated terms may be presented in the platform. For questions about a booking, account, or transaction, Party B should contact Trip Booking support through the in-app service channel.</li>
+    </ol>
+
+    <p class="operating-contract-acceptance-note">By selecting an acceptance button below, Party B confirms that they have read and agree to these platform-use terms. This agreement does not guarantee room availability, a promotion, a booking outcome, or a financial return.</p>
+   </div>
+
+   <footer class="operating-contract-footer">
+    <div class="operating-contract-signature">
+     <strong>Party A</strong>
+     <span>Trip Booking Platform</span>
+     <span>Date: <time id="operatingContractPartyADate"></time></span>
+    </div>
+    <div class="operating-contract-signature">
+     <strong>Party B</strong>
+     <span id="operatingContractPartyBName">User / Partner</span>
+     <span>Date: <time id="operatingContractPartyBDate"></time></span>
+    </div>
+   </footer>
+
+   <div id="operatingContractError" class="error-text operating-contract-error" role="alert" aria-live="polite"></div>
+   <div class="operating-contract-actions">
+    <button type="button" class="btn btn-secondary" onclick="acceptOperatingContract()" data-i18n="operating_contract_sure">Sure</button>
+    <button type="button" class="btn btn-primary" onclick="acceptOperatingContract()" data-i18n="operating_contract_sign">Agree and sign</button>
+   </div>
+  </section>
  </div>
 
  <!-- HOTEL DETAIL MODAL -->
