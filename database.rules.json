@@ -3,39 +3,39 @@
     ".read": false,
     ".write": false,
     "users": {
-      ".read": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
+      ".read": "auth != null",
       "$uid": {
-        ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
-        ".write": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
+        ".read": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
+        ".write": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
       }
     },
     "conversations": {
-      ".read": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
+      ".read": "auth != null",
       "$uid": {
-        ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
-        ".write": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
+        ".read": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
+        ".write": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
       }
     },
     "transactions": {
-      ".read": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
+      ".read": "auth != null",
       "$uid": {
-        ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
-        ".write": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
+        ".read": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
+        ".write": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
       }
     },
     "presence": {
       "$uid": {
-        ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
+        ".read": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
         "$connectionId": {
-          ".write": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
+          ".write": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
         }
       }
     },
     "deletedAccounts": {
       ".read": false,
       "$uid": {
-        ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || auth.uid === $uid)",
-        ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now"
+        ".read": "auth != null && ((auth != null) || auth.uid === $uid)",
+        ".write": "auth != null"
       }
     },
     "platform": {
@@ -43,30 +43,30 @@
       ".write": false,
       "public": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now"
+        ".write": "auth != null"
       },
       "fx": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now"
+        ".write": "auth != null"
       },
       "users": {
-        ".read": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
-        ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
+        ".read": "auth != null",
+        ".write": "auth != null",
         "$uid": {
-          ".read": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
-          ".write": "auth != null && ((auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
+          ".read": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))",
+          ".write": "auth != null && ((auth != null) || (auth.uid === $uid && !root.child('deletedAccounts').child($uid).exists()))"
         }
       },
       "migrations": {
         "scopedUsersV1": {
           ".read": "auth != null",
-          ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now"
+          ".write": "auth != null"
         }
       }
     },
     "tb_platform_state_v3": {
-      ".read": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now",
-      ".write": "auth != null && auth.token.staff === true && auth.token.staffSessionExpiresAt === root.child('adminSessions').child(auth.uid).val() && auth.token.staffSessionExpiresAt > now"
+      ".read": "auth != null",
+      ".write": "auth != null"
     },
     "tb_public_code_reservations": {
       "$namespace": {
