@@ -339,38 +339,9 @@ function buildHotelsCatalog489() {
 
 const HOTELS_CATALOG = buildHotelsCatalog489();
 
-const PROMO_BASE_SLOTS = [
- { slot: 1, hotelIndex: 0, discountPct: 28, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
- { slot: 2, hotelIndex: 1, discountPct: 35, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" },
- { slot: 3, hotelIndex: 6, discountPct: 22, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
- { slot: 4, hotelIndex: 9, discountPct: 30, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
- { slot: 5, hotelIndex: 2, discountPct: 25, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" },
- { slot: 6, hotelIndex: 22, discountPct: 32, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
- { slot: 7, hotelIndex: 23, discountPct: 20, daysLeft: 3, windowLabel: "Nov 26 – Nov 29" },
- { slot: 8, hotelIndex: 25, discountPct: 27, daysLeft: 2, windowLabel: "Nov 26 – Nov 28" }
-];
-
-const PROMO_REPLACEMENT_POOL = [
- { hotelIndex: 3, discountPct: 34, daysLeft: 3, windowLabel: "Nov 29 – Dec 02" },
- { hotelIndex: 4, discountPct: 26, daysLeft: 2, windowLabel: "Nov 29 – Dec 01" },
- { hotelIndex: 5, discountPct: 31, daysLeft: 3, windowLabel: "Nov 29 – Dec 02" },
- { hotelIndex: 7, discountPct: 29, daysLeft: 3, windowLabel: "Dec 02 – Dec 05" },
- { hotelIndex: 8, discountPct: 24, daysLeft: 2, windowLabel: "Dec 02 – Dec 04" },
- { hotelIndex: 10, discountPct: 36, daysLeft: 3, windowLabel: "Dec 02 – Dec 05" },
- { hotelIndex: 11, discountPct: 23, daysLeft: 3, windowLabel: "Dec 05 – Dec 08" },
- { hotelIndex: 12, discountPct: 33, daysLeft: 2, windowLabel: "Dec 05 – Dec 07" },
- { hotelIndex: 13, discountPct: 21, daysLeft: 3, windowLabel: "Dec 05 – Dec 08" },
- { hotelIndex: 14, discountPct: 29, daysLeft: 3, windowLabel: "Dec 08 – Dec 11" }
-];
-
-const PROMO_PERIOD_SWAP_SLOTS = [
- [],
- [2, 5],
- [3, 7],
- [2, 6, 8],
- [4, 5],
- [2, 7]
-];
+const PROMO_SLOT_DURATIONS_HOURS = [6, 8, 10, 12, 14, 16, 18, 20];
+const PROMO_SLOT_STAGGER_MINUTES = [0, 7, 17, 31, 46, 68, 97, 131];
+const PROMO_SLOT_COUNT = 8;
 
 function getPromoCycleIndex(nowMs = Date.now()) {
  const msPerCycle = PROMO_CYCLE_DAYS * 24 * 60 * 60 * 1000;
@@ -378,44 +349,70 @@ function getPromoCycleIndex(nowMs = Date.now()) {
  return diff > 0 ? Math.floor(diff / msPerCycle) : 0;
 }
 
-function buildActivePromoDeals(nowMs = Date.now()) {
- const cycleIdx = getPromoCycleIndex(nowMs);
- const activeSlots = PROMO_BASE_SLOTS.map((s) => ({ ...s }));
+function getPromoSlotSchedule(slotIndex, nowMs = Date.now()) {
+ const staggerMs = PROMO_SLOT_STAGGER_MINUTES[slotIndex] * 60 * 1000;
+ const firstStart = PROMO_CYCLE_ANCHOR_MS + staggerMs;
+ const durationCycleMs = PROMO_SLOT_DURATIONS_HOURS.reduce((sum, hours) => sum + hours, 0) * 60 * 60 * 1000;
+ const elapsed = nowMs - firstStart;
+ let generation = 0;
+ let startsAt = firstStart;
 
- for (let p = 1; p <= cycleIdx; p++) {
-  const targets = PROMO_PERIOD_SWAP_SLOTS[p % PROMO_PERIOD_SWAP_SLOTS.length] || [2, 5];
-  targets.forEach((slotNum, tIdx) => {
-   const slotObj = activeSlots.find((item) => item.slot === slotNum);
-   if (!slotObj) return;
-   const rep = PROMO_REPLACEMENT_POOL[(p * 3 + tIdx) % PROMO_REPLACEMENT_POOL.length];
-   slotObj.hotelIndex = rep.hotelIndex;
-   slotObj.discountPct = rep.discountPct;
-   slotObj.daysLeft = rep.daysLeft;
-   slotObj.windowLabel = rep.windowLabel;
-  });
+ if (elapsed > 0) {
+  const completedCycles = Math.floor(elapsed / durationCycleMs);
+  generation = completedCycles * PROMO_SLOT_DURATIONS_HOURS.length;
+  startsAt += completedCycles * durationCycleMs;
+  let remaining = elapsed - completedCycles * durationCycleMs;
+
+  for (let index = 0; index < PROMO_SLOT_DURATIONS_HOURS.length; index += 1) {
+   const hours = PROMO_SLOT_DURATIONS_HOURS[(slotIndex + generation) % PROMO_SLOT_DURATIONS_HOURS.length];
+   const durationMs = hours * 60 * 60 * 1000;
+   if (remaining < durationMs) break;
+   remaining -= durationMs;
+   startsAt += durationMs;
+   generation += 1;
+  }
  }
 
+ const durationHours = PROMO_SLOT_DURATIONS_HOURS[(slotIndex + generation) % PROMO_SLOT_DURATIONS_HOURS.length];
+ return {
+  generation,
+  startsAt,
+  expiresAt: startsAt + durationHours * 60 * 60 * 1000
+ };
+}
+
+function formatPromoDate(timestamp) {
+ return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(timestamp));
+}
+
+function buildActivePromoDeals(nowMs = Date.now()) {
+ const cycleIdx = getPromoCycleIndex(nowMs);
  const usedIndices = new Set();
- return activeSlots.map((slotObj) => {
-  let hIdx = slotObj.hotelIndex;
+ return Array.from({ length: PROMO_SLOT_COUNT }, (_, slotIndex) => {
+  const slot = slotIndex + 1;
+  const schedule = getPromoSlotSchedule(slotIndex, nowMs);
+  const generation = schedule.generation;
+  const discountPct = 16 + ((slotIndex * 7 + generation * 11) % 25);
+  let hIdx = (slotIndex * 47 + generation * 8) % HOTELS_CATALOG.length;
   while (usedIndices.has(hIdx)) {
    hIdx = (hIdx + 1) % HOTELS_CATALOG.length;
   }
   usedIndices.add(hIdx);
   const hotel = HOTELS_CATALOG[hIdx] || HOTELS_CATALOG[0];
   const oldPrice = Number(hotel.price) || 120;
-  const newPrice = Math.max(25, Math.round(oldPrice * (1 - slotObj.discountPct / 100)));
+  const newPrice = Math.max(25, Math.round(oldPrice * (1 - discountPct / 100)));
 
   return {
-   slot: slotObj.slot,
+   slot,
    hotel,
-   discountPct: slotObj.discountPct,
-   daysLeft: slotObj.daysLeft,
-   expiresAt: PROMO_CYCLE_ANCHOR_MS + cycleIdx * PROMO_CYCLE_DAYS * PROMO_DAY_MS + slotObj.daysLeft * PROMO_DAY_MS,
-   windowLabel: slotObj.windowLabel,
+   discountPct,
+   startsAt: schedule.startsAt,
+   expiresAt: schedule.expiresAt,
+   windowLabel: `${formatPromoDate(schedule.startsAt)} – ${formatPromoDate(schedule.expiresAt)}`,
    oldPrice,
    newPrice,
-   cycleIdx
+   cycleIdx,
+   generation
   };
  });
 }
@@ -581,13 +578,42 @@ function renderPromoCarousel() {
 }
 
 function updatePromoCountdowns(now = Date.now()) {
- document.querySelectorAll("[data-promo-expires-at]").forEach((tag) => {
+ const countdownTags = Array.from(document.querySelectorAll("[data-promo-expires-at]"));
+ if (countdownTags.some((tag) => Number(tag.dataset.promoExpiresAt) <= now)) {
+  refreshPromoDealsIfChanged(now);
+  return;
+ }
+ countdownTags.forEach((tag) => {
   const remainingSeconds = Math.max(0, Math.floor((Number(tag.dataset.promoExpiresAt) - now) / 1000));
   const hours = Math.floor(remainingSeconds / 3600);
   const minutes = Math.floor((remainingSeconds % 3600) / 60);
   const seconds = remainingSeconds % 60;
   tag.textContent = `${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m ${String(seconds).padStart(2, "0")}s`;
  });
+}
+
+function refreshPromoDealsIfChanged(now = Date.now()) {
+ const latestDeals = buildActivePromoDeals(now);
+ const changed = latestDeals.some((deal, index) => {
+  const current = promoDealsData[index];
+  return !current
+   || deal.hotel.id !== current.hotel.id
+   || deal.discountPct !== current.discountPct
+   || deal.expiresAt !== current.expiresAt;
+ });
+ if (!changed) return false;
+
+ renderPromoCarousel();
+ const user = getActiveUser();
+ if (user) {
+  notifyPlatformEvent({
+   id: `hotel-promotion:${user.id}:${getMyanmarDayKey(now)}`,
+   title: "Hotel promotions",
+   message: "New featured hotel offers are available.",
+   sound: "message"
+  });
+ }
+ return true;
 }
 
 function goToPromoSlide(idx) {
@@ -597,20 +623,7 @@ function goToPromoSlide(idx) {
 }
 
 setInterval(() => {
- const latestDeals = buildActivePromoDeals(Date.now());
- const changed = latestDeals.some((d, i) => !promoDealsData[i] || d.hotel.id !== promoDealsData[i].hotel.id || d.discountPct !== promoDealsData[i].discountPct);
- if (changed) {
-  renderPromoCarousel();
-  const user = getActiveUser();
-  if (user) {
-   notifyPlatformEvent({
-    id: `hotel-promotion:${user.id}:${getMyanmarDayKey(Date.now())}`,
-    title: "Hotel promotions",
-    message: "New featured hotel offers are available.",
-    sound: "message"
-   });
-  }
- }
+ refreshPromoDealsIfChanged(Date.now());
 }, 60000);
 ;
 const STORAGE_KEYS = {
