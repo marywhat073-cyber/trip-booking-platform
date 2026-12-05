@@ -11,7 +11,8 @@ const excludedDirectories = new Set([
   "functions",
   "node_modules",
   "scripts",
-  "www"
+  "www",
+  ".vscode"
 ]);
 const rootWebExtensions = new Set([
   ".app",

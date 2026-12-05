@@ -927,7 +927,15 @@
   notificationBaseline = false;
  }
 
- async function persistSnapshot() {
+ let snapshotWriteQueue = Promise.resolve();
+
+ function persistSnapshot() {
+  const write = snapshotWriteQueue.then(() => persistSnapshotNow());
+  snapshotWriteQueue = write.then(() => undefined, () => undefined);
+  return write;
+ }
+
+ async function persistSnapshotNow() {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
   if (!db || !preparedUid || !authUser || syncingRemote) return false;
   if (authUser.uid !== preparedUid) return false;

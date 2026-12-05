@@ -255,9 +255,18 @@ exports.verifyAdminSecondFactor = onCall({
   await attemptRef.remove();
   const auth = getAuth();
   const user = await auth.getUser(uid);
-  await auth.setCustomUserClaims(uid, { ...(user.customClaims || {}), staff: true });
   const expiresAt = Date.now() + ADMIN_SESSION_DURATION_MS;
   await getDatabase().ref(`adminSessions/${uid}`).set(expiresAt);
+  try {
+    await auth.setCustomUserClaims(uid, {
+      ...(user.customClaims || {}),
+      staff: true,
+      staffSessionExpiresAt: expiresAt
+    });
+  } catch (error) {
+    await getDatabase().ref(`adminSessions/${uid}`).remove();
+    throw error;
+  }
   return { verified: true, expiresAt };
 });
 
@@ -280,6 +289,12 @@ exports.endAdminSession = onCall({ secrets: [ADMIN_ALLOWED_EMAIL] }, async (requ
   }
   requireConfiguredStaffEmail(request.auth.token.email);
   await getDatabase().ref(`adminSessions/${request.auth.uid}`).remove();
+  const auth = getAuth();
+  const user = await auth.getUser(request.auth.uid);
+  await auth.setCustomUserClaims(request.auth.uid, {
+    ...(user.customClaims || {}),
+    staffSessionExpiresAt: Date.now()
+  });
   return { ended: true };
 });
 

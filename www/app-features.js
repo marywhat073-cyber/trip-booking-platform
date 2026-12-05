@@ -1571,7 +1571,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const amt = Number(document.getElementById("withdrawAmount")?.value || 0);
   if (user) {
     const activeOrders = Number(user.completedOrders) || 0;
-    if (activeOrders > 0 && activeOrders < 30) {
+    if (activeOrders < 30) {
       const errEl = document.getElementById("withdrawErr") || wModal?.querySelector(".error-text");
       if (errEl) errEl.textContent = `Complete all 30/30 orders before withdrawing (${activeOrders}/30 completed).`;
       return false;
@@ -1631,6 +1631,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const previousUser = JSON.parse(JSON.stringify(user));
   const previousTransactions = JSON.parse(JSON.stringify(list));
+  const previousBalance = Number(user.balance) || 0;
+  let balanceOverrideRecorded = false;
   req.__approvingLock = true;
   try {
    const totalReqAmt = Number(req.originalAmount ?? req.amount) || 0;
@@ -1655,6 +1657,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (curBal < amt) return;
     user.balance = Number((curBal - amt).toFixed(2));
    }
+   if (Number(user.balance) !== previousBalance) {
+    window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, user.balance);
+    balanceOverrideRecorded = true;
+   }
 
    req.originalAmount = totalReqAmt;
    req.approvedAmount = Number((alreadyApproved + amt).toFixed(2));
@@ -1677,6 +1683,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key];
    });
    Object.assign(user, previousUser);
+   if (balanceOverrideRecorded) {
+    window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, previousBalance);
+   }
    window.appState.txRequests = previousTransactions;
    window.saveState?.();
    window.syncAllUI?.();

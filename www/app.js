@@ -6062,10 +6062,10 @@ async function submitWithdraw() {
   return false;
  }
  const activeOrders = Number(user.completedOrders) || 0;
-  if (activeOrders > 0 && activeOrders < 30) {
-    if (errEl) errEl.textContent = `Complete all 30/30 orders before withdrawing (${activeOrders}/30 completed).`;
-    return false;
-  }
+ if (activeOrders < 30) {
+  if (errEl) errEl.textContent = `Complete all 30/30 orders before withdrawing (${activeOrders}/30 completed).`;
+  return false;
+ }
  if (!Number.isFinite(amt) || amt < 1 || amt > (Number(user.balance) || 0)) {
   if (errEl) errEl.textContent = "Invalid or insufficient balance.";
   return false;
