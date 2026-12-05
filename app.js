@@ -601,6 +601,15 @@ setInterval(() => {
  const changed = latestDeals.some((d, i) => !promoDealsData[i] || d.hotel.id !== promoDealsData[i].hotel.id || d.discountPct !== promoDealsData[i].discountPct);
  if (changed) {
   renderPromoCarousel();
+  const user = getActiveUser();
+  if (user) {
+   notifyPlatformEvent({
+    id: `hotel-promotion:${user.id}:${getMyanmarDayKey(Date.now())}`,
+    title: "Hotel promotions",
+    message: "New featured hotel offers are available.",
+    sound: "message"
+   });
+  }
  }
 }, 60000);
 ;
@@ -669,6 +678,8 @@ const I18N = {
  my: {
   app_title: "Trip Booking — Real-Time Platform",
   brand_name: "Trip Booking",
+  notifications_label: "အသိပေးချက်များ",
+  download_app_button: "ဒေါင်းလုဒ်လုပ်ရန် နှိပ်ပါ",
   btn_login: "အကောင့်ဝင်ရန်",
   btn_register: "အကောင့်ဖွင့်ရန်",
   live_badge: "LIVE",
@@ -786,7 +797,6 @@ const I18N = {
   adm_tab_cs: "ဝန်ဆောင်မှု",
   adm_tab_banks: "ဘဏ်အကောင့်များ",
   adm_tab_tiers: "အကျိုးအမြတ် အဆင့်များ ($100–$5,000)",
-  adm_tab_hotels: "ဟိုတယ်များ (489)",
   btn_acc_info: "အကောင့် အချက်အလက်",
   btn_save_all: "အားလုံးသိမ်းမည်",
   adm_search_user_ph: "အမည်၊ ဖုန်း၊ အီးမေးလ် ရှာရန်...",
@@ -805,7 +815,7 @@ const I18N = {
   btn_delete_user: "ဖျက်",
   admin_verified_badge: "အတည်ပြုပြီး",
   admin_user_delete_title: "အကောင့်ကို ဖျက်ရန်",
-  admin_user_delete_confirm: "{name} ၏ အကောင့်၊ ဒေတာနှင့် တင်ထားသောဖိုင်များကို အပြီးဖျက်မည်လား? ပြန်ပြင်၍မရပါ။",
+  admin_user_delete_confirm: "အကောင့်ကို ဖျက်ရန် အတည်ပြုပါ\nအမည်: {name}\nဖုန်း: {phone}\nဒေတာနှင့် တင်ထားသောဖိုင်များကို အပြီးဖျက်မည်ဖြစ်ပြီး ပြန်ပြင်၍မရပါ။",
   admin_user_delete_button: "ဖျက်ရန်",
   admin_user_deleted: "အကောင့်နှင့် ဆက်စပ်ဒေတာကို ဖျက်ပြီးပါပြီ။",
   admin_user_delete_failed: "အကောင့်ကို အပြီးဖျက်၍ မရပါ။",
@@ -816,14 +826,14 @@ const I18N = {
   admin_user_delete_not_confirmed: "Server-side ဖျက်မှုကို အတည်မပြုနိုင်ပါ။ Database၊ uploaded files သို့မဟုတ် Authentication အကောင့်ကို အပြီးဖျက်ပြီးဟု မယူဆပါနှင့်။",
   admin_user_delete_local_only: "အကောင့်ကို ဤစက်ရှိ local platform state မှသာ ဖယ်ရှားထားသည်။ Firebase cloud data၊ uploaded files နှင့် Authentication account ကို မဖျက်ထားပါ။",
   admin_verification_update_failed: "အတည်ပြုမှု အခြေအနေကို သိမ်း၍ မရပါ။",
-  th_user: "အသုံးပြုသူ",
-  th_balance: "လက်ကျန်ငွေ ($)",
+  th_user: "အသုံးပြုသူ / ဖုန်း",
+  th_balance: "Bal ($)",
   th_negative: "အနှုတ် ($)",
-  th_profit_box: "အနှုတ်ဒေါ်လာ ($)",
+  th_profit_box: "Short ($)",
   th_rules: "ဖမ်းထားသော အော်ဒါများ",
-  th_order: "အော်ဒါ",
+  th_order: "Ord",
   th_status: "အခြေအနေ",
-  th_actions: "လုပ်ဆောင်ချက်များ",
+  th_actions: "Act",
   cs_users_heading: "အသုံးပြုသူများ",
   search_short_ph: "ရှာရန်...",
   cs_select_user: "စကားပြောမည့် အသုံးပြုသူကို ရွေးပါ",
@@ -909,6 +919,8 @@ const I18N = {
  en: {
   app_title: "Trip Booking — Real-Time Platform",
   brand_name: "Trip Booking",
+  notifications_label: "Notifications",
+  download_app_button: "Click to download",
   btn_login: "Login",
   btn_register: "Register",
   live_badge: "LIVE",
@@ -1025,7 +1037,6 @@ const I18N = {
   adm_tab_cs: "Customer Service",
   adm_tab_banks: "Bank Accounts",
   adm_tab_tiers: "Profit Tiers ($100–$5,000)",
-  adm_tab_hotels: "Hotels (489)",
   btn_acc_info: "Account Info",
   btn_save_all: "Save All",
   adm_search_user_ph: "Search name, phone, email...",
@@ -1044,7 +1055,7 @@ const I18N = {
   btn_delete_user: "Del",
   admin_verified_badge: "Verified",
   admin_user_delete_title: "Delete account",
-  admin_user_delete_confirm: "Permanently delete {name}'s account, data, and uploaded files? This cannot be undone.",
+  admin_user_delete_confirm: "Confirm account deletion\nName: {name}\nPhone: {phone}\nThe account, data, and uploaded files will be permanently deleted. This cannot be undone.",
   admin_user_delete_button: "Delete",
   admin_user_deleted: "The account and its related data were deleted.",
   admin_user_delete_failed: "The account could not be completely deleted.",
@@ -1055,14 +1066,14 @@ const I18N = {
   admin_user_delete_not_confirmed: "The server could not confirm deletion. Do not assume the database records, uploaded files, or Authentication account were fully deleted.",
   admin_user_delete_local_only: "The account was removed from this device's local platform state only. Firebase cloud data, uploaded files, and the Authentication account were not deleted.",
   admin_verification_update_failed: "Could not save the verification status.",
-  th_user: "User",
-  th_balance: "Balance ($)",
+  th_user: "User / Phone",
+  th_balance: "Bal ($)",
   th_negative: "Negative ($)",
-  th_profit_box: "Shortfall ($)",
+  th_profit_box: "Short ($)",
   th_rules: "Catch Rules",
-  th_order: "Order",
+  th_order: "Ord",
   th_status: "Status",
-  th_actions: "Actions",
+  th_actions: "Act",
   cs_users_heading: "Users",
   search_short_ph: "Search...",
   cs_select_user: "Select a user to chat",
@@ -1148,6 +1159,8 @@ const I18N = {
  th: {
   app_title: "Trip Booking — Real-Time Platform",
   brand_name: "Trip Booking",
+  notifications_label: "การแจ้งเตือน",
+  download_app_button: "คลิกเพื่อดาวน์โหลด",
   btn_login: "เข้าสู่ระบบ",
   btn_register: "สมัครสมาชิก",
   auth_remember_credentials: "จดจำหมายเลขโทรศัพท์บนอุปกรณ์นี้",
@@ -1189,12 +1202,13 @@ const I18N = {
   booking_lucky_status: "คำสั่งซื้อพิเศษ",
   booking_lucky_order: "คำสั่งซื้อพิเศษ",
   admin_booking_rest: "เริ่มรอบการจองใหม่",
-  adm_tab_hotels: "โรงแรม (489)",
   adm_hotels_title: "รายชื่อโรงแรม (ยุโรปและเอเชีย · 489 แห่ง)"
  },
  zh: {
   app_title: "Trip Booking — Real-Time Platform",
   brand_name: "Trip Booking",
+  notifications_label: "通知",
+  download_app_button: "点击下载",
   btn_login: "登录",
   btn_register: "注册",
   live_badge: "LIVE",
@@ -1222,7 +1236,6 @@ const I18N = {
   nav_history: "历史",
   nav_account: "我的",
   nav_finance: "金融趋势",
-  adm_tab_hotels: "酒店 (489)",
   adm_hotels_title: "酒店目录（欧洲与亚洲 · 共489家）"
  }
 };
@@ -2259,17 +2272,34 @@ function showPlatformToast(title, message, onClick) {
 }
 
 function notifyPlatformEvent({ id = "", title, message, sound = "message", vibrate = false, onClick } = {}) {
+ const notificationId = id || makePlatformEventId("NOTIFICATION");
  if (id) {
   const storageKey = "tb_seen_notifications_v1";
   let seen = [];
   try {
    seen = JSON.parse(localStorage.getItem(storageKey) || "[]");
-   if (seen.includes(id)) return;
-   seen.push(id);
+   if (seen.includes(notificationId)) return;
+   seen.push(notificationId);
    localStorage.setItem(storageKey, JSON.stringify(seen.slice(-200)));
   } catch (error) {
    console.warn("Notification history could not be saved:", error);
   }
+ }
+ const user = getActiveUser();
+ if (user) {
+  user.notificationInbox = Array.isArray(user.notificationInbox) ? user.notificationInbox : [];
+  if (!user.notificationInbox.some((item) => item?.id === notificationId)) {
+   user.notificationInbox.unshift({
+    id: notificationId,
+    title: String(title || "Trip Booking"),
+    message: String(message || ""),
+    createdAt: Date.now(),
+    readAt: 0
+   });
+   user.notificationInbox = user.notificationInbox.slice(0, 100);
+   saveState();
+  }
+  renderNotificationCenter();
  }
  showPlatformToast(title || "Trip Booking", message || "", onClick);
  playPlatformSound(sound, vibrate === true ? [40, 35, 40] : vibrate || 20);
@@ -2282,6 +2312,58 @@ function notifyPlatformEvent({ id = "", title, message, sound = "message", vibra
  }
 }
 window.notifyPlatformEvent = notifyPlatformEvent;
+
+function renderNotificationCenter() {
+ const user = getActiveUser();
+ const inbox = Array.isArray(user?.notificationInbox) ? user.notificationInbox : [];
+ const unreadCount = inbox.reduce((count, item) => count + (item?.readAt ? 0 : 1), 0);
+ const badge = document.getElementById("notificationUnreadBadge");
+ const list = document.getElementById("notificationList");
+ if (badge) {
+  badge.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+  badge.classList.toggle("hidden", unreadCount === 0);
+ }
+ if (!list) return;
+ list.replaceChildren();
+ if (!inbox.length) {
+  const empty = document.createElement("div");
+  empty.className = "notification-empty";
+  empty.textContent = "No notifications yet.";
+  list.appendChild(empty);
+  return;
+ }
+ inbox.forEach((item) => {
+  const entry = document.createElement("article");
+  entry.className = `notification-list-item${item.readAt ? "" : " is-unread"}`;
+  const heading = document.createElement("strong");
+  heading.textContent = String(item.title || "Trip Booking");
+  const detail = document.createElement("span");
+  detail.textContent = String(item.message || "");
+  entry.append(heading, detail);
+  list.appendChild(entry);
+ });
+}
+window.renderNotificationCenter = renderNotificationCenter;
+
+function toggleNotificationCenter() {
+ const panel = document.getElementById("notificationPanel");
+ const button = document.getElementById("notificationBell");
+ if (!panel || !button) return;
+ const opening = panel.classList.contains("hidden");
+ panel.classList.toggle("hidden", !opening);
+ button.setAttribute("aria-expanded", String(opening));
+ if (!opening) return;
+ const user = getActiveUser();
+ if (user && Array.isArray(user.notificationInbox)) {
+  const readAt = Date.now();
+  user.notificationInbox.forEach((item) => {
+   if (!item.readAt) item.readAt = readAt;
+  });
+  saveState();
+ }
+ renderNotificationCenter();
+}
+window.toggleNotificationCenter = toggleNotificationCenter;
 
 function notifyAdminUserAction(user, event = {}) {
  if (!isAdminLoggedIn || !user?.id || !event.id) return;
@@ -2444,39 +2526,22 @@ function getMyanmarDayKey(timestamp) {
  return localDate.toISOString().slice(0, 10);
 }
 
-function getMyanmarDayStart(timestamp) {
- const localDate = new Date(timestamp + MYANMAR_TIME_OFFSET_MS);
- return Date.UTC(localDate.getUTCFullYear(), localDate.getUTCMonth(), localDate.getUTCDate()) - MYANMAR_TIME_OFFSET_MS;
-}
-
-function getMyanmarDayStartFromKey(dayKey) {
- const timestamp = Date.parse(`${dayKey}T00:00:00.000Z`);
- return Number.isFinite(timestamp) ? timestamp - MYANMAR_TIME_OFFSET_MS : NaN;
-}
-
 function getCheckinDayState(user, now = Date.now()) {
  const checkin = user?.demoCheckin && typeof user.demoCheckin === "object" ? user.demoCheckin : {};
  const todayKey = getMyanmarDayKey(now);
  const lastClaimAt = Number(checkin.lastClaimAt) || 0;
- const lastClaimDayKey = String(checkin.lastClaimDayKey || (lastClaimAt ? getMyanmarDayKey(lastClaimAt) : ""));
- const lastDayStart = getMyanmarDayStartFromKey(lastClaimDayKey);
- const dayDifference = Number.isFinite(lastDayStart)
-  ? Math.round((getMyanmarDayStart(now) - lastDayStart) / CHECKIN_DAY_MS)
-  : null;
- const claimedToday = lastClaimDayKey === todayKey;
- const savedStreakDay = Math.min(7, Math.max(0, Number(checkin.streakDay) || 0));
- const streakDay = dayDifference === 0 || dayDifference === 1 ? savedStreakDay : 0;
- const nextDay = claimedToday
-  ? Math.max(1, streakDay)
-  : streakDay >= 7 ? 1 : (streakDay % 7) + 1;
- const nextMidnight = getMyanmarDayStart(now) + CHECKIN_DAY_MS;
+ const legacyClaimedDays = Math.min(7, Math.max(0, Number(checkin.streakDay) || 0));
+ const claimedDays = Math.min(7, Math.max(0, Number(checkin.claimedDays ?? legacyClaimedDays) || 0));
+ const millisecondsToNextClaim = lastClaimAt
+  ? Math.max(0, lastClaimAt + CHECKIN_DAY_MS - now)
+  : 0;
  return {
   todayKey,
-  claimedToday,
-  claimedThroughDay: claimedToday || streakDay < 7 ? streakDay : 0,
-  nextDay,
-  canClaim: !claimedToday,
-  millisecondsToMidnight: Math.max(0, nextMidnight - now)
+  claimedDays,
+  claimedThroughDay: claimedDays,
+  nextDay: Math.min(7, claimedDays + 1),
+  canClaim: claimedDays < 7 && millisecondsToNextClaim === 0,
+  millisecondsToNextClaim
  };
 }
 
@@ -2501,14 +2566,24 @@ function updateProfileRewardUI(user) {
  const vipBadge = document.getElementById("vipLevelBadge");
  const vipProgressLabel = document.getElementById("vipProgressLabel");
  const vipProgressBar = document.getElementById("vipProgressBar");
+ const rewardCard = document.getElementById("checkinRewardCard");
  const credits = Math.max(0, Number(user.demoRewardCredits) || 0);
  const tier = getVipTierInfo(getApprovedDepositTotal(user.id));
 
+ if (checkinState.canClaim && checkinState.claimedDays > 0) {
+  notifyPlatformEvent({
+   id: `daily-bonus-ready:${user.id}:${checkinState.claimedDays}`,
+   title: "Daily bonus available",
+   message: `Day ${checkinState.nextDay} is ready to claim.`,
+   sound: "reward"
+  });
+ }
  if (dayLabel) dayLabel.textContent = t("checkin_day").replace("{day}", String(checkinState.nextDay));
  if (nextLabel) {
   if (checkinState.canClaim) nextLabel.textContent = t("checkin_claim_amount").replace("{amount}", CHECKIN_REWARDS[checkinState.nextDay - 1].toFixed(2));
-  else nextLabel.textContent = t("checkin_cooldown").replace("{time}", formatCountdownHms(checkinState.millisecondsToMidnight));
+  else nextLabel.textContent = t("checkin_cooldown").replace("{time}", formatCountdownHms(checkinState.millisecondsToNextClaim));
  }
+ if (rewardCard) rewardCard.classList.toggle("hidden", checkinState.claimedDays >= CHECKIN_REWARDS.length);
  if (claimButton) {
   claimButton.disabled = !checkinState.canClaim;
   claimButton.classList.toggle("is-claimed", !checkinState.canClaim);
@@ -2545,7 +2620,12 @@ function claimCheckinReward() {
  }
  const streakDay = checkinState.nextDay;
  const amount = CHECKIN_REWARDS[streakDay - 1];
- user.demoCheckin = { lastClaimAt: now, lastClaimDayKey: checkinState.todayKey, streakDay };
+ user.demoCheckin = {
+  lastClaimAt: now,
+  lastClaimDayKey: checkinState.todayKey,
+  streakDay,
+  claimedDays: checkinState.claimedDays + 1
+ };
  user.demoRewardCredits = Number(((Number(user.demoRewardCredits) || 0) + amount).toFixed(2));
  user.demoRewardHistory = Array.isArray(user.demoRewardHistory) ? user.demoRewardHistory : [];
  user.demoRewardHistory.unshift({ id: `CHECKIN-${now}`, type: "checkin", amount, createdAt: now });
@@ -4255,6 +4335,14 @@ async function setFirebaseUserSession(
   writeLocalStorageItem(STORAGE_KEYS.session, user.id);
   appState.messages[user.id] = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
   saveState();
+  if (recordLogin) {
+   notifyPlatformEvent({
+    id: `account-login:${firebaseUser.uid}:${Date.now()}`,
+    title: "Account login",
+    message: "Your account was signed in.",
+    sound: "login"
+   });
+  }
   if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
    window.TB_CONNECT_SCOPED_USER(firebaseUser);
   }
@@ -4280,6 +4368,14 @@ async function setFirebaseUserSession(
   }];
  }
  saveState();
+ if (recordLogin) {
+  notifyPlatformEvent({
+   id: `account-login:${firebaseUser.uid}:${Date.now()}`,
+   title: "Account login",
+   message: "Your account was signed in.",
+   sound: "login"
+  });
+ }
  if (typeof window.TB_CONNECT_SCOPED_USER === "function") {
   window.TB_CONNECT_SCOPED_USER(firebaseUser);
  }
@@ -4372,6 +4468,12 @@ async function registerUser() {
   appState.users.push(user);
   saveState();
   await setFirebaseUserSession(credential.user, false, true, phone);
+  notifyPlatformEvent({
+   id: `account-registration:${credential.user.uid}`,
+   title: "Account registration",
+   message: "Your account was registered successfully.",
+   sound: "register"
+  });
   let referralBonusCredited = false;
   if (inviteCode) {
    try {
@@ -4977,11 +5079,15 @@ function getBookingEligibilityMessageKey(user, hotel) {
   if ((Number(user.negativeAmount) || 0) > 0) {
     return "booking_start_negative";
   }
-  if (!(Number(user.bookingCapital) >= 100) && balance < 100) return "booking_start_min_capital";
   if (!Number.isFinite(balance) || balance <= 0) return "booking_start_zero";
-  const amount = Number(hotel?.price) || 0;
-  if (balance < amount) return "booking_start_insufficient";
+  const requiredAmount = Math.max(Number(hotel?.price) || 0, Number(user.bookingCapital) >= 100 ? 0 : 100);
+  if (balance < requiredAmount) return "booking_start_insufficient";
   return "";
+}
+
+function getBookingRemainingAmount(user, hotel) {
+  const requiredAmount = Math.max(Number(hotel?.price) || 0, Number(user?.bookingCapital) >= 100 ? 0 : 100);
+  return Math.max(0, requiredAmount - Math.max(0, Number(user?.balance) || 0));
 }
 
 function persistBookingCycleState() {
@@ -5291,10 +5397,9 @@ function syncBookingCycleUI() {
   if (eligibilityMsg) {
     eligibilityMsg.style.display = eligibilityKey ? "block" : "none";
     eligibilityMsg.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
-      ? formatBookingMessage(eligibilityKey, {
-        amount: formatMoney(hotel?.price),
-        balance: formatMoney(user?.balance)
-      })
+      ? eligibilityKey === "booking_start_zero"
+        ? t(eligibilityKey)
+        : formatBookingMessage(eligibilityKey, { amount: formatMoney(getBookingRemainingAmount(user, hotel)) })
       : eligibilityKey ? t(eligibilityKey) : "";
   }
   document.getElementById("bookingCenterDepositBtn")?.remove();
@@ -5547,11 +5652,10 @@ async function submitCenterOrder() {
  const eligibilityKey = getBookingEligibilityMessageKey(user, draft.hotel);
  if (eligibilityKey) {
   if (errEl) {
-   errEl.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
-    ? formatBookingMessage(eligibilityKey, {
-      amount: formatMoney(draft.amount),
-      balance: formatMoney(user.balance)
-    })
+   errEl.textContent = eligibilityKey === "booking_start_zero"
+    ? t(eligibilityKey)
+    : eligibilityKey === "booking_start_insufficient"
+     ? formatBookingMessage(eligibilityKey, { amount: formatMoney(getBookingRemainingAmount(user, draft.hotel)) })
     : t(eligibilityKey);
   }
   syncBookingCycleUI();
@@ -5571,7 +5675,6 @@ async function submitCenterOrder() {
  updateBookingReviewValidation();
  syncBookingCycleUI();
 
- await new Promise((resolve) => setTimeout(resolve, 900));
  const availableBalance = Number(user.balance) || 0;
  if (availableBalance < draft.amount || (Number(user.negativeAmount) || 0) > 0) {
   bookingSubmissionInProgress = false;
@@ -5584,11 +5687,10 @@ async function submitCenterOrder() {
   });
   if (errEl) {
    const eligibilityKey = getBookingEligibilityMessageKey(user, draft.hotel);
-   errEl.textContent = ["booking_start_insufficient", "booking_start_zero"].includes(eligibilityKey)
-    ? formatBookingMessage(eligibilityKey, {
-      amount: formatMoney(draft.amount),
-      balance: formatMoney(user.balance)
-     })
+   errEl.textContent = eligibilityKey === "booking_start_zero"
+    ? t(eligibilityKey)
+    : eligibilityKey === "booking_start_insufficient"
+     ? formatBookingMessage(eligibilityKey, { amount: formatMoney(getBookingRemainingAmount(user, draft.hotel)) })
     : t(eligibilityKey || "booking_start_negative");
   }
   syncBookingCycleUI();
@@ -5844,8 +5946,9 @@ function submitDeposit() {
  }
 
  appState.txRequests = appState.txRequests || [];
+ const requestId = "TX-" + Date.now().toString(36).toUpperCase();
  appState.txRequests.unshift({
-  id: "TX-" + Date.now().toString(36).toUpperCase(),
+  id: requestId,
   userId: user.id,
   userName: user.name,
   type: "deposit",
@@ -5864,6 +5967,12 @@ function submitDeposit() {
 
  if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
  syncAllUI();
+ notifyPlatformEvent({
+  id: `transaction-request:${requestId}`,
+  title: "Deposit request",
+  message: `${formatMoney(amt)} deposit request submitted for review.`,
+  sound: "deposit"
+ });
  showCenterRoundedAlert("Deposit Request Submitted", `${formatMoney(amt)} deposit request is pending approval.`);
  return true;
 }
@@ -5909,8 +6018,9 @@ async function submitWithdraw() {
  }
 
  appState.txRequests = appState.txRequests || [];
+ const requestId = "TX-" + Date.now().toString(36).toUpperCase();
  appState.txRequests.unshift({
-  id: "TX-" + Date.now().toString(36).toUpperCase(),
+  id: requestId,
   userId: user.id,
   userName: user.name,
   type: "withdraw",
@@ -5930,6 +6040,12 @@ async function submitWithdraw() {
  if (!window.__TB_SUPPRESS_TRANSACTION_SAVE__) saveState();
  closeModal("withdrawModal");
  syncAllUI();
+ notifyPlatformEvent({
+  id: `transaction-request:${requestId}`,
+  title: "Withdrawal request",
+  message: `${formatMoney(amt)} withdrawal request submitted for review.`,
+  sound: "withdraw"
+ });
  showCenterRoundedAlert("Withdrawal Submitted", `${formatMoney(amt)} withdrawal request recorded.`);
  return true;
 }
@@ -6940,7 +7056,7 @@ async function logoutAdmin() {
 }
 
 function switchAdminTab(tabName) {
- const tabs = ["users", "control", "cs", "banks", "tiers", "transactions", "hotels"];
+ const tabs = ["users", "control", "cs", "banks", "tiers", "transactions"];
  tabs.forEach((k) => {
   const cap = k.charAt(0).toUpperCase() + k.slice(1);
   document.getElementById(`adminTab${cap}`)?.classList.toggle("btn-primary", k === tabName);
@@ -6953,7 +7069,6 @@ function switchAdminTab(tabName) {
  if (tabName === "banks") renderAdminBanksTab();
  if (tabName === "tiers") renderProfitTiersTable();
  if (tabName === "transactions") renderAdminTransactions();
- if (tabName === "hotels") renderAdminHotels();
 }
 
 function exitAdminControl() {
@@ -7052,7 +7167,8 @@ async function decideAdminTransaction(transactionId, decision) {
   });
   if (saveState() === false) throw new Error(t("booking_save_failed"));
   syncAllUI();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+  if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
   showPlatformToast(t(`history_status_${decision}`), `${t(`history_type_${request.type}`)} · ${formatMoney(amount)}`);
  } catch (error) {
   Object.keys(user).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key]; });
@@ -7349,13 +7465,50 @@ async function handleReeschAdmin() {
  }
 }
 
-function saveAllAdminChanges() {
-  saveState();
-  if (typeof adminResetBookingCycle === "function") {
-    adminResetBookingCycle();
+async function saveAllAdminChanges() {
+ if (!isAdminLoggedIn) return;
+ const snapshot = JSON.parse(JSON.stringify(appState.users || []));
+ const updates = [];
+ for (const user of appState.users || []) {
+  const balanceInput = document.getElementById(`admBal_${user.id}`);
+  const shortInput = document.getElementById(`admBox_${user.id}`);
+  if (!balanceInput || !shortInput) continue;
+  const balance = Number(balanceInput.value);
+  const short = Number(shortInput.value);
+  if (!Number.isFinite(balance) || !Number.isFinite(short) || balance < 0 || short < 0) {
+   showCenterRoundedAlert("Invalid account values", "Balance and shortfall must be non-negative numbers.", true);
+   return;
   }
-  renderAdminAll();
-  showCenterRoundedAlert("Saved", "All changes saved.");
+  updates.push({ user, balance, short });
+ }
+ updates.forEach(({ user, balance, short }) => {
+  user.balance = Number(balance.toFixed(2));
+  user.negativeAmount = Number(short.toFixed(2));
+  if (user.pendingLuckyOrder) {
+   user.pendingLuckyOrder.negAmount = user.negativeAmount;
+   updatePendingOrderShortfallRecord(user, user.pendingLuckyOrder);
+  }
+ });
+ if (saveState() === false) {
+  appState.users = snapshot;
+  showCenterRoundedAlert("Save failed", t("booking_save_failed"), true);
+  return;
+ }
+ syncAllUI();
+ showPlatformToast("Saving", "Synchronizing account changes.");
+ try {
+  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+  if (typeof flush === "function" && await flush() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
+  showPlatformToast("Saved", "All account changes were synchronized.");
+ } catch (error) {
+  appState.users = snapshot;
+  saveState();
+  syncAllUI();
+  if (handleAdminPermissionDenied(error)) return;
+  showCenterRoundedAlert("Save failed", error?.message || t("booking_save_failed"), true);
+ }
 }
 function renderAdminStats() {
  const totalEl = document.getElementById("statTotalUsers");
@@ -7426,7 +7579,7 @@ function renderAdminUsers() {
  if (verificationFilter === "unverified") users = users.filter((u) => !isUserVerified(u));
 
  if (!users.length) {
-  tbody.innerHTML = `<tr><td colspan="6" class="muted" style="text-align:center">No matching users.</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center">No matching users.</td></tr>`;
   return;
  }
 
@@ -7437,7 +7590,9 @@ function renderAdminUsers() {
     <td>
      <strong>${escapeHtml(u.name)}</strong>
      ${verified ? `<span class="status-pill admin-verified-pill">${escapeHtml(t("admin_verified_badge"))}</span>` : ""}<br/>
-     <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span><br/>
+     <span class="small muted">${escapeHtml(u.phone || u.email || "")}</span>
+     <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
+     ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
     </td>
     <td><input id="admBal_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.balance || 0).toFixed(2)}" /></td>
     <td><input id="admBox_${u.id}" type="number" step="0.01" class="mini-input" value="${Number(u.negativeAmount || 0).toFixed(2)}" /></td>
@@ -7446,16 +7601,17 @@ function renderAdminUsers() {
      <div class="admin-booking-progress"><span style="width:${(Math.min(30, Math.max(0, Number(u.completedOrders) || 0)) / 30) * 100}%"></span></div>
     </td>
     <td>
-     <span class="status-pill ${u.online ? "pill-online" : "pill-offline"}">${u.online ? "Online" : "Offline"}</span>
-     ${u.banned ? `<span class="status-pill pill-warn">Banned</span>` : ""}
-    </td>
-    <td>
      <div class="admin-user-actions">
       <button type="button" class="btn btn-primary btn-xs" onclick="adminSaveUserRow('${u.id}')">Save</button>
-      <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
-      <button type="button" class="btn btn-success btn-xs" onclick="adminSetUserVerified('${u.id}', true)">${escapeHtml(t("btn_verify_user"))}</button>
-      <button type="button" class="btn btn-warning btn-xs" onclick="adminSetUserVerified('${u.id}', false)">${escapeHtml(t("btn_revoke_verification"))}</button>
-      <button type="button" class="btn btn-danger btn-xs" onclick="adminDeleteUser('${u.id}')">${escapeHtml(t("btn_delete_user"))}</button>
+      <details class="admin-user-menu">
+       <summary class="btn btn-secondary btn-xs" aria-label="More account actions">More</summary>
+       <div class="admin-user-menu-items">
+        <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
+        <button type="button" class="btn btn-success btn-xs" onclick="adminSetUserVerified('${u.id}', true)">${escapeHtml(t("btn_verify_user"))}</button>
+        <button type="button" class="btn btn-warning btn-xs" onclick="adminSetUserVerified('${u.id}', false)">${escapeHtml(t("btn_revoke_verification"))}</button>
+        <button type="button" class="btn btn-danger btn-xs" onclick="adminDeleteUser('${u.id}')">${escapeHtml(t("btn_delete_user"))}</button>
+       </div>
+      </details>
      </div>
     </td>
    </tr>
@@ -7464,6 +7620,7 @@ function renderAdminUsers() {
 }
 
 async function adminSaveUserRow(userId) {
+ if (!isAdminLoggedIn) return;
  const u = appState.users.find((x) => x.id === userId);
  if (!u) return;
  const bal = Number(document.getElementById(`admBal_${userId}`)?.value);
@@ -7481,9 +7638,11 @@ async function adminSaveUserRow(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
   syncAllUI();
   renderAdminControl();
+  showPlatformToast("Saving", `Synchronizing ${u.name}.`);
+  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+  if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
   showPlatformToast("Saved", `Updated ${u.name}.`);
  } catch (error) {
   Object.keys(u).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete u[key]; });
@@ -7512,9 +7671,12 @@ async function adminSetUserVerified(userId, verified) {
  try {
   if (saveState() === false) throw new Error(t("admin_verification_update_failed"));
   syncAllUI();
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
+  showPlatformToast("Saving", `Synchronizing verification for ${user.name}.`);
+  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+  if (typeof flush === "function" && await flush() !== true) {
+   throw new Error(t("admin_verification_update_failed"));
   }
+  showPlatformToast("Saved", `Updated verification for ${user.name}.`);
  } catch (error) {
   Object.keys(previous).forEach((key) => {
    if (Object.prototype.hasOwnProperty.call(previous, key)) {
@@ -7578,7 +7740,9 @@ async function adminDeleteUser(userId) {
  const confirmed = await showPlatformDialog({
   type: "confirm",
   title: t("admin_user_delete_title"),
-  message: t("admin_user_delete_confirm").replace("{name}", () => String(user.name || user.accountId || user.id)),
+  message: t("admin_user_delete_confirm")
+   .replace("{name}", String(user.name || user.accountId || user.id))
+   .replace("{phone}", String(user.phone || "Not provided")),
   confirmLabel: t("admin_user_delete_button"),
   variant: "danger"
  });
@@ -7765,10 +7929,13 @@ async function adminToggleBanUser(userId) {
  }
  try {
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
   syncAllUI();
+  showPlatformToast("Saving", `Synchronizing ${u.name}.`);
+  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+  if (typeof flush === "function" && await flush() !== true) {
+   throw new Error(t("booking_save_failed"));
+  }
+  showPlatformToast("Saved", `Updated ${u.name}.`);
  } catch (error) {
   Object.assign(u, previous);
   saveState();
@@ -8899,6 +9066,7 @@ function syncAllUI() {
  drawFxChart();
  renderActivityTicker();
  syncUserUI();
+ renderNotificationCenter();
  renderDemoMarket();
  syncAdminVisibility();
  syncBookingCycleUI();

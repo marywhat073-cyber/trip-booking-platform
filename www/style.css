@@ -67,6 +67,29 @@ body {
 }
 .brand .logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.notification-wrap { position: relative; flex: 0 0 auto; }
+.notification-bell { position: relative; width: 38px; height: 36px; padding: 7px; }
+.notification-bell svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.notification-unread-badge {
+ position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px;
+ border: 2px solid var(--fb-card); border-radius: 999px; background: #e53935; color: #fff;
+ font-size: 10px; font-weight: 800; line-height: 13px; text-align: center;
+}
+.notification-panel {
+ position: absolute; z-index: 10000; top: calc(100% + 8px); right: 0;
+ width: min(360px, calc(100vw - 24px)); max-height: min(420px, 70vh); overflow: hidden;
+ border: 1px solid var(--fb-border); border-radius: 12px; background: var(--fb-card);
+ color: var(--fb-text); box-shadow: var(--fb-shadow);
+}
+.notification-panel-heading { padding: 12px 14px; border-bottom: 1px solid var(--fb-border); font-weight: 800; }
+.notification-list { max-height: min(360px, calc(70vh - 48px)); overflow-y: auto; }
+.notification-list-item { padding: 11px 14px; border-bottom: 1px solid var(--fb-border); }
+.notification-list-item:last-child { border-bottom: 0; }
+.notification-list-item.is-unread { background: rgba(37, 99, 235, 0.08); }
+.admin-user-menu-items button { width: 100%; }
+.notification-list-item strong { display: block; margin-bottom: 3px; }
+.notification-list-item span { display: block; color: var(--fb-muted); font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.notification-empty { padding: 16px 14px; color: var(--fb-muted); font-size: 13px; }
 
 .lang-select, .filter-select {
  padding: 7px 10px; border-radius: 8px; border: 1px solid var(--fb-border);
@@ -566,6 +589,10 @@ body {
 
 .admin-user-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .admin-user-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.admin-user-menu { position: relative; }
+.admin-user-menu > summary { list-style: none; cursor: pointer; }
+.admin-user-menu > summary::-webkit-details-marker { display: none; }
+.admin-user-menu-items { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; display: grid; gap: 5px; min-width: 150px; padding: 7px; border: 1px solid var(--fb-border); border-radius: 9px; background: var(--fb-card); box-shadow: var(--fb-shadow); }
 .admin-verified-pill {
  border: 1px solid rgba(22, 135, 255, 0.4);
  background: rgba(22, 135, 255, 0.12);

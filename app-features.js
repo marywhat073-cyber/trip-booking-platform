@@ -27,12 +27,7 @@
    txBtn.innerHTML = 'ငွေသွင်း/ထုတ် <span id="adminTxPendingBadge" class="count-badge hidden">0</span>';
    txBtn.onclick = () => switchExtAdminTab("tx");
 
-   const hotelsBtn = document.getElementById("adminTabHotels");
-   if (hotelsBtn && hotelsBtn.parentElement === tabsContainer) {
-    tabsContainer.insertBefore(txBtn, hotelsBtn);
-   } else {
-    tabsContainer.appendChild(txBtn);
-   }
+   tabsContainer.appendChild(txBtn);
   }
 
   const adminPanel = document.getElementById("adminUsersTab")?.parentElement;
@@ -87,7 +82,7 @@
     origSwitch(tabName);
    }
    if (tabName === "tx") {
-    ["users", "cs", "banks", "tiers", "hotels"].forEach((k) => {
+    ["users", "cs", "banks", "tiers"].forEach((k) => {
      const cap = k.charAt(0).toUpperCase() + k.slice(1);
      document.getElementById(`adminTab${cap}`)?.classList.remove("btn-primary");
      document.getElementById(`adminTab${cap}`)?.classList.add("btn-secondary");
@@ -264,6 +259,7 @@ window.approveTxRequest = async function (reqId) {
 };
 
  window.rejectTxRequest = async function (reqId) {
+ if (!isAdminLoggedIn) return;
   const req = (appState.txRequests || []).find((x) => x.id === reqId);
  if (!req || !["pending", "partial"].includes(req.status)) return;
   const okReject = await window.confirm(`ဤတောင်းဆိုချက်ကို ငြင်းပယ်မှာ သေချာပါသလား?\nပမာဏ: ${formatMoney(req.amount)}`, {
@@ -273,6 +269,8 @@ window.approveTxRequest = async function (reqId) {
   });
 if (!okReject || !["pending", "partial"].includes(req.status)) return;
   const user = appState.users.find((u) => u.id === req.userId);
+  const previousRequest = JSON.parse(JSON.stringify(req));
+  const previousUser = user ? JSON.parse(JSON.stringify(user)) : null;
   if (user) {
   user.history = user.history || [];
   user.history.unshift({
@@ -284,10 +282,20 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
 
   req.status = "rejected";
   req.decidedAt = nowTimeStr();
-  saveState();
-  syncAllUI();
-  renderAdminTxRequests();
-  showCenterRoundedAlert("ငြင်းပယ်ပြီးပါပြီ", `${req.type === "deposit" ? "ငွေသွင်း" : "ငွေထုတ်"} တောင်းဆိုချက်ကို ငြင်းပယ်လိုက်ပါသည်။`, true);
+  try {
+   if (saveState() === false) throw new Error(t("booking_save_failed"));
+   syncAllUI();
+   renderAdminTxRequests();
+   const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+   if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
+   showCenterRoundedAlert("ငြင်းပယ်ပြီးပါပြီ", `${req.type === "deposit" ? "ငွေသွင်း" : "ငွေထုတ်"} တောင်းဆိုချက်ကို ငြင်းပယ်လိုက်ပါသည်။`, true);
+  } catch (error) {
+   Object.assign(req, previousRequest);
+   if (user && previousUser) Object.assign(user, previousUser);
+   saveState();
+   syncAllUI();
+   showCenterRoundedAlert("Transaction update failed", error?.message || t("booking_save_failed"), true);
+  }
  };
 
  window.submitDeposit = function () {
@@ -310,8 +318,9 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
   }
 
   appState.txRequests = appState.txRequests || [];
+  const requestId = "TX-" + Date.now().toString(36).toUpperCase();
   appState.txRequests.unshift({
-   id: "TX-" + Date.now().toString(36).toUpperCase(),
+   id: requestId,
    userId: user.id,
    userName: user.name,
    type: "deposit",
@@ -334,6 +343,12 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
   closeModal("depositModal");
   syncAllUI();
   renderAdminTxRequests();
+  window.notifyPlatformEvent?.({
+   id: `transaction-request:${requestId}`,
+   title: "Deposit request",
+   message: `${formatMoney(amt)} deposit request submitted for review.`,
+   sound: "deposit"
+  });
   showCenterRoundedAlert("တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေသွင်းတောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်။`);
   window.playPlatformFeedback?.("deposit", [40, 35, 40]);
   return true;
@@ -363,8 +378,9 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
   }
 
   appState.txRequests = appState.txRequests || [];
+  const requestId = "TX-" + Date.now().toString(36).toUpperCase();
   appState.txRequests.unshift({
-   id: "TX-" + Date.now().toString(36).toUpperCase(),
+   id: requestId,
    userId: user.id,
    userName: user.name,
    type: "withdraw",
@@ -387,6 +403,12 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
   closeModal("withdrawModal");
   syncAllUI();
   renderAdminTxRequests();
+  window.notifyPlatformEvent?.({
+   id: `transaction-request:${requestId}`,
+   title: "Withdrawal request",
+   message: `${formatMoney(amt)} withdrawal request submitted for review.`,
+   sound: "withdraw"
+  });
   showCenterRoundedAlert("ငွေထုတ်တောင်းဆိုချက် ပို့ပြီးပါပြီ", `${formatMoney(amt)} ငွေထုတ်တောင်းဆိုချက်ကို ဝန်ဆောင်မှုအဖွဲ့ အတည်ပြုမှ အကောင့်ထဲမှ ဖြတ်ယူပါမည်။`);
   window.playPlatformFeedback?.("withdraw", [45, 35, 45]);
   return true;
@@ -1592,6 +1614,7 @@ document.addEventListener("DOMContentLoaded", () => {
  };
 
  window.approveTxRequest = async function (reqId) {
+  if (!isAdminLoggedIn) return;
   const list = Array.isArray(window.appState?.txRequests) ? window.appState.txRequests : [];
   const req = list.find((x) => x.id === reqId);
   if (!req) return;
@@ -1606,6 +1629,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const user = (window.appState?.users || []).find((u) => u.id === req.userId);
   if (!user) return;
 
+  const previousUser = JSON.parse(JSON.stringify(user));
+  const previousTransactions = JSON.parse(JSON.stringify(list));
   req.__approvingLock = true;
   try {
    const totalReqAmt = Number(req.originalAmount ?? req.amount) || 0;
@@ -1640,9 +1665,24 @@ document.addEventListener("DOMContentLoaded", () => {
    req.__approvingLock = false;
 
    syncUserTxStatusByBalance(user);
-   if (typeof window.saveState === "function") window.saveState();
+   if (typeof window.saveState !== "function" || window.saveState() === false) {
+    throw new Error(t("booking_save_failed"));
+   }
    if (typeof window.syncAllUI === "function") window.syncAllUI();
    renderDedicatedHistoryPage();
+   window.showPlatformToast?.("Saving", `Synchronizing ${req.type} approval.`);
+   const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+   if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
+   window.showPlatformToast?.("Saved", `${req.type === "withdraw" ? "Withdrawal" : "Deposit"} · ${safeMoney(amt)}`);
+  } catch (error) {
+   Object.keys(user).forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key];
+   });
+   Object.assign(user, previousUser);
+   window.appState.txRequests = previousTransactions;
+   window.saveState?.();
+   window.syncAllUI?.();
+   window.showCenterRoundedAlert?.("Transaction update failed", error?.message || t("booking_save_failed"), true);
   } finally {
    req.__approvingLock = false;
   }

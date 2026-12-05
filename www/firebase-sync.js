@@ -103,7 +103,7 @@
   ],
   activity: [
    "history", "depositHistory", "withdrawHistory", "profitHistory",
-   "bookingProfitHistory", "txHistory", "demoRewardHistory"
+   "bookingProfitHistory", "txHistory", "demoRewardHistory", "notificationInbox"
   ]
  };
 

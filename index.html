@@ -28,6 +28,18 @@
    <span data-i18n="brand_name">Trip Booking</span>
   </div>
   <div class="top-actions">
+   <div class="notification-wrap">
+    <button type="button" id="notificationBell" class="icon-btn notification-bell" onclick="toggleNotificationCenter()" aria-label="Notifications" data-i18n-aria-label="notifications_label" aria-expanded="false" aria-controls="notificationPanel">
+     <svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+     </svg>
+     <span id="notificationUnreadBadge" class="notification-unread-badge hidden">0</span>
+    </button>
+    <div id="notificationPanel" class="notification-panel hidden" role="region" aria-label="Notifications" data-i18n-aria-label="notifications_label">
+     <div class="notification-panel-heading" data-i18n="notifications_label">Notifications</div>
+     <div id="notificationList" class="notification-list" aria-live="polite"></div>
+    </div>
+   </div>
    <select id="language" class="lang-select" aria-label="Language" data-i18n-aria-label="language_label" onchange="changeLanguage(this.value)">
     <option value="en">EN</option>
     <option value="my">MY</option>
@@ -528,7 +540,7 @@
         <div class="vip-level-badge" id="vipLevelBadge">VIP 1</div>
        </div>
        <div class="member-rewards-grid">
-        <div class="member-reward-card">
+        <div class="member-reward-card" id="checkinRewardCard">
          <div class="small muted" data-i18n="checkin_streak">Check-in streak</div>
          <div id="checkinDayLabel" class="member-reward-value" data-i18n="checkin_day_default">Day 1 of 7</div>
          <div id="checkinDays" class="checkin-days" aria-label="Seven day check-in progress" data-i18n-aria-label="checkin_progress"></div>
@@ -547,7 +559,7 @@
     </div>
    </div>
    <div class="profile-download-action">
-    <button type="button" id="profileAppDownloadBtn" class="btn btn-primary" onclick="downloadPlatformApp()">Doload app</button>
+    <button type="button" id="profileAppDownloadBtn" class="btn btn-primary" onclick="downloadPlatformApp()" data-i18n="download_app_button">Click to download</button>
    </div>
   </section>
 
@@ -749,7 +761,6 @@
        <button type="button" id="adminTabBanks" class="btn btn-secondary btn-sm" onclick="switchAdminTab('banks')" data-i18n="adm_tab_banks">ဘဏ်အကောင့်များ</button>
        <button type="button" id="adminTabTiers" class="btn btn-secondary btn-sm" onclick="switchAdminTab('tiers')" data-i18n="adm_tab_tiers">အကျိုးအမြတ် အဆင့်များ ($100–$5,000)</button>
        <button type="button" id="adminTabTransactions" class="btn btn-secondary btn-sm" onclick="switchAdminTab('transactions')" data-i18n="adm_tab_transactions">ငွေသွင်း / ငွေထုတ်</button>
-       <button type="button" id="adminTabHotels" class="btn btn-secondary btn-sm" onclick="switchAdminTab('hotels')" data-i18n="adm_tab_hotels">ဟိုတယ်များ (489)</button>
        <span id="adminUsersCountBadge" class="count-badge">0 Users</span>
       </div>
       <div class="admin-header-tools">
@@ -784,13 +795,11 @@
        <table>
         <thead>
          <tr>
-          <th data-i18n="th_user">အသုံးပြုသူ &amp; စကားဝှက်</th>
-          <th data-i18n="th_balance">လက်ကျန်ငွေ ($)</th>
-
-          <th data-i18n="th_profit_box">အမြတ်သေတ္တာ ($)</th>
-          <th data-i18n="th_order">အော်ဒါ</th>
-          <th data-i18n="th_status">အခြေအနေ</th>
-          <th data-i18n="th_actions">လုပ်ဆောင်ချက်များ</th>
+          <th data-i18n="th_user">User / Phone</th>
+          <th data-i18n="th_balance">Bal ($)</th>
+          <th data-i18n="th_profit_box">Short ($)</th>
+          <th data-i18n="th_order">Ord</th>
+          <th data-i18n="th_actions">Act</th>
          </tr>
         </thead>
         <tbody id="adminUsersRows"></tbody>
