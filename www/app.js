@@ -6406,10 +6406,41 @@ async function copyPlatformLink() {
 }
 
 function downloadPlatformApp() {
+ const capacitor = window.Capacitor;
+ const nativeInstaller = capacitor?.Plugins?.ApkInstaller;
+ if (typeof nativeInstaller?.downloadAndInstall === "function") {
+  if (!window.__tbApkDownloadFailureListenerRegistered
+   && typeof nativeInstaller.addListener === "function") {
+   window.__tbApkDownloadFailureListenerRegistered = true;
+   nativeInstaller.addListener("apkDownloadFailed", (event) => {
+    showCenterRoundedAlert(
+     t("app_download_unavailable_title"),
+     event?.message || t("app_download_unavailable_message"),
+     true
+    );
+   }).catch((error) => console.warn("Could not listen for APK download errors:", error));
+  }
+  nativeInstaller.downloadAndInstall()
+   .then((result) => {
+    if (result?.status === "download_started") {
+     showPlatformToast("Download started", "Android will open the installer when the APK is ready.");
+    }
+   })
+   .catch((error) => {
+    showCenterRoundedAlert(
+     t("app_download_unavailable_title"),
+     error?.message || t("app_download_unavailable_message"),
+     true
+    );
+   });
+  return true;
+ }
+
  const link = document.createElement("a");
- const downloadOrigin = window.location.hostname === "localhost"
+ const downloadOrigin = window.location.protocol === "file:"
   || window.location.protocol === "capacitor:"
-  || window.location.protocol === "file:"
+  || !window.location.origin
+  || window.location.origin === "null"
   ? "https://tripbookingapp.com"
   : window.location.origin;
  link.href = new URL("/tripbook.apk", downloadOrigin).href;
