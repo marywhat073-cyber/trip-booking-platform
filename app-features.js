@@ -260,16 +260,27 @@ window.approveTxRequest = async function (reqId) {
 };
 
  window.rejectTxRequest = async function (reqId) {
- if (!isAdminLoggedIn) return;
+ if (!isAdminLoggedIn) return false;
   const req = (appState.txRequests || []).find((x) => x.id === reqId);
- if (!req || !["pending", "partial"].includes(req.status)) return;
+ if (!req || !["pending", "partial"].includes(req.status)) {
+  window.showCenterRoundedAlert?.("Transaction unavailable", "This request is no longer awaiting a decision.", true);
+  return false;
+ }
   const okReject = await window.confirm(`ဤတောင်းဆိုချက်ကို ငြင်းပယ်မှာ သေချာပါသလား?\nပမာဏ: ${formatMoney(req.amount)}`, {
     title: t("dialog_confirm_title"),
     confirmLabel: t("btn_confirm"),
     variant: "danger"
   });
-if (!okReject || !["pending", "partial"].includes(req.status)) return;
+if (!okReject) return false;
+if (!["pending", "partial"].includes(req.status)) {
+  window.showCenterRoundedAlert?.("Transaction unavailable", "This request was already updated.", true);
+  return false;
+}
   const user = appState.users.find((u) => u.id === req.userId);
+  if (!user) {
+   window.showCenterRoundedAlert?.("User not found", "The transaction's user account is unavailable.", true);
+   return false;
+  }
   const previousRequest = JSON.parse(JSON.stringify(req));
   const previousUser = user ? JSON.parse(JSON.stringify(user)) : null;
   if (user) {
@@ -1614,11 +1625,14 @@ document.addEventListener("DOMContentLoaded", () => {
  };
 
  window.approveTxRequest = async function (reqId) {
-  if (!isAdminLoggedIn) return;
+  if (!isAdminLoggedIn) return false;
   const list = Array.isArray(window.appState?.txRequests) ? window.appState.txRequests : [];
   const req = list.find((x) => x.id === reqId);
-  if (!req) return;
-  if (req.__approvingLock) return;
+  if (!req) {
+   window.showCenterRoundedAlert?.("Transaction not found", "Refresh the transaction list and try again.", true);
+   return false;
+  }
+  if (req.__approvingLock) return false;
   if (req.status === "approved" || req.status === "rejected") {
    if (typeof window.showCenterRoundedAlert === "function") {
     window.showCenterRoundedAlert("အသိပေးချက်", "ဤတောင်းဆိုချက်ကို ပြီးစီးပြီးသား ဖြစ်ပါသည်", true);
@@ -1627,7 +1641,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const user = (window.appState?.users || []).find((u) => u.id === req.userId);
-  if (!user) return;
+  if (!user) {
+   window.showCenterRoundedAlert?.("User not found", "The transaction's user account is unavailable.", true);
+   return false;
+  }
 
   const previousUser = JSON.parse(JSON.stringify(user));
   const previousTransactions = JSON.parse(JSON.stringify(list));
@@ -1639,7 +1656,14 @@ document.addEventListener("DOMContentLoaded", () => {
    const alreadyApproved = Number(req.approvedAmount) || 0;
    const remainingAmt = Number(Math.max(0, totalReqAmt - alreadyApproved).toFixed(2));
    const targetMax = remainingAmt > 0 ? remainingAmt : totalReqAmt;
-   if (targetMax <= 0) return;
+   if (targetMax <= 0) {
+    window.showCenterRoundedAlert?.("Invalid transaction", "The remaining transaction amount must be greater than zero.", true);
+    return false;
+   }
+   if (!["deposit", "withdraw"].includes(req.type)) {
+    window.showCenterRoundedAlert?.("Invalid transaction", "This transaction type cannot be approved.", true);
+    return false;
+   }
 
    const inputVal = await window.prompt(`အတည်ပြုမည့် ပမာဏ ($)\n(ကျန်ငွေ: ${safeMoney(targetMax)})`, String(targetMax), {
     inputType: "number",
@@ -1647,14 +1671,20 @@ document.addEventListener("DOMContentLoaded", () => {
    });
    if (inputVal === null) return;
    const amt = Number(inputVal);
-   if (!Number.isFinite(amt) || amt <= 0 || amt > targetMax + 1e-9) return;
+   if (!Number.isFinite(amt) || amt <= 0 || amt > targetMax + 1e-9) {
+    window.showCenterRoundedAlert?.("Invalid approval amount", `Enter an amount greater than zero and no more than ${safeMoney(targetMax)}.`, true);
+    return false;
+   }
 
    const dtStr = formatDateTimeNow();
    if (req.type === "deposit") {
     user.balance = Number(((Number(user.balance) || 0) + amt).toFixed(2));
    } else if (req.type === "withdraw") {
     const curBal = Number(user.balance) || 0;
-    if (curBal < amt) return;
+    if (curBal < amt) {
+     window.showCenterRoundedAlert?.("Insufficient user balance", "The user's available balance is lower than this withdrawal approval.", true);
+     return false;
+    }
     user.balance = Number((curBal - amt).toFixed(2));
    }
    if (Number(user.balance) !== previousBalance) {

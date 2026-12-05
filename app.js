@@ -542,7 +542,7 @@ function renderPromoCarousel() {
  }
 
  track.innerHTML = promoDealsData.map((item) => `
-  <article class="promo-slide-card" onclick="openHotelDetail('${item.hotel.id}')">
+  <article class="promo-slide-card" onclick="openHotelDetail('${item.hotel.id}', ${item.slot})">
    <div class="promo-img-box">
     <img src="${escapeHtml(item.hotel.img)}" data-image-fallback="${escapeHtml(getHotelPhotoFallbackUrl(item.hotel))}" alt="${escapeHtml(getHotelPhotoAltText(item.hotel))}" loading="lazy" />
     <span class="promo-disc-tag">-${item.discountPct}% OFF</span>
@@ -826,6 +826,9 @@ const I18N = {
   btn_verify_user: "အတည်ပြု",
   btn_revoke_verification: "ရပ်နား",
   btn_delete_user: "ဖျက်",
+  btn_reset_orders: "အော်ဒါ ပြန်စ",
+  admin_reset_orders_title: "အော်ဒါများကို ပြန်စရန်",
+  admin_reset_orders_confirm: "{name} ၏ အော်ဒါတိုးတက်မှုကို 0/30 သို့ ပြန်စမည်။ ဆက်လုပ်မည်လား။",
   admin_verified_badge: "အတည်ပြုပြီး",
   admin_user_delete_title: "အကောင့်ကို ဖျက်ရန်",
   admin_user_delete_confirm: "အကောင့်ကို ဖျက်ရန် အတည်ပြုပါ\nအမည်: {name}\nဖုန်း: {phone}\nဒေတာနှင့် တင်ထားသောဖိုင်များကို အပြီးဖျက်မည်ဖြစ်ပြီး ပြန်ပြင်၍မရပါ။",
@@ -1066,6 +1069,9 @@ const I18N = {
   btn_verify_user: "Verified",
   btn_revoke_verification: "Stop / Revoke",
   btn_delete_user: "Del",
+  btn_reset_orders: "Reset orders",
+  admin_reset_orders_title: "Reset booking orders",
+  admin_reset_orders_confirm: "Reset {name}'s booking progress to 0/30?",
   admin_verified_badge: "Verified",
   admin_user_delete_title: "Delete account",
   admin_user_delete_confirm: "Confirm account deletion\nName: {name}\nPhone: {phone}\nThe account, data, and uploaded files will be permanently deleted. This cannot be undone.",
@@ -2543,6 +2549,28 @@ function getVipTierInfo(depositTotal) {
 }
 window.getVipTierInfo = getVipTierInfo;
 
+function getDepositTierProgress(depositTotal, vipTier) {
+ const amount = Math.max(0, Number(depositTotal) || 0);
+ const targets = (Array.isArray(appState.investmentTable) ? appState.investmentTable : [])
+  .map((item) => {
+   const principal = Number(item?.principal);
+   const profit = Number(item?.profit30);
+   return Number.isFinite(principal) && principal > 0 && Number.isFinite(profit) && profit >= 0
+    ? Number((principal + profit).toFixed(2))
+    : null;
+  })
+  .filter((target) => target !== null)
+  .sort((a, b) => a - b);
+ const nextTarget = targets.find((target) => amount <= target);
+ const target = nextTarget ?? vipTier?.next?.threshold ?? null;
+ return {
+  target,
+  progress: target === null
+   ? 100
+   : Math.max(0, Math.min(100, (amount / target) * 100))
+ };
+}
+
 function creditDepositBonuses(user, previousTotal, currentTotal) {
  const previousBonus = Math.round(Math.max(0, Number(previousTotal) || 0) * 0.128 * 100) / 100;
  const currentBonus = Math.round(Math.max(0, Number(currentTotal) || 0) * 0.128 * 100) / 100;
@@ -2609,7 +2637,9 @@ function updateProfileRewardUI(user) {
  const vipProgressBar = document.getElementById("vipProgressBar");
  const rewardCard = document.getElementById("checkinRewardCard");
  const credits = Math.max(0, Number(user.demoRewardCredits) || 0);
- const tier = getVipTierInfo(getApprovedDepositTotal(user.id));
+ const depositTotal = getApprovedDepositTotal(user.id);
+ const tier = getVipTierInfo(depositTotal);
+ const tierProgress = getDepositTierProgress(depositTotal, tier);
 
  if (checkinState.canClaim && checkinState.claimedDays > 0) {
   notifyPlatformEvent({
@@ -2641,13 +2671,13 @@ function updateProfileRewardUI(user) {
  if (creditLabel) creditLabel.textContent = `$${credits.toFixed(2)}`;
  if (vipBadge) vipBadge.textContent = `${tier.name} ›`;
  if (vipProgressLabel) {
-  vipProgressLabel.textContent = tier.next
+  vipProgressLabel.textContent = tierProgress.target !== null
    ? t("vip_progress_approved")
-    .replace("{amount}", getApprovedDepositTotal(user.id).toFixed(2))
-    .replace("{next}", tier.next.threshold.toLocaleString())
+    .replace("{amount}", formatMoney(depositTotal))
+    .replace("{next}", formatMoney(tierProgress.target))
    : t("vip_progress_top");
  }
- if (vipProgressBar) vipProgressBar.style.width = `${tier.progress}%`;
+ if (vipProgressBar) vipProgressBar.style.width = `${tierProgress.progress}%`;
 }
 
 function claimCheckinReward() {
@@ -3043,9 +3073,17 @@ function toggleShowAllHotels() {
  renderHotels();
 }
 
-function openHotelDetail(hotelId) {
+function openHotelDetail(hotelId, promoSlot = null) {
  const hotel = HOTELS_CATALOG.find((h) => h.id === hotelId) || HOTELS_CATALOG[0];
  if (!hotel) return;
+ selectedPromoBookingOffer = null;
+ const activePromo = promoSlot !== null && Number.isInteger(Number(promoSlot))
+  ? promoDealsData.find((item) =>
+   item.slot === Number(promoSlot)
+   && item.hotel.id === hotelId
+   && Number(item.expiresAt) > Date.now()
+  ) || null
+  : null;
  const titleEl = document.getElementById("detailHotelTitle");
  const imgEl = document.getElementById("detailHotelImg");
  const metaEl = document.getElementById("detailHotelMeta");
@@ -3059,11 +3097,28 @@ function openHotelDetail(hotelId) {
   imgEl.alt = getHotelPhotoAltText(hotel);
  }
  if (reviewsEl) reviewsEl.textContent = `${hotel.goodReviewCount.toLocaleString("en-US")} Good reviews`;
- if (metaEl) metaEl.innerHTML = `${escapeHtml(hotel.city)}, ${escapeHtml(hotel.country)} · ${renderHotelStars(hotel.stars)} · $${hotel.price} / night`;
+ if (metaEl) {
+  const price = activePromo
+   ? `<s>$${activePromo.oldPrice}</s> · <strong>$${activePromo.newPrice} / night</strong> · ${activePromo.discountPct}% OFF`
+   : `$${hotel.price} / night`;
+  metaEl.innerHTML = `${escapeHtml(hotel.city)}, ${escapeHtml(hotel.country)} · ${renderHotelStars(hotel.stars)} · ${price}`;
+ }
  if (descEl) descEl.textContent = hotel.desc;
  if (bookBtn) {
   bookBtn.onclick = () => {
    if (!requireAuthenticatedUser()) return;
+   const user = getActiveUser();
+   selectedPromoBookingOffer = activePromo && Number(activePromo.expiresAt) > Date.now()
+    ? {
+     userId: user?.id || "",
+     hotelId: hotel.id,
+     slot: activePromo.slot,
+     oldPrice: activePromo.oldPrice,
+     price: activePromo.newPrice,
+     discountPct: activePromo.discountPct,
+     expiresAt: activePromo.expiresAt
+    }
+    : null;
    closeModal("hotelDetailModal");
    showPage("bookingPage");
   };
@@ -3691,6 +3746,7 @@ function handleHomeRefreshTap(button) {
 }
 ;
 let pendingOrderDraft = null;
+let selectedPromoBookingOffer = null;
 let bookingSubmissionInProgress = false;
 let bookingSuccessTimer = null;
 const bookingModalCloseTimers = {};
@@ -4988,12 +5044,20 @@ function resetUserSessionOverlays() {
  regToastHideTimer = null;
  platformToastTimer = null;
  pendingOrderDraft = null;
+ selectedPromoBookingOffer = null;
  bookingSubmissionInProgress = false;
  resetBookingReviewSelection();
  dismissPlatformDialogs();
  closeChatImageLightbox();
+ const eventToast = document.getElementById("appEventToast");
+ if (eventToast) {
+  eventToast.classList.add("hidden");
+  eventToast.querySelector("strong")?.replaceChildren();
+  eventToast.querySelector("span")?.replaceChildren();
+  eventToast.onclick = null;
+ }
  document.querySelectorAll(
-  ".modal-backdrop, .center-rounded-alert, .platform-dialog-backdrop, .chat-image-lightbox, .chat-image-context-menu, #regSuccessToast, #csIncomingToast, #platformToast"
+  ".modal-backdrop, .center-rounded-alert, .platform-dialog-backdrop, .chat-image-lightbox, .chat-image-context-menu, #regSuccessToast, #csIncomingToast, #platformToast, #appEventToast"
  ).forEach((element) => {
   element.classList.add("hidden");
   element.classList.remove("is-closing");
@@ -5109,6 +5173,28 @@ function getBookingHotelForOrder(user, orderNum) {
    ...hotel,
    price: Number((Math.max(0, Number(hotel.price) || 0) * capital / 39500).toFixed(2))
   };
+}
+
+function getBookingHotelForActiveOffer(user, orderNum) {
+ const offer = selectedPromoBookingOffer;
+ if (!offer) return getBookingHotelForOrder(user, orderNum);
+ const price = Number(offer.price);
+ const hotel = HOTELS_CATALOG.find((item) => item.id === offer.hotelId);
+ if (!user || offer.userId !== user.id || Number(offer.expiresAt) <= Date.now()
+  || !hotel || !Number.isFinite(price) || price <= 0) {
+  selectedPromoBookingOffer = null;
+  return getBookingHotelForOrder(user, orderNum);
+ }
+ return {
+  ...hotel,
+  price,
+  promoOffer: {
+   slot: offer.slot,
+   oldPrice: offer.oldPrice,
+   discountPct: offer.discountPct,
+   expiresAt: offer.expiresAt
+  }
+ };
 }
 
 function getBookingCapital(user) {
@@ -5504,7 +5590,7 @@ function syncBookingCycleUI() {
   const progressOrders = Math.max(completedOrders, pendingOrderNum);
   const cycleComplete = completedOrders >= 30;
   const hasPendingLuckyOrder = Boolean(user?.pendingLuckyOrder);
-  const hotel = user && !cycleComplete ? getBookingHotelForOrder(user, completedOrders + 1) : null;
+  const hotel = user && !cycleComplete ? getBookingHotelForActiveOffer(user, completedOrders + 1) : null;
   const eligibilityKey = cycleComplete || hasPendingLuckyOrder
     ? ""
     : getBookingEligibilityMessageKey(user, hotel);
@@ -5609,7 +5695,7 @@ async function triggerGetOrder() {
   return;
  }
  const nextOrderNum = completedOrders + 1;
- const hotel = getBookingHotelForOrder(user, nextOrderNum);
+ const hotel = getBookingHotelForActiveOffer(user, nextOrderNum);
  const eligibilityKey = getBookingEligibilityMessageKey(user, hotel);
  syncBookingCycleUI();
  if (eligibilityKey) return;
@@ -5932,6 +6018,9 @@ async function submitCenterOrder() {
 
  bookingCycle.orderCount = Number(user.completedOrders) || 0;
  bookingCycle.currentOrder = null;
+ if (draft.hotel.promoOffer && selectedPromoBookingOffer?.userId === user.id) {
+  selectedPromoBookingOffer = null;
+ }
  persistBookingCycleState();
  pendingOrderDraft = null;
  const box = document.getElementById("lastCompletedOrderBox");
@@ -6503,7 +6592,21 @@ async function copyPlatformLink() {
  return true;
 }
 
+function isNativeAppContext() {
+ const capacitor = window.Capacitor;
+ if (typeof capacitor?.isNativePlatform === "function" && capacitor.isNativePlatform()) return true;
+ if (capacitor?.getPlatform?.() && capacitor.getPlatform() !== "web") return true;
+ return window.location.protocol === "capacitor:"
+  || /\bwv\b/i.test(window.navigator?.userAgent || "");
+}
+
+function updateProfileAppDownloadVisibility() {
+ const action = document.querySelector(".profile-download-action");
+ if (action) action.classList.toggle("hidden", isNativeAppContext());
+}
+
 function downloadPlatformApp() {
+ if (isNativeAppContext()) return false;
  const capacitor = window.Capacitor;
  const nativeInstaller = capacitor?.Plugins?.ApkInstaller;
  if (typeof nativeInstaller?.downloadAndInstall === "function") {
@@ -6550,6 +6653,34 @@ function downloadPlatformApp() {
  return true;
 }
 
+function syncChatMessage(user, message) {
+ const append = window.TB_APPEND_SCOPED_CHAT_MESSAGE;
+ const uid = String(user?.firebaseUid || "");
+ if (!uid || typeof append !== "function") return;
+ Promise.resolve()
+  .then(() => append(uid, message))
+  .catch((error) => {
+   console.warn("Customer Service message sync failed:", error?.code || error);
+   showPlatformToast("Message saved locally", "Cloud sync needs attention.");
+  });
+}
+
+function appendChatMessageLocally(user, message) {
+ if (!user?.id || !message?.id) return false;
+ appState.messages = appState.messages || {};
+ const thread = Array.isArray(appState.messages[user.id]) ? appState.messages[user.id] : [];
+ if (thread.some((item) => item?.id === message.id)) return false;
+ appState.messages[user.id] = thread;
+ thread.push(message);
+ if (saveState() === false) {
+  thread.pop();
+  showCenterRoundedAlert("Message not saved", "Could not save the message on this device.", true);
+  return false;
+ }
+ syncChatMessage(user, message);
+ return true;
+}
+
 function sendSupportMessage(messageText = "") {
  const user = getActiveUser();
  if (!user) {
@@ -6561,14 +6692,12 @@ function sendSupportMessage(messageText = "") {
  const text = String(messageText || input?.value || "").trim();
  if (!text) return;
 
- appState.messages[user.id] = appState.messages[user.id] || [];
  const message = { id: makePlatformEventId("MSG"), sender: "user", text, time: nowTimeStr() };
- appState.messages[user.id].push(message);
+ if (!appendChatMessageLocally(user, message)) return;
  if (input) {
   input.value = "";
   input.style.height = "auto";
  }
- saveState();
  renderSupportMessages();
  if (isAdminLoggedIn) renderAdminCsMessages();
  if (isAdminLoggedIn) {
@@ -6853,21 +6982,23 @@ function insertBankCardToChat(role, accId) {
  const acc = (appState.adminBankAccounts || []).find((a) => a.id === accId);
  if (!acc) return;
  const msgText = `[Bank Account] ${acc.providerName} (${acc.category}) — ${acc.holderName} | ${acc.accountNumber}`;
- if (role === "admin" && activeAdminCsUserId) {
-  appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
-  appState.messages[activeAdminCsUserId].push({ id: makePlatformEventId("MSG"), sender: "admin", text: msgText, time: nowTimeStr() });
+ if (role === "admin") {
+  if (!activeAdminCsUserId) {
+   showCenterRoundedAlert("Customer Service", "Select an existing customer conversation first.", true);
+   return;
+  }
+  const targetUserId = String(activeAdminCsUserId);
+  if (!appendAdminCsMessageToUser(targetUserId, msgText)) return;
   document.getElementById("adminBankPickerBox")?.classList.add("hidden");
-  saveState();
   renderAdminCsMessages();
  } else {
   const user = getActiveUser();
   if (!user) return;
-  appState.messages[user.id] = appState.messages[user.id] || [];
-  appState.messages[user.id].push({ sender: "user", text: msgText, time: nowTimeStr() });
+  const message = { id: makePlatformEventId("MSG"), sender: "user", text: msgText, time: nowTimeStr() };
+  if (!appendChatMessageLocally(user, message)) return;
   document.getElementById("userBankPickerBox")?.classList.add("hidden");
- saveState();
-    if (typeof window.syncAllUI === "function") window.syncAllUI();
-    renderSupportMessages();
+  if (typeof window.syncAllUI === "function") window.syncAllUI();
+  renderSupportMessages();
   }
 }
 
@@ -7206,7 +7337,9 @@ async function logoutAdmin() {
   showCenterRoundedAlert("Sign out failed. Please try again.", "", true);
   return;
  }
+ resetUserSessionOverlays();
  currentSessionUserId = null;
+ activeAdminCsUserId = null;
  try {
   removeLocalStorageItem(STORAGE_KEYS.session);
  } catch (error) {
@@ -7725,19 +7858,29 @@ function setAdminUserVerificationFilter(value) {
 function updateAdminUserBalance(userId, value) {
  if (!isAdminLoggedIn) return;
  const user = (appState.users || []).find((item) => item.id === userId);
- if (!String(value).trim()) return;
+ if (!String(value).trim()) {
+  showCenterRoundedAlert("Invalid balance", "Enter a balance amount before saving.", true);
+  return false;
+ }
  const balance = Number(value);
- if (!user || !Number.isFinite(balance) || balance < 0) return;
+ if (!user || !Number.isFinite(balance) || balance < 0) {
+  showCenterRoundedAlert("Invalid balance", "Balance must be a non-negative number.", true);
+  return false;
+ }
  const normalizedBalance = Number(balance.toFixed(2));
- if (Number(user.balance) === normalizedBalance) return;
+ if (Number(user.balance) === normalizedBalance) return true;
  user.balance = normalizedBalance;
  user.__tbLastBalance = normalizedBalance;
  window.TB_RECORD_ADMIN_BALANCE_OVERRIDE?.(user, normalizedBalance);
  if (saveState() === false) {
-  console.error("Could not save an admin-edited balance to local storage.");
-  return;
+  syncAllUI();
+  showCenterRoundedAlert("Balance updated in memory", "The browser could not persist this balance locally. Keep this page open and check available storage.", true);
+  return false;
  }
  syncAllUI();
+ showPlatformToast("Balance updated", `${user.name}'s balance is now ${formatMoney(normalizedBalance)}.`);
+ void syncFirebaseWritesInBackground(`Balance update for ${user.name}`);
+ return true;
 }
 
 function renderAdminUsers() {
@@ -7801,6 +7944,7 @@ function renderAdminUsers() {
         <button type="button" class="btn btn-danger btn-xs" onclick="adminToggleBanUser('${u.id}')">${u.banned ? "Unban" : "Ban"}</button>
         <button type="button" class="btn btn-success btn-xs" onclick="adminSetUserVerified('${u.id}', true)">${escapeHtml(t("btn_verify_user"))}</button>
         <button type="button" class="btn btn-warning btn-xs" onclick="adminSetUserVerified('${u.id}', false)">${escapeHtml(t("btn_revoke_verification"))}</button>
+        <button type="button" class="btn btn-secondary btn-xs" onclick="adminResetUserOrders('${u.id}')">${escapeHtml(t("btn_reset_orders"))}</button>
         <button type="button" class="btn btn-danger btn-xs" onclick="adminDeleteUser('${u.id}')">${escapeHtml(t("btn_delete_user"))}</button>
        </div>
       </details>
@@ -8086,6 +8230,15 @@ async function adminResetUserOrders(userId) {
  if (!isAdminLoggedIn) return;
  const user = appState.users.find((item) => item.id === userId);
  if (!user) return;
+ const userName = String(user.name || user.accountId || user.id);
+ const confirmed = await showPlatformDialog({
+  type: "confirm",
+  title: t("admin_reset_orders_title"),
+  message: t("admin_reset_orders_confirm").replace("{name}", userName),
+  confirmLabel: t("btn_reset_orders"),
+  variant: "danger"
+ });
+ if (!confirmed) return;
  const previous = JSON.parse(JSON.stringify(user));
  const heldRuleId = user.pendingLuckyOrder?.ruleId;
  removePendingBookingShortfallRecord(user, user.pendingLuckyOrder);
@@ -8102,12 +8255,13 @@ async function adminResetUserOrders(userId) {
   Object.assign(user, previous);
   saveState();
   if (handleAdminPermissionDenied(error)) return;
-  showCenterRoundedAlert("Booking rest failed", error?.message || t("booking_save_failed"), true);
+  showCenterRoundedAlert("Booking reset failed", error?.message || t("booking_save_failed"), true);
   return;
  }
  window.TB_RECORD_ADMIN_ORDER_OVERRIDE?.(user, user.completedOrders);
  syncAllUI();
- void syncFirebaseWritesInBackground(`Order reset for ${user.name}`);
+ showPlatformToast(t("admin_reset_orders_title"), `${userName}'s order progress is now 0/30.`);
+ void syncFirebaseWritesInBackground(`Order reset for ${userName}`);
 }
 
 async function adminToggleBanUser(userId) {
@@ -8605,9 +8759,12 @@ function renderAdminCsMessages() {
  const headerEl = document.getElementById("adminCsActiveHeader");
  const box = document.getElementById("adminCsMessages");
  const u = appState.users.find((x) => x.id === activeAdminCsUserId);
- if (headerEl) headerEl.textContent = u
-  ? `${t("chat_with_prefix")} ${u.name}${t("chat_with_suffix")}`
-  : t("cs_select_user");
+ if (headerEl) {
+  const suffix = t("chat_with_suffix");
+  headerEl.textContent = u
+   ? `${t("chat_with_prefix")} ${u.name}${suffix && suffix !== "chat_with_suffix" ? ` ${suffix}` : ""}`
+   : t("cs_select_user");
+ }
  if (!box) return;
  if (!u) {
   box.innerHTML = `<div class="small muted" style="text-align:center;margin:auto">${escapeHtml(t("cs_select_thread"))}</div>`;
@@ -8669,23 +8826,39 @@ async function deleteAdminCsMessage(messageId) {
  if (currentSessionUserId === activeAdminCsUserId) renderSupportMessages();
 }
 
+function appendAdminCsMessageToUser(userId, text) {
+ if (!isAdminLoggedIn) return false;
+ const targetId = String(userId || "").trim();
+ const user = (appState.users || []).find((item) => item.id === targetId);
+ if (!user) {
+  showCenterRoundedAlert("Customer Service", "Select an existing customer conversation first.", true);
+  return false;
+ }
+ const message = {
+  id: makePlatformEventId("MSG"),
+  sender: "admin",
+  text: String(text || "").trim(),
+  time: nowTimeStr()
+ };
+ if (!message.text || !appendChatMessageLocally(user, message)) return false;
+ if (activeAdminCsUserId === targetId) renderAdminCsMessages();
+ if (currentSessionUserId === targetId) {
+  renderSupportMessages();
+  showIncomingCsToast("Trip Booking Support", message.text, message.time);
+ }
+ return true;
+}
+
 function sendAdminCsMessage() {
- if (!activeAdminCsUserId) return;
+ if (!isAdminLoggedIn) return;
+ const targetUserId = String(activeAdminCsUserId || "");
  const input = document.getElementById("adminCsInput");
  const text = (input?.value || "").trim();
  if (!text) return;
- appState.messages[activeAdminCsUserId] = appState.messages[activeAdminCsUserId] || [];
- const message = { id: makePlatformEventId("MSG"), sender: "admin", text, time: nowTimeStr() };
- appState.messages[activeAdminCsUserId].push(message);
+ if (!appendAdminCsMessageToUser(targetUserId, text)) return;
  if (input) {
   input.value = "";
   input.style.height = "auto";
- }
- saveState();
- renderAdminCsMessages();
- if (currentSessionUserId === activeAdminCsUserId) {
-  renderSupportMessages();
-  showIncomingCsToast("Trip Booking Support", text, nowTimeStr());
  }
 }
 
@@ -9258,6 +9431,7 @@ function syncAllUI() {
   window.FX_MAX_BAND = maxBand;
  }
  applyTranslations();
+ updateProfileAppDownloadVisibility();
  renderHotels();
  renderHomeSearch();
  renderPromoCarousel();

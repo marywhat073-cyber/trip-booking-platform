@@ -34,6 +34,7 @@ const rootWebExtensions = new Set([
   ".svg",
   ".ttf",
   ".wav",
+  ".webmanifest",
   ".webm",
   ".webp",
   ".woff",
