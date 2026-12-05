@@ -59,14 +59,15 @@ body {
  padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
  box-shadow: var(--fb-shadow);
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--fb-text); }
+.brand { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; color: var(--fb-text); }
+.brand > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .brand .logo {
  width: 38px; height: 38px; border-radius: 50%; background: transparent;
  border: 1.5px solid var(--fb-border); overflow: hidden;
  display: grid; place-items: center; flex-shrink: 0; color: var(--fb-text);
 }
 .brand .logo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.top-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .notification-wrap { position: relative; flex: 0 0 auto; }
 .notification-bell { position: relative; width: 38px; height: 36px; padding: 7px; }
 .notification-bell svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -353,6 +354,9 @@ body {
 }
 .panel { min-width: 0; background: var(--fb-card); border: 1px solid var(--fb-border); border-radius: 12px; padding: 16px; box-shadow: var(--fb-shadow); margin-bottom: 14px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 14px; }
+#bookingPage .stats { gap: 8px; margin-bottom: 10px; }
+#bookingPage .stat { padding: 10px 12px; }
+#bookingPage > .panel:last-child { margin-bottom: 20px; }
 #adminConsole .stat {
   background: rgba(15, 29, 56, 0.72);
   backdrop-filter: blur(14px);
@@ -1425,6 +1429,7 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  .checkin-day small { font-size: 8px; }
  .member-rewards-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+ #bookingPage .stat { padding: 8px; }
  .stat { padding: 9px; border-radius: 9px; }
  .stat h2 { font-size: 17px; }
  .panel { padding: 12px; }

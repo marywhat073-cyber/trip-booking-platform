@@ -2271,6 +2271,24 @@ function showPlatformToast(title, message, onClick) {
  platformToastTimer = setTimeout(() => toast.classList.add("hidden"), 6000);
 }
 
+function syncFirebaseWritesInBackground(label) {
+ const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
+ if (typeof flush !== "function") return Promise.resolve(true);
+ return Promise.resolve()
+  .then(() => flush())
+  .then((synced) => {
+   if (synced !== true) throw new Error("Firebase sync is unavailable.");
+   showPlatformToast("Synced", `${label} synchronized.`);
+   return true;
+  })
+  .catch((error) => {
+   console.warn(`${label} is saved locally and awaiting Firebase sync:`, error);
+   showPlatformToast("Sync pending", "Your changes remain saved locally; cloud sync needs attention.");
+   return false;
+  });
+}
+window.syncFirebaseWritesInBackground = syncFirebaseWritesInBackground;
+
 function notifyPlatformEvent({ id = "", title, message, sound = "message", vibrate = false, onClick } = {}) {
  const notificationId = id || makePlatformEventId("NOTIFICATION");
  if (id) {
@@ -3591,6 +3609,12 @@ function showPage(pageId, navBtnEl) {
   pageId = "supportPage";
   navBtnEl = null;
  }
+ if (pageId === "homePage" && navBtnEl?.id === "homeNavButton") {
+  handleHomeRefreshTap(navBtnEl);
+ } else if (pageId !== "homePage") {
+  homeRefreshTapCount = 0;
+  clearTimeout(homeRefreshTapTimer);
+ }
  document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
  const target = document.getElementById(pageId);
  if (target) target.classList.add("active");
@@ -3607,6 +3631,40 @@ function showPage(pageId, navBtnEl) {
   applyPromoTransform(false, 0);
  }
  if (pageId === "financeTrendPage") renderDemoMarket();
+}
+
+let homeRefreshTapCount = 0;
+let homeRefreshTapTimer = null;
+
+function handleHomeRefreshTap(button) {
+ homeRefreshTapCount += 1;
+ clearTimeout(homeRefreshTapTimer);
+ if (homeRefreshTapCount < 3) {
+  homeRefreshTapTimer = setTimeout(() => { homeRefreshTapCount = 0; }, 2500);
+  return;
+ }
+ homeRefreshTapCount = 0;
+ button.disabled = true;
+ const refreshTasks = [];
+ if (window.caches?.keys) {
+  refreshTasks.push(window.caches.keys().then((names) =>
+   Promise.all(names.filter((name) => /trip|tb-/i.test(name)).map((name) => window.caches.delete(name)))
+  ));
+ }
+ if (navigator.serviceWorker?.getRegistrations) {
+  refreshTasks.push(navigator.serviceWorker.getRegistrations().then((registrations) =>
+   Promise.all(registrations.map((registration) => registration.update()))
+  ));
+ }
+ const refresh = Promise.all(refreshTasks.map((task) => task.catch((error) => {
+  console.warn("App cache refresh could not be completed:", error);
+ })));
+ const reload = () => window.location.reload();
+ const reloadTimer = setTimeout(reload, 1500);
+ refresh.then(() => {
+  clearTimeout(reloadTimer);
+  reload();
+ });
 }
 ;
 let pendingOrderDraft = null;
@@ -5751,9 +5809,7 @@ async function submitCenterOrder() {
   }
 
   if (saveState() === false) throw new Error(t("booking_save_failed"));
-  if (typeof window.TB_FLUSH_SCOPED_FIREBASE_WRITES === "function") {
-   await window.TB_FLUSH_SCOPED_FIREBASE_WRITES();
-  }
+  void syncFirebaseWritesInBackground("Booking order");
  } catch (error) {
   Object.keys(user).forEach((key) => {
    if (!Object.prototype.hasOwnProperty.call(userSnapshot, key)) delete user[key];
@@ -6881,7 +6937,7 @@ function showAdminSecondFactor(firebaseUser) {
  pendingAdminAuthUser = firebaseUser;
  adminAuthFlowActive = true;
  const entryMessage = document.getElementById("adminEntryMessage");
- if (entryMessage) entryMessage.textContent = "Enter the staff authorization code to continue.";
+ if (entryMessage) entryMessage.textContent = "Enter the staff authorization code to continue.";//
  const pinInput = document.getElementById("adminPinInput");
  if (pinInput) {
   pinInput.value = "";
@@ -7484,19 +7540,7 @@ async function saveAllAdminChanges() {
  }
  syncAllUI();
  showPlatformToast("Saving", "Synchronizing account changes.");
- try {
-  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
-  if (typeof flush === "function" && await flush() !== true) {
-   throw new Error(t("booking_save_failed"));
-  }
-  showPlatformToast("Saved", "All account changes were synchronized.");
- } catch (error) {
-  appState.users = snapshot;
-  saveState();
-  syncAllUI();
-  if (handleAdminPermissionDenied(error)) return;
-  showCenterRoundedAlert("Save failed", error?.message || t("booking_save_failed"), true);
- }
+ void syncFirebaseWritesInBackground("All account changes");
 }
 function renderAdminStats() {
  const totalEl = document.getElementById("statTotalUsers");
@@ -7629,9 +7673,7 @@ async function adminSaveUserRow(userId) {
   syncAllUI();
   renderAdminControl();
   showPlatformToast("Saving", `Synchronizing ${u.name}.`);
-  const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
-  if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
-  showPlatformToast("Saved", `Updated ${u.name}.`);
+  void syncFirebaseWritesInBackground(`Account update for ${u.name}`);
  } catch (error) {
   Object.keys(u).forEach((key) => { if (!Object.prototype.hasOwnProperty.call(previous, key)) delete u[key]; });
   Object.assign(u, previous);

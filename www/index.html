@@ -2,7 +2,7 @@
 <html lang="my">
 <head>
  <meta charset="UTF-8" />
- <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
  <meta name="description" content="Book hotels and plan your next trip with Trip Booking." />
  <meta property="og:type" content="website" />
  <meta property="og:url" content="https://tripbookingapp.com/" />
@@ -978,28 +978,6 @@
       </div>
      </div>
 
-     <!-- HOTELS TAB -->
-     <div id="adminHotelsTab" class="hidden">
-      <div class="section-head">
-       <h3 data-i18n="adm_hotels_title">Hotels Catalog (Europe &amp; Asia · 489 Entries)</h3>
-       <input id="adminHotelSearch" type="text" class="search-input" data-i18n-placeholder="search_short_ph" placeholder="Search hotels..." oninput="renderAdminHotels()" />
-      </div>
-      <div class="table-wrap">
-       <table>
-        <thead>
-         <tr>
-          <th>ID</th>
-          <th data-i18n="th_name">Name</th>
-          <th data-i18n="th_location">Location</th>
-          <th data-i18n="th_stars">Stars</th>
-          <th data-i18n="th_price">Price</th>
-          <th data-i18n="th_view">View</th>
-         </tr>
-        </thead>
-        <tbody id="adminHotelsRows"></tbody>
-       </table>
-      </div>
-     </div>
     </div>
    </div>
   </section>
@@ -1007,7 +985,7 @@
 
  <!-- Fixed Bottom Navigation with Monochrome Outline Icons -->
  <nav class="bottom-nav" aria-label="Bottom Navigation">
-  <button type="button" class="active" onclick="showPage('homePage', this)">
+  <button type="button" id="homeNavButton" class="active" onclick="showPage('homePage', this)">
    <svg class="outline-icon" viewBox="0 0 24 24">
     <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
    </svg>

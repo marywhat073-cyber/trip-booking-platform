@@ -250,12 +250,13 @@ window.approveTxRequest = async function (reqId) {
     });
    }
   }
-  showCenterRoundedAlert(
-    "အတည်ပြုပြီးပါပြီ",
-    req.type === "deposit"
-      ? `${user.name} အကောင့်ထဲ +${formatMoney(amt)} အလိုအလျောက် ထည့်သွင်းပြီးပါပြီ`
-      : `${user.name} အကောင့်မှ -${formatMoney(amt)} အလိုအလျောက် ဖြတ်ယူပြီးပါပြီ`
+  window.showPlatformToast?.(
+   "Approved",
+   req.type === "deposit"
+    ? `${user.name} · +${formatMoney(amt)}`
+    : `${user.name} · -${formatMoney(amt)}`
   );
+  void window.syncFirebaseWritesInBackground?.("Transaction approval");
 };
 
  window.rejectTxRequest = async function (reqId) {
@@ -286,9 +287,8 @@ if (!okReject || !["pending", "partial"].includes(req.status)) return;
    if (saveState() === false) throw new Error(t("booking_save_failed"));
    syncAllUI();
    renderAdminTxRequests();
-   const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
-   if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
-   showCenterRoundedAlert("ငြင်းပယ်ပြီးပါပြီ", `${req.type === "deposit" ? "ငွေသွင်း" : "ငွေထုတ်"} တောင်းဆိုချက်ကို ငြင်းပယ်လိုက်ပါသည်။`, true);
+   window.showPlatformToast?.("Rejected", `${req.type === "deposit" ? "Deposit" : "Withdrawal"} request rejected.`);
+   void window.syncFirebaseWritesInBackground?.("Transaction update");
   } catch (error) {
    Object.assign(req, previousRequest);
    if (user && previousUser) Object.assign(user, previousUser);
@@ -1671,9 +1671,7 @@ document.addEventListener("DOMContentLoaded", () => {
    if (typeof window.syncAllUI === "function") window.syncAllUI();
    renderDedicatedHistoryPage();
    window.showPlatformToast?.("Saving", `Synchronizing ${req.type} approval.`);
-   const flush = window.TB_FLUSH_SCOPED_FIREBASE_WRITES;
-   if (typeof flush === "function" && await flush() !== true) throw new Error(t("booking_save_failed"));
-   window.showPlatformToast?.("Saved", `${req.type === "withdraw" ? "Withdrawal" : "Deposit"} · ${safeMoney(amt)}`);
+   void window.syncFirebaseWritesInBackground?.(`${req.type} approval`);
   } catch (error) {
    Object.keys(user).forEach((key) => {
     if (!Object.prototype.hasOwnProperty.call(previousUser, key)) delete user[key];

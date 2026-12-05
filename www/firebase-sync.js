@@ -16,6 +16,7 @@
  let syncingRemote = false;
  let writeTimer = null;
  let writeQueue = Promise.resolve();
+ let writeRetryAttempt = 0;
  let lastWrites = new Map();
  let subscriptions = [];
  let activePresenceRef = null;
@@ -431,6 +432,23 @@
   }
  }
 
+ function isPermissionDenied(error) {
+  const code = String(error?.code || "").toLowerCase();
+  const message = String(error?.message || "").toLowerCase();
+  return code.includes("permission_denied") || code.includes("permission-denied") ||
+   message.includes("permission_denied") || message.includes("permission-denied");
+ }
+
+ function scheduleWriteRetry(error) {
+  if (!preparedUid || writeTimer || isPermissionDenied(error)) return;
+  const delay = Math.min(60000, 1000 * (2 ** Math.min(writeRetryAttempt, 6)));
+  writeRetryAttempt += 1;
+  writeTimer = setTimeout(() => {
+   writeTimer = null;
+   queueWrite();
+  }, delay);
+ }
+
  function applyRemoteUpdate(update) {
   syncingRemote = true;
   try {
@@ -806,19 +824,27 @@
   });
  }
 
- async function markScopedUserOffline() {
+ function markScopedUserOffline() {
   const authUser = window.TB_FIREBASE_AUTH?.currentUser;
   if (!db || !preparedUid || !authUser || authUser.uid !== preparedUid) return;
-  if (await flushWrites() !== true) {
-   throw new Error("Could not synchronize account changes before updating offline status.");
-  }
-  await db.ref(`users/${preparedUid}/profile`).update({
-   online: false,
-   lastOfflineAt: serverTimestamp()
-  });
-  if (activePresenceRef) {
-   await activePresenceRef.remove();
-   activePresenceRef = null;
+  const uid = preparedUid;
+  const presenceRef = activePresenceRef;
+  activePresenceRef = null;
+  void flushWrites()
+   .catch((error) => {
+    console.warn("Could not synchronize account changes before updating offline status:", error);
+   })
+   .then(() => db.ref(`users/${uid}/profile`).update({
+    online: false,
+    lastOfflineAt: serverTimestamp()
+   }))
+   .catch((error) => {
+    console.warn("Could not sync account offline status:", error);
+   });
+  if (presenceRef) {
+   void presenceRef.remove().catch((error) => {
+    console.warn("Could not remove the account presence record:", error);
+   });
   }
  }
 
@@ -857,6 +883,7 @@
    if (lastWrites.get(preparedUid) === changedSnapshot) return true;
    await db.ref(`conversations/${preparedUid}`).set(conversation);
    lastWrites.set(preparedUid, changedSnapshot);
+   writeRetryAttempt = 0;
    setStatus("connected");
    return true;
   }
@@ -897,6 +924,7 @@
 
   await db.ref().update(updates);
   snapshots.forEach((value, uid) => lastWrites.set(uid, value));
+  writeRetryAttempt = 0;
   setStatus("connected");
   return true;
  }
@@ -918,8 +946,9 @@
     .catch((error) => {
      setStatus("error");
      console.error("Scoped Firebase save failed:", error);
+     scheduleWriteRetry(error);
     });
-  }, 400);
+  }, 0);
  }
 
  async function flushWrites() {
@@ -933,11 +962,13 @@
    }).then(persistSnapshot);
    if (await writeQueue !== true) {
     setStatus("error");
+    scheduleWriteRetry(new Error("Scoped Firebase save was not completed."));
     return false;
    }
    return true;
   } catch (error) {
    setStatus("error");
+   scheduleWriteRetry(error);
    throw error;
   }
  }
