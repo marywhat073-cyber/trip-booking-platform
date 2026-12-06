@@ -14,6 +14,25 @@
  <link rel="shortcut icon" type="image/png" sizes="192x192" href="favicon.png" />
  <link rel="apple-touch-icon" sizes="192x192" href="favicon.png" />
  <link rel="manifest" href="site.webmanifest" />
+ <script>
+  (() => {
+   const storageKey = "tripbooking_last_splash_at";
+   let shouldShow = true;
+   try {
+    const now = Date.now();
+    const lastShown = Number(localStorage.getItem(storageKey));
+    shouldShow = !Number.isSafeInteger(lastShown)
+     || lastShown <= 0
+     || lastShown > now
+     || now - lastShown >= 60 * 60 * 1000;
+    if (shouldShow) localStorage.setItem(storageKey, String(now));
+   } catch (error) {
+    console.error("Welcome screen cooldown storage is unavailable.", error);
+   }
+   window.TB_WELCOME_SPLASH_SHOULD_SHOW = shouldShow;
+   if (shouldShow) document.documentElement.classList.add("tb-welcome-required");
+  })();
+ </script>
  <script type="application/ld+json">
   {
    "@context": "https://schema.org",
@@ -37,6 +56,22 @@
  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+ <div id="welcomeSplash" class="welcome-splash" role="dialog" aria-modal="true" aria-labelledby="welcomeSplashTitle" aria-describedby="welcomePlatformLabel">
+  <div class="welcome-splash-content">
+   <div class="welcome-logo-card">
+    <img id="welcomeSplashLogo" src="./tripbooking-logo.png" data-fallback-src="./logo.png" alt="Tripbooking logo" />
+   </div>
+   <h1 id="welcomeSplashTitle">Welcome To Tripbooking</h1>
+   <span id="welcomePlatformLabel" class="welcome-platform-badge" role="img"></span>
+   <div id="welcomeLoading" class="welcome-loading" aria-hidden="true">
+    <span class="welcome-loading-label">Loading...</span>
+    <div id="welcomeProgressTrack" class="welcome-progress-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+     <div id="welcomeProgressFill" class="welcome-progress-fill"></div>
+    </div>
+    <span id="welcomeProgressValue" class="welcome-progress-value">0%</span>
+   </div>
+  </div>
+ </div>
 
  <header class="topbar">
   <div class="brand" role="button" tabindex="0" aria-label="Trip Booking"
@@ -1506,6 +1541,7 @@
  <script src="language-translations.js"></script>
  <script src="language-translation-bundle.js"></script>
  <script src="hotel-photo-manifest.js"></script>
+ <script src="welcome-splash.js"></script>
  <script src="app.js"></script>
  <script src="finance-terminal.js"></script>
  <script src="firebase-sync.js"></script>
