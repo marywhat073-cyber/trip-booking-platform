@@ -1949,6 +1949,7 @@ body.account-banned .bottom-nav button:nth-child(3) { display: flex; }
  color: var(--fb-text);
 }
 .finance-control-grid > button { min-height: 38px; }
+.finance-control-hint { display: block; min-height: 14px; margin-top: 4px; color: var(--fb-muted); font-size: 11px; font-weight: 400; }
 .finance-control-current { min-height: 18px; margin-top: 10px; color: var(--fb-muted); font-size: 12px; }
 .finance-legacy-admin { margin-top: 6px; border-top: 1px solid var(--fb-border); }
 .finance-legacy-admin .demo-market-controls { margin-top: 8px; }

@@ -182,7 +182,7 @@
     <div class="finance-terminal-market">
      <label class="finance-symbol-select">
       <span data-i18n="finance_asset_label">Asset</span>
-      <select id="financeAssetSelect" aria-label="Select simulated asset" data-i18n-aria-label="finance_asset_label">
+      <select id="financeAssetSelect" aria-label="Select market" data-i18n-aria-label="finance_asset_label">
        <option value="BTC" data-i18n="finance_btc">Bitcoin (BTC)</option>
        <option value="GOLD" data-i18n="finance_gold">Gold</option>
        <option value="USD">US Dollar / Myanmar Kyat (USD/MMK)</option>
@@ -222,7 +222,7 @@
       <div class="finance-chart-topline">
        <div>
         <strong id="fxChartTitle">BTC · Bitcoin</strong>
-        <span class="finance-feed-status"><i></i><span id="financeFeedStatusText" data-i18n="finance_sim_feed">SIMULATED FEED</span></span>
+        <span class="finance-feed-status"><i></i><span id="financeFeedStatusText" data-i18n="finance_sim_feed">MARKET DATA</span></span>
        </div>
        <div class="finance-ohlc-readout" aria-live="polite">
         <span>O <b id="financeO">—</b></span>
@@ -243,7 +243,7 @@
        <span id="fxScrubReadout" class="finance-hover-readout" data-i18n="fx_inspect_hint">Hover or drag to inspect a candle.</span>
       </div>
       <div id="fxCanvasBox" class="finance-canvas-box">
-       <canvas id="fxLiveCanvas" aria-label="Simulated candlestick chart" data-i18n-aria-label="finance_chart_aria"></canvas>
+       <canvas id="fxLiveCanvas" aria-label="Market price chart" data-i18n-aria-label="finance_chart_aria"></canvas>
       </div>
       <div class="finance-chart-bottom">
        <div class="finance-range-group" aria-label="Chart visible range" data-i18n-aria-label="finance_range">
@@ -266,8 +266,8 @@
 
      <div class="finance-market-strip" id="demoMarketAssets"></div>
      <div class="finance-terminal-footer">
-      <span id="fxFormulaReadout" data-i18n="finance_market_notice">Platform-controlled simulation · virtual points only.</span>
-      <span id="demoMarketPoints" data-i18n="finance_points_label">Virtual points: —</span>
+      <span id="fxFormulaReadout" data-i18n="finance_market_notice">Practice-market prices · points have no cash value</span>
+      <span id="demoMarketPoints" data-i18n="finance_points_label">Practice points: —</span>
      </div>
      <div id="demoMarketHint" class="finance-trade-hint" aria-live="polite"></div>
      <div id="demoMarketBetHistory" class="finance-position-list"></div>
@@ -323,14 +323,14 @@
       <strong id="financePlaceOrderPrice">—</strong>
      </button>
      <div class="finance-order-account">
-      <span data-i18n="finance_available_points">Available virtual points</span>
+      <span data-i18n="finance_available_points">Available points</span>
       <strong id="financeAvailablePoints">—</strong>
      </div>
     </aside>
    </div>
 
    <details class="finance-legacy-bets">
-    <summary data-i18n="finance_legacy_title">Previous virtual prediction rounds</summary>
+    <summary data-i18n="finance_legacy_title">Previous practice-market rounds</summary>
     <section id="demoMarketPanel" class="demo-market-panel">
      <div class="demo-market-heading">
       <div>
@@ -351,10 +351,10 @@
        <select id="demoMarketPrediction"><option value="up" data-i18n="finance_up">Up</option><option value="down" data-i18n="finance_down">Down</option></select>
       </label>
       <label class="field">
-       <span data-i18n="finance_stake_label">Stake (virtual points)</span>
+       <span data-i18n="finance_stake_label">Stake (points)</span>
        <input id="demoMarketStake" type="number" min="10" max="100" step="1" value="10" />
       </label>
-      <button type="button" class="btn btn-primary" onclick="placeDemoMarketBet()" data-i18n="finance_place_bet">Place virtual bet</button>
+      <button type="button" class="btn btn-primary" onclick="placeDemoMarketBet()" data-i18n="finance_place_bet">Place point order</button>
      </div>
     </section>
    </details>
@@ -651,8 +651,8 @@
        <input id="adminFxRateInput" type="number" step="0.01" min="100" max="50000" class="mini-input" style="width:120px" placeholder="4500" />
        <button type="button" class="btn btn-primary btn-sm" onclick="adminUpdateLiveRate()" data-i18n="btn_update_rate">ငွေကြေးပြောင်းမည်</button>
        <button type="button" id="adminFxAutoButton" class="btn btn-secondary btn-sm" aria-pressed="false" onclick="enableAutoFxRate()">Auto</button>
-       <button type="button" class="btn btn-danger btn-sm" onclick="triggerOneMinuteDropHold('down')" data-i18n="btn_1m_drop">၁ မိနစ် ထိုးကျထားမည်</button>
-       <button type="button" class="btn btn-success btn-sm" onclick="triggerOneMinuteDropHold('up')">၁ မိနစ် ထိုးတက်ထားမည်</button>
+       <button type="button" class="btn btn-danger btn-sm" onclick="triggerOneMinuteDropHold('down')">1-minute down trend</button>
+       <button type="button" class="btn btn-success btn-sm" onclick="triggerOneMinuteDropHold('up')">1-minute up trend</button>
        <button type="button" id="adminDollarToggleBtn" class="btn btn-secondary btn-sm" onclick="toggleAdminDollarEditor()">Dollar</button>
       </div>
      </div>
@@ -662,7 +662,6 @@
       <label class="field" style="margin:0">
        <span>Trend duration</span>
        <select id="adminFxTrendDuration">
-        <option value="3000">3 seconds</option>
         <option value="600000">10 minutes</option>
         <option value="3600000">1 hour</option>
        </select>
@@ -705,7 +704,7 @@
      <div class="section-head">
       <div>
        <h3 data-i18n="finance_control_title">ထိန်းချုပ်ဇယား</h3>
-       <div class="small muted" data-i18n="finance_control_disclosure">Admin controls affect the disclosed virtual simulation only, never real market quotes.</div>
+       <div class="small muted" data-i18n="finance_control_disclosure">Practice-market controls; external USD/MMK rates remain separate.</div>
       </div>
       <span id="financeControlStatus" class="small muted" aria-live="polite"></span>
      </div>
@@ -715,6 +714,7 @@
        <select id="financeControlAsset">
         <option value="BTC">Bitcoin (BTC)</option>
         <option value="GOLD">Gold</option>
+        <option value="USD">USD / MMK</option>
         <option value="EURUSD">EUR/USD</option>
         <option value="USDJPY">USD/JPY</option>
         <option value="GBPUSD">GBP/USD</option>
@@ -723,6 +723,7 @@
       <label class="field">
        <span data-i18n="finance_override_price">Override current price</span>
        <input id="financeControlPrice" type="number" min="0.0001" step="any" inputmode="decimal" />
+       <small id="financeControlRateHint" class="finance-control-hint">Enter a price in the selected asset's quoted units.</small>
       </label>
       <label class="field">
        <span data-i18n="finance_target_price">Target price (optional)</span>
@@ -744,18 +745,18 @@
         <option value="high" data-i18n="finance_volatility_high">High</option>
        </select>
       </label>
-      <button type="button" class="btn btn-primary" onclick="applyFinanceControl()" data-i18n="finance_apply_control">Apply simulation settings</button>
+      <button type="button" class="btn btn-primary" onclick="applyFinanceControl()" data-i18n="finance_apply_control">Save market settings</button>
      </div>
      <div id="financeControlCurrent" class="finance-control-current"></div>
      <details class="finance-legacy-admin">
-      <summary data-i18n="finance_legacy_admin_title">Previous virtual prediction controls</summary>
+      <summary data-i18n="finance_legacy_admin_title">Previous market trend controls</summary>
       <div class="demo-market-controls admin-demo-market-controls">
        <label class="field">
         <span data-i18n="finance_asset_label">Asset</span>
         <select id="adminDemoAsset"><option value="BTC">Bitcoin (BTC)</option><option value="GOLD">Gold</option></select>
        </label>
        <label class="field">
-        <span data-i18n="finance_trend_direction">Simulated direction</span>
+        <span data-i18n="finance_trend_direction">Trend direction</span>
         <select id="adminDemoDirection">
          <option value="up" data-i18n="finance_upward">Up</option>
          <option value="down" data-i18n="finance_downward">Down</option>
@@ -763,10 +764,10 @@
         </select>
        </label>
        <label class="field">
-        <span data-i18n="finance_simulated_move">Simulated move (%)</span>
+        <span data-i18n="finance_simulated_move">Price move (%)</span>
         <input id="adminDemoMovePct" type="number" min="0.1" max="3" step="0.1" value="0.2" />
        </label>
-       <button type="button" class="btn btn-secondary" onclick="startDemoMarketRound()" data-i18n="finance_start_round">Start 1-minute virtual round</button>
+       <button type="button" class="btn btn-secondary" onclick="startDemoMarketRound()" data-i18n="finance_start_round">Start 1-minute practice round</button>
       </div>
      </details>
     </div>

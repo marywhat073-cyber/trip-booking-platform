@@ -704,11 +704,11 @@ const I18N = {
   hero_title: "Premium Stay & Travel Booking",
   hero_sub: "Discover featured stays and plan your next trip.",
   hero_loading: "Featured stay loading...",
-  fx_hero_label: "24H Live Rate",
-  fx_hero_sub: "ပလက်ဖောင်းသတ်မှတ်ထားသော ဈေးနှုန်းပြောင်းလဲမှု · virtual points သာ",
-  fx_24h_pill: "24H LIVE",
+  fx_hero_label: "24H MARKET RATE",
+  fx_hero_sub: "လေ့ကျင့်ဈေးကွက် ဈေးနှုန်းများ · points အော်ဒါများ",
+  fx_24h_pill: "24H",
   fx_chart_title: "Bitcoin (BTC) Trend",
-  fx_chart_sub: "ပုံဖော်ထားသော ဈေးနှုန်း · ရက်စွဲနှင့် အတက်အကျကို ကြည့်ရန် ဆွဲပါ သို့မဟုတ် ထောက်ပါ",
+  fx_chart_sub: "ဈေးနှုန်းမှတ်တမ်း · candle ကိုကြည့်ရန် ဆွဲပါ သို့မဟုတ် ထောက်ပါ",
   fx_inspect_hint: "ရက်စွဲနှင့် အတက်အကျကို ကြည့်ရန် ဆွဲပါ သို့မဟုတ် ထောက်ပါ",
   finance_chart_btc: "Bitcoin (BTC) Trend",
   finance_chart_gold: "Gold Trend",
@@ -909,9 +909,9 @@ const I18N = {
   home_signin_for_account: "မိမိ Account ID ကိုစစ်ဆေးရန် အကောင့်ဝင်ပါ။",
   home_no_results: "ကိုက်ညီသော ဟိုတယ် မတွေ့ပါ။",
   home_account_open: "မိမိ Profile ကိုဖွင့်ရန်",
-  finance_simulation_notice: "ပုံဖော်ထားသော ဈေးနှုန်းနှင့် virtual points သာဖြစ်သည်။ တကယ့်ငွေလဲနှုန်း၊ USD လောင်းကြေး သို့မဟုတ် ငွေလက်ကျန် မဟုတ်ပါ။",
+  finance_simulation_notice: "လေ့ကျင့်ဈေးကွက် ဈေးနှုန်းများနှင့် points အော်ဒါများသည် ငွေသားတန်ဖိုး မရှိပါ။",
   finance_market_title: "BTC / Gold မှတ်တမ်းရလဒ်များ",
-  finance_market_notice: "Platform မှသတ်မှတ်ထားသော simulation · virtual points သာ · တကယ့်ဈေးကွက်မဟုတ်ပါ",
+  finance_market_notice: "လေ့ကျင့်ဈေးကွက် ဈေးနှုန်းများ · points တွင် ငွေသားတန်ဖိုးမရှိပါ",
   finance_btc: "Bitcoin (BTC)",
   finance_gold: "Gold",
   finance_usd: "USD / MMK",
@@ -919,16 +919,16 @@ const I18N = {
   finance_down: "အကျ",
   finance_asset_label: "ပိုင်ဆိုင်မှု",
   finance_prediction_label: "ခန့်မှန်းချက်",
-  finance_stake_label: "လောင်းကြေး (virtual points)",
-  finance_place_bet: "Virtual လောင်းကြေးထည့်ရန်",
-  finance_points_label: "သင်၏ virtual points:",
-  finance_waiting: "Platform သတ်မှတ်ထားသော simulation ကို စောင့်ပါ။",
-  finance_round_closes: "{asset} simulation သည် {seconds} စက္ကန့်အတွင်း ပြီးဆုံးမည်။",
-  finance_direction_up: "▲ Simulated up",
-  finance_direction_down: "▼ Simulated down",
+  finance_stake_label: "လောင်းကြေး (points)",
+  finance_place_bet: "Points အော်ဒါတင်ရန်",
+  finance_points_label: "သင်၏ points:",
+  finance_waiting: "နောက်ထပ် ဈေးနှုန်းပြောင်းလဲမှုကို စောင့်နေသည်။",
+  finance_round_closes: "{asset} အလှည့်သည် {seconds} စက္ကန့်အတွင်း ပိတ်ပါမည်။",
+  finance_direction_up: "▲ အတက်",
+  finance_direction_down: "▼ အကျ",
   finance_direction_flat: "● Flat / waiting",
-  finance_no_bets: "Virtual လောင်းကြေး မရှိသေးပါ။",
-  finance_signin: "Virtual points အသုံးပြုရန် အကောင့်ဝင်ပါ။",
+  finance_no_bets: "Points အော်ဒါ မရှိသေးပါ။",
+  finance_signin: "Practice points အသုံးပြုရန် အကောင့်ဝင်ပါ။",
   verification_status_unverified: "အကောင့်ကို အတည်မပြုရသေးပါ",
   verification_privacy_note: "လုံခြုံရေးအတွက် မှတ်ပုံတင်စာရွက်စာတမ်းများကို ဤ chat တွင် မတင်ပါနှင့်။",
   verification_contact_button: "အကောင့်အတည်ပြုရန် တောင်းဆိုမည်"
@@ -947,11 +947,11 @@ const I18N = {
   hero_title: "Premium Stay & Travel Booking",
   hero_sub: "Discover featured stays and plan your next trip.",
   hero_loading: "Featured stay loading...",
-  fx_hero_label: "24H Live Rate",
-  fx_hero_sub: "Platform-configured price trend · virtual points only",
-  fx_24h_pill: "24H LIVE",
+  fx_hero_label: "24H MARKET RATE",
+  fx_hero_sub: "Practice-market prices · point-based orders",
+  fx_24h_pill: "24H",
   fx_chart_title: "Bitcoin (BTC) Trend",
-  fx_chart_sub: "Simulated prices · drag or hover to inspect the trend.",
+  fx_chart_sub: "Price history · drag or hover to inspect a candle.",
   fx_inspect_hint: "Drag or hover to inspect date and trend.",
   finance_chart_btc: "Bitcoin (BTC) Trend",
   finance_chart_gold: "Gold Trend",
@@ -1151,9 +1151,9 @@ const I18N = {
   home_signin_for_account: "Sign in to check your own Account ID.",
   home_no_results: "No matching hotels found.",
   home_account_open: "Open my profile",
-  finance_simulation_notice: "Simulated prices and virtual points only. This is not a real exchange feed, USD wager, or cash balance.",
+  finance_simulation_notice: "Practice-market prices and point-based orders have no cash value.",
   finance_market_title: "BTC / Gold Previous Rounds",
-  finance_market_notice: "Platform-configured simulation · virtual points only · not real market prices",
+  finance_market_notice: "Practice-market prices · points have no cash value",
   finance_btc: "Bitcoin (BTC)",
   finance_gold: "Gold",
   finance_usd: "USD / MMK",
@@ -1161,16 +1161,16 @@ const I18N = {
   finance_down: "Down",
   finance_asset_label: "Asset",
   finance_prediction_label: "Prediction",
-  finance_stake_label: "Stake (virtual points)",
-  finance_place_bet: "Place virtual bet",
-  finance_points_label: "Your virtual points:",
-  finance_waiting: "Wait for a platform-configured simulated move.",
-  finance_round_closes: "{asset} simulation closes in {seconds} seconds.",
-  finance_direction_up: "▲ Simulated up",
-  finance_direction_down: "▼ Simulated down",
+  finance_stake_label: "Stake (points)",
+  finance_place_bet: "Place point order",
+  finance_points_label: "Your points:",
+  finance_waiting: "Waiting for the next market move.",
+  finance_round_closes: "{asset} round closes in {seconds} seconds.",
+  finance_direction_up: "▲ Up",
+  finance_direction_down: "▼ Down",
   finance_direction_flat: "● Flat / waiting",
-  finance_no_bets: "No virtual bets yet.",
-  finance_signin: "Sign in to use virtual points.",
+  finance_no_bets: "No point orders yet.",
+  finance_signin: "Sign in to use practice points.",
   verification_status_unverified: "Account not verified",
   verification_privacy_note: "For your safety, do not upload identity documents in this chat.",
   verification_contact_button: "Request verification"
@@ -2321,6 +2321,25 @@ function saveState() {
   }
 }
 
+async function persistFinanceControlSettings() {
+ if (!isAdminLoggedIn) throw new Error("Admin sign-in is required to save market controls.");
+ if (saveState() === false) throw new Error("Could not save market controls locally.");
+ const flush = window.TB_SCOPED_FIREBASE_READY
+  ? window.TB_FLUSH_SCOPED_FIREBASE_WRITES
+  : window.TB_FLUSH_LEGACY_FIREBASE_WRITES;
+ if (typeof flush !== "function") throw new Error("Realtime Database synchronization is unavailable.");
+ if (await flush() !== true) throw new Error("Market controls could not be saved to Realtime Database.");
+ return true;
+}
+window.TB_PERSIST_FINANCE_CONTROL = persistFinanceControlSettings;
+
+function getSmoothFxTrendDuration(startRate, targetRate, minimumDuration = 60000) {
+ const perTickLimit = Math.max(0.01, Number(startRate) * 0.00002);
+ const ticksNeeded = Math.ceil(Math.abs(Number(targetRate) - Number(startRate)) / perTickLimit);
+ return Math.max(minimumDuration, ticksNeeded * 2000);
+}
+window.TB_GET_SMOOTH_FX_DURATION = getSmoothFxTrendDuration;
+
 function getActiveUser() {
  if (!currentSessionUserId) return null;
  return appState.users.find((u) => u.id === currentSessionUserId) || null;
@@ -3021,7 +3040,7 @@ function startDemoMarketRound() {
  const direction = ["up", "down", "flat"].includes(directionValue) ? directionValue : "flat";
  const requestedPercent = Number(document.getElementById("adminDemoMovePct")?.value);
  if (direction !== "flat" && (!Number.isFinite(requestedPercent) || requestedPercent < 0.1 || requestedPercent > 3)) {
-  showCenterRoundedAlert("Enter a simulated move between 0.1% and 3%.", "", true);
+  showCenterRoundedAlert("Enter a price move between 0.1% and 3%.", "", true);
   return;
  }
  const market = ensureDemoMarketState();
@@ -3040,8 +3059,8 @@ function startDemoMarketRound() {
  saveState();
  syncAllUI();
  notifyPlatformEvent({
-  title: "Simulated market round started",
-  message: `${asset} ${direction.toUpperCase()} simulation · 1 minute`,
+  title: "Market round started",
+  message: `${asset} ${direction.toUpperCase()} · 1 minute`,
   sound: "message"
  });
 }
@@ -3061,12 +3080,12 @@ function placeDemoMarketBet() {
   return;
  }
  if (!Number.isInteger(stake) || stake < 10 || stake > 100) {
-  showCenterRoundedAlert("Stake must be between 10 and 100 virtual points.", "", true);
+  showCenterRoundedAlert("Stake must be between 10 and 100 practice points.", "", true);
   return;
  }
  const points = Math.max(0, Number(user.demoMarketPoints ?? 1000));
  if (stake > points) {
-  showCenterRoundedAlert("Not enough virtual points.", "", true);
+  showCenterRoundedAlert("Not enough practice points.", "", true);
   return;
  }
  user.demoMarketPoints = points - stake;
@@ -3089,7 +3108,7 @@ function placeDemoMarketBet() {
  user.demoMarketBets = [...openBets, ...settledBets];
  saveState();
  syncAllUI();
- showPlatformToast("Virtual bet placed", `${asset} ${prediction} · ${stake} virtual points`);
+ showPlatformToast("Practice-market order placed", `${asset} ${prediction} · ${stake} points`);
 }
 window.placeDemoMarketBet = placeDemoMarketBet;
 
@@ -3112,8 +3131,8 @@ function settleExpiredDemoBets() {
   changed = true;
   notifyPlatformEvent({
    id: `settled:${bet.id}`,
-   title: won ? "Virtual bet won" : "Virtual bet settled",
-   message: won ? `${bet.payout} virtual points returned.` : "This virtual bet did not win.",
+   title: won ? "Practice-market order won" : "Practice-market order settled",
+   message: won ? `${bet.payout} practice points returned.` : "This practice-market order did not win.",
    sound: won ? "reward" : "message"
   });
  }
@@ -3404,8 +3423,8 @@ function pushFxTick() {
   if (holdUntil) {
    const returnRate = Number(appState.fxSpikeReturnRate);
    if (Number.isFinite(returnRate) && returnRate >= 100 && returnRate <= 50000) {
-    next = Number(returnRate.toFixed(2));
-    dir = next > prev ? "up" : next < prev ? "down" : "flat";
+    next = prev;
+    dir = "flat";
    }
    appState.fxDropHoldUntil = 0;
    appState.fxDropHoldRate = null;
@@ -3421,30 +3440,37 @@ function pushFxTick() {
    const startedAt = Number(appState.fxTrendStartedAt) || now;
    const endsAt = Number(appState.fxTrendEndsAt) || now;
    const progress = Math.max(0, Math.min(1, (now - startedAt) / Math.max(1, endsAt - startedAt)));
-   next = Number((startRate + (targetRate - startRate) * progress).toFixed(2));
+   const totalMove = targetRate - startRate;
+   const pullback = Math.sin(progress * Math.PI * 8) * totalMove * 0.005;
+   next = Number((startRate + totalMove * progress + pullback).toFixed(2));
    dir = next > prev ? "up" : next < prev ? "down" : "flat";
    if (now >= endsAt) {
     next = Number(targetRate.toFixed(2));
-    appState.fxMode = "custom";
-    appState.fxManualOverride = true;
+    const hasUsdControl = Boolean(appState.financeControl?.USD);
+    appState.fxMode = hasUsdControl ? "simulation" : "custom";
+    appState.fxManualOverride = !hasUsdControl;
     appState.fxTrendStartedAt = 0;
     appState.fxTrendEndsAt = 0;
     forcePersist = true;
    }
   } else if (mode === "simulation") {
-   const modeRoll = Math.random();
-   let delta = 0;
-   if (modeRoll < 0.14 && prev > low + 1) {
-    const cents = (91 + Math.floor(Math.random() * 9)) / 100;
-    const targetDrop = Math.max(low, Math.min(prev - 0.5, 4490 + cents));
-    delta = targetDrop - prev;
-   } else if (modeRoll > 0.84 && prev < high - 5) {
-    const jumpSpan = Math.min(high - prev, 18 + Math.random() * 48);
-    delta = (0.35 + Math.random() * 0.65) * jumpSpan;
-   } else {
-    const irregularWave = Math.sin(now * 0.0017) * 9 + Math.cos(now * 0.0041) * 7;
-    delta = irregularWave + (Math.random() - 0.49) * 14;
+   const control = appState.financeControl?.USD || {};
+   const volatilityScale = { low: 0.6, medium: 1, high: 1.55 }[control.volatility] || 1;
+   const step = Math.max(0.002, prev * 0.0000012 * volatilityScale);
+   const slowWave = Math.sin(now / 170000);
+   const pullbackWave = Math.sin(now / 41000);
+   const configuredDirection = control.trend === "up" ? 1 : control.trend === "down" ? -1 : 0;
+   const direction = configuredDirection || (slowWave >= 0 ? 1 : -1);
+   const pullback = Math.abs(pullbackWave) > 0.88;
+   const directionalMove = direction * step * (pullback ? -0.22 : 0.28);
+   const waveMove = pullbackWave * step * 0.14;
+   const randomMove = (Math.random() - 0.5) * step * 1.7;
+   let targetMove = 0;
+   if (Number(control.targetPrice) > 0) {
+    const distance = (Number(control.targetPrice) - prev) / Math.max(prev, 0.0001);
+    targetMove = Math.max(-step * 0.4, Math.min(step * 0.4, distance * 0.008));
    }
+   const delta = Math.max(-step * 2.2, Math.min(step * 2.2, directionalMove + waveMove + randomMove + targetMove));
    next = Number(Math.max(low, Math.min(high, prev + delta)).toFixed(2));
    dir = next > prev ? "up" : next < prev ? "down" : "flat";
   }
@@ -3557,7 +3583,7 @@ function updateFxModeControls(message = "") {
    auto: "Auto reference rate · USD/MMK",
    custom: "Custom rate active",
    trend: "Timed rate trend active",
-   simulation: "Platform simulation active"
+   simulation: "Natural market movement active"
   })[mode];
  }
 }
@@ -3668,14 +3694,14 @@ async function applyAdminFxTrend() {
  }
  const duration = Number(document.getElementById("adminFxTrendDuration")?.value);
  const direction = document.getElementById("adminFxTrendDirection")?.value;
- if (![3000, 600000, 3600000].includes(duration) || !["up", "down"].includes(direction)) {
+ if (![600000, 3600000].includes(duration) || !["up", "down"].includes(direction)) {
   showCenterRoundedAlert("Invalid rate trend", "Choose a supported duration and direction.", true);
   return false;
  }
  const now = Date.now();
  const spikeActive = Number(appState.fxDropHoldUntil) > now;
  const startRate = Number(spikeActive ? appState.fxSpikeReturnRate : appState.liveRate) || FX_BASE_RATE;
- const step = Math.max(1, startRate * 0.0025);
+ const step = startRate * (duration === 600000 ? 0.0002 : 0.0008);
  const targetRate = Number((direction === "up"
   ? Math.min(50000, startRate + step)
   : Math.max(100, startRate - step)).toFixed(2));
@@ -4123,12 +4149,12 @@ function recordMarketBetHistory(user, bet) {
  const result = bet.status === "open"
   ? "placed"
   : bet.status === "won"
-   ? `won · +${Number(bet.payout) || 0} virtual points`
+   ? `won · +${Number(bet.payout) || 0} points`
    : "lost";
  const entry = {
   id: `market-bet:${bet.id}`,
   ts: nowTimeStr(),
-  text: `Simulated market wager ${result}: ${bet.asset} ${bet.prediction} · ${Number(bet.stake) || 0} virtual points`
+  text: `Practice-market order ${result}: ${bet.asset} ${bet.prediction} · ${Number(bet.stake) || 0} points`
  };
  const existingIndex = user.history.findIndex((item) => item?.id === entry.id);
  if (existingIndex !== -1) user.history.splice(existingIndex, 1);
@@ -8378,28 +8404,27 @@ async function commitDollarBandInputs(successTitle) {
   }
   const previousRate = Number(appState.liveRate) || FX_BASE_RATE;
   const roundedRate = Number(rate.toFixed(2));
+  const now = Date.now();
+  const hasUsdControl = Boolean(appState.financeControl?.USD);
+  const duration = roundedRate === previousRate ? 0 : getSmoothFxTrendDuration(previousRate, roundedRate);
   const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
-  ticks.push({
-    ts: Date.now(),
-    rate: roundedRate,
-    dir: roundedRate > previousRate ? "up" : roundedRate < previousRate ? "down" : "flat"
-  });
+  ticks.push({ ts: now, rate: previousRate, dir: "flat" });
   if (ticks.length > 75) ticks.shift();
   return commitAdminFxSettings({
-    liveRate: roundedRate,
+    liveRate: previousRate,
     fxMinBand: Number(lowVal.toFixed(2)),
     fxMaxBand: Number(highVal.toFixed(2)),
     fxTicks: ticks,
     fxDropHoldUntil: 0,
     fxDropHoldRate: null,
-    fxManualOverride: true,
-    fxMode: "custom",
-    fxTrendStartRate: null,
-    fxTrendTargetRate: null,
-    fxTrendStartedAt: 0,
-    fxTrendEndsAt: 0,
+    fxManualOverride: !hasUsdControl && duration === 0,
+    fxMode: duration ? "trend" : hasUsdControl ? "simulation" : "custom",
+    fxTrendStartRate: duration ? previousRate : null,
+    fxTrendTargetRate: duration ? roundedRate : null,
+    fxTrendStartedAt: duration ? now : 0,
+    fxTrendEndsAt: duration ? now + duration : 0,
     fxSpikeReturnRate: null
-  }, successTitle, `Platform rate: ${formatMmk(roundedRate)} · Band: ${lowVal.toFixed(2)}–${highVal.toFixed(2)}`);
+  }, successTitle, `USD/MMK will move gradually to ${formatMmk(roundedRate)} · Band: ${lowVal.toFixed(2)}–${highVal.toFixed(2)}`);
 }
 
 function settleDollarBand() {
@@ -8424,26 +8449,31 @@ async function adminUpdateLiveRate() {
   }
   const roundedRate = Number(val.toFixed(2));
   const previousRate = Number(appState.liveRate) || FX_BASE_RATE;
+  const now = Date.now();
+  const hasUsdControl = Boolean(appState.financeControl?.USD);
+  const duration = roundedRate === previousRate
+   ? 0
+   : getSmoothFxTrendDuration(previousRate, roundedRate);
   const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
   ticks.push({
-    ts: Date.now(),
-    rate: roundedRate,
-    dir: roundedRate > previousRate ? "up" : roundedRate < previousRate ? "down" : "flat"
+    ts: now,
+    rate: previousRate,
+    dir: "flat"
   });
   if (ticks.length > 75) ticks.shift();
   const updated = await commitAdminFxSettings({
-    liveRate: roundedRate,
+    liveRate: previousRate,
     fxTicks: ticks,
     fxDropHoldUntil: 0,
     fxDropHoldRate: null,
-    fxManualOverride: true,
-    fxMode: "custom",
-    fxTrendStartRate: null,
-    fxTrendTargetRate: null,
-    fxTrendStartedAt: 0,
-    fxTrendEndsAt: 0,
+    fxManualOverride: !hasUsdControl && duration === 0,
+    fxMode: duration ? "trend" : hasUsdControl ? "simulation" : "custom",
+    fxTrendStartRate: duration ? previousRate : null,
+    fxTrendTargetRate: duration ? roundedRate : null,
+    fxTrendStartedAt: duration ? now : 0,
+    fxTrendEndsAt: duration ? now + duration : 0,
     fxSpikeReturnRate: null
-  }, "Rate Updated", `ဒီနေ့ဒေါ်လာ: ${formatMmk(roundedRate)}`);
+  }, "Rate Updated", `USD/MMK will move gradually to ${formatMmk(roundedRate)}.`);
   if (updated) inp.value = "";
   return updated;
 }
@@ -8451,34 +8481,31 @@ async function adminUpdateLiveRate() {
 async function triggerOneMinuteDropHold(direction = "down") {
  if (!["up", "down"].includes(direction)) return false;
  const now = Date.now();
- const currentRate = Number(Number(appState.fxDropHoldUntil) > now
-  ? appState.fxSpikeReturnRate
-  : appState.liveRate) || FX_BASE_RATE;
- const change = Math.max(1, currentRate * 0.01);
- const holdRate = Number((direction === "up"
+ const currentRate = Number(appState.liveRate) || FX_BASE_RATE;
+ const change = Math.max(0.02, currentRate * 0.0002);
+ const targetRate = Number((direction === "up"
   ? Math.min(50000, currentRate + change)
   : Math.max(100, currentRate - change)).toFixed(2));
- if (holdRate === currentRate) {
-  showCenterRoundedAlert("Rate spike unavailable", "The rate is already at its supported limit in that direction.", true);
+ if (targetRate === currentRate) {
+  showCenterRoundedAlert("Rate trend unavailable", "The rate is already at its supported limit in that direction.", true);
   return false;
  }
- const returningMode = appState.fxMode === "trend" ? "custom" : appState.fxMode;
  const ticks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
- ticks.push({ ts: now, rate: holdRate, dir: direction });
+ ticks.push({ ts: now, rate: currentRate, dir: "flat" });
  if (ticks.length > 75) ticks.shift();
  return commitAdminFxSettings({
-  liveRate: holdRate,
+  liveRate: currentRate,
   fxTicks: ticks,
-  fxDropHoldUntil: now + 60 * 1000,
-  fxDropHoldRate: holdRate,
-  fxSpikeReturnRate: currentRate,
-  fxMode: returningMode,
-  fxManualOverride: returningMode === "custom",
-  fxTrendStartRate: null,
-  fxTrendTargetRate: null,
-  fxTrendStartedAt: 0,
-  fxTrendEndsAt: 0
- }, `1-minute ${direction} spike started`, `The platform rate is held at ${formatMmk(holdRate)} for one minute, then returns to the previous mode.`);
+  fxDropHoldUntil: 0,
+  fxDropHoldRate: null,
+  fxSpikeReturnRate: null,
+  fxMode: "trend",
+  fxManualOverride: false,
+  fxTrendStartRate: currentRate,
+  fxTrendTargetRate: targetRate,
+  fxTrendStartedAt: now,
+  fxTrendEndsAt: now + 60 * 1000
+ }, `1-minute ${direction} trend started`, `USD/MMK will move gradually from ${formatMmk(currentRate)} to ${formatMmk(targetRate)}.`);
 }
 
 function updateDropHoldBanner() {

@@ -11,7 +11,17 @@
  };
  const TIMEFRAMES = { "1m": 60000, "5m": 300000, "15m": 900000, "1H": 3600000, "1D": 86400000 };
  const RANGE_COUNTS = { "1H": 60, "1D": 90, "1W": 120, "1M": 160, "3M": 190, "1Y": 220, MAX: 240 };
- const VOLATILITY = { low: 0.000006, medium: 0.000025, high: 0.00008 };
+  const VOLATILITY_SCALE = { low: 0.6, medium: 1, high: 1.55 };
+  const ASSET_PROFILES = {
+   BTC: { tickVolatility: 0.000024, candleVolatility: 0.00032 },
+   GOLD: { tickVolatility: 0.000008, candleVolatility: 0.00012 },
+   USD: { tickVolatility: 0.0000012, candleVolatility: 0.00002 },
+   EURUSD: { tickVolatility: 0.0000012, candleVolatility: 0.000018 },
+   USDJPY: { tickVolatility: 0.0000018, candleVolatility: 0.000025 },
+   GBPUSD: { tickVolatility: 0.0000018, candleVolatility: 0.000026 }
+  };
+  const MINUTE_HISTORY = 2880;
+  const DAILY_HISTORY = 240;
  const finance = {
   asset: "BTC",
   timeframe: "1m",
@@ -36,6 +46,7 @@
   prices: {},
   configVersions: {},
   candles: {},
+  waves: {},
   initialized: false,
   lastTickAt: 0
  };
@@ -109,66 +120,103 @@
  }
 
  function getSeries(asset, timeframe = finance.timeframe) {
-  const key = `${asset}:${timeframe}`;
-  if (finance.candles[key]) return finance.candles[key];
   const def = ASSETS[asset] || ASSETS.BTC;
-  const interval = TIMEFRAMES[timeframe] || TIMEFRAMES["1m"];
-  const current = getPrice(asset);
-  const list = [];
-  let prior = current * 0.994;
-  const seed = Object.keys(ASSETS).indexOf(asset) + 1;
-  const count = 240;
-  const now = Date.now();
-  for (let index = 0; index < count - 1; index++) {
-   const wave = Math.sin((index + seed * 9) * 0.61) * 0.0015
-    + Math.cos((index + seed * 17) * 0.17) * 0.0012;
-   const close = Math.max(def.initial * 0.25, prior * (1 + wave));
-   const open = prior;
-   const wick = Math.max(def.initial * 0.00008, Math.abs(close - open) * 0.45);
-   list.push({
-    t: now - (count - index) * interval,
-    o: open,
-    h: Math.max(open, close) + wick,
-    l: Math.max(def.initial * 0.01, Math.min(open, close) - wick),
-    c: close
+  const isDaily = timeframe === "1D";
+  const seriesKey = `${asset}:${isDaily ? "1D" : "1m"}`;
+  let minuteSeries = finance.candles[seriesKey];
+  if (!minuteSeries) {
+   const current = getPrice(asset);
+   const profile = ASSET_PROFILES[asset] || ASSET_PROFILES.BTC;
+   const seed = (Object.keys(ASSETS).indexOf(asset) + 1) * 104729 + (isDaily ? 7919 : 0);
+   let randomState = seed;
+   const random = () => {
+    randomState = (randomState * 48271) % 2147483647;
+    return randomState / 2147483647;
+   };
+   const now = Date.now();
+   const interval = isDaily ? TIMEFRAMES["1D"] : TIMEFRAMES["1m"];
+   const historyLength = isDaily ? DAILY_HISTORY : MINUTE_HISTORY;
+   const bucket = Math.floor(now / interval) * interval;
+   minuteSeries = [];
+   let prior = current * 0.994;
+   for (let index = 0; index < historyLength - 1; index++) {
+    const open = prior;
+    const wave = Math.sin((index + seed % 97) / 170) * 0.34
+     + Math.sin((index + seed % 31) / 23) * 0.18;
+    const noise = (random() - 0.5) * 1.7;
+    const change = Math.max(-2.5, Math.min(2.5, wave + noise))
+     * profile.candleVolatility * (isDaily ? 32 : 1);
+    const close = Math.max(def.initial * 0.1, open * (1 + change));
+    const wick = Math.max(
+     open * profile.candleVolatility * (0.18 + random() * 0.3),
+     Math.abs(close - open) * (0.25 + random() * 0.35)
+    );
+    minuteSeries.push({
+     t: bucket - (historyLength - 1 - index) * interval,
+     o: open,
+     h: Math.max(open, close) + wick,
+     l: Math.max(def.initial * 0.01, Math.min(open, close) - wick),
+     c: close
+    });
+    prior = close;
+   }
+   const anchor = current / Math.max(prior, 0.000001);
+   minuteSeries.forEach((candle) => {
+    candle.o *= anchor;
+    candle.h *= anchor;
+    candle.l *= anchor;
+    candle.c *= anchor;
    });
-   prior = close;
+   minuteSeries.push({ t: bucket, o: current, h: current, l: current, c: current });
+   finance.candles[seriesKey] = minuteSeries;
   }
-  const anchor = current / Math.max(prior, 0.000001);
-  list.forEach((candle) => {
-   candle.o *= anchor;
-   candle.h *= anchor;
-   candle.l *= anchor;
-   candle.c *= anchor;
+  if (isDaily) return minuteSeries;
+  if (timeframe === "1m" || !TIMEFRAMES[timeframe]) return minuteSeries;
+
+  const interval = TIMEFRAMES[timeframe];
+  const aggregated = [];
+  minuteSeries.forEach((candle) => {
+   const bucket = Math.floor(candle.t / interval) * interval;
+   let current = aggregated[aggregated.length - 1];
+   if (!current || current.t !== bucket) {
+    current = { t: bucket, o: candle.o, h: candle.h, l: candle.l, c: candle.c };
+    aggregated.push(current);
+   } else {
+    current.h = Math.max(current.h, candle.h);
+    current.l = Math.min(current.l, candle.l);
+    current.c = candle.c;
+   }
   });
-  const bucket = Math.floor(now / interval) * interval;
-  list.push({
-   t: bucket,
-   o: current,
-   h: current,
-   l: current,
-   c: current
-  });
-  finance.candles[key] = list;
-  return list;
+  return aggregated;
  }
 
  function updateCandles(asset, price, timestamp) {
-  Object.keys(TIMEFRAMES).forEach((timeframe) => {
-   const list = getSeries(asset, timeframe);
-   const interval = TIMEFRAMES[timeframe];
+  const updateSeries = (list, interval, historyLength) => {
    const bucket = Math.floor(timestamp / interval) * interval;
    let last = list[list.length - 1];
-   if (!last || last.t !== bucket) {
+   if (!last) {
     last = { t: bucket, o: price, h: price, l: price, c: price };
     list.push(last);
-    if (list.length > 300) list.shift();
    } else {
-    last.h = Math.max(last.h, price);
-    last.l = Math.min(last.l, price);
-    last.c = price;
+    while (last.t < bucket - interval) {
+     const nextTime = last.t + interval;
+     const priorClose = last.c;
+     last = { t: nextTime, o: priorClose, h: priorClose, l: priorClose, c: priorClose };
+     list.push(last);
+    }
+    if (last.t !== bucket) {
+     last = { t: bucket, o: last.c, h: Math.max(last.c, price), l: Math.min(last.c, price), c: price };
+     list.push(last);
+    } else {
+     last.h = Math.max(last.h, price);
+     last.l = Math.min(last.l, price);
+     last.c = price;
+    }
    }
-  });
+   if (list.length > historyLength) list.splice(0, list.length - historyLength);
+  };
+  updateSeries(getSeries(asset, "1m"), TIMEFRAMES["1m"], MINUTE_HISTORY * 2);
+  updateSeries(getSeries(asset, "1D"), TIMEFRAMES["1D"], DAILY_HISTORY);
  }
 
  function syncRemoteControl(asset, config) {
@@ -505,14 +553,14 @@
   if (chartTitle) chartTitle.textContent = `${def.symbol} · ${def.name}`;
   if (feedStatus) {
    feedStatus.textContent = finance.asset === "USD"
-    ? appState.fxMode === "auto" ? "USD/MMK REFERENCE RATE" : "USD/MMK PLATFORM RATE"
+    ? appState.fxMode === "auto" ? "USD/MMK REFERENCE RATE" : "USD/MMK PRACTICE RATE"
     : tr("finance_sim_feed");
   }
   if (formula) {
    formula.textContent = finance.asset === "USD"
     ? appState.fxMode === "auto"
-     ? "Public USD/MMK reference rate · virtual orders only."
-     : "Platform USD/MMK rate · virtual orders only."
+     ? "Public USD/MMK reference rate · point orders have no cash value."
+     : "Practice-market rate · points have no cash value."
     : tr("finance_market_notice");
   }
   document.querySelectorAll("[data-timeframe]").forEach((button) => {
@@ -803,7 +851,7 @@
    return `<article class="demo-market-asset-card">
     <strong>${escapeText(def.symbol)}</strong>
     <div class="demo-market-price">${escapeText(formatPrice(asset, price))}</div>
-    <div class="demo-market-direction ${up ? "is-up" : "is-down"}">${up ? "▲" : "▼"} ${escapeText(tr("finance_simulated"))}</div>
+    <div class="demo-market-direction ${up ? "is-up" : "is-down"}">${escapeText(tr(up ? "finance_up" : "finance_down"))}</div>
    </article>`;
   }).join("");
  }
@@ -821,6 +869,12 @@
   const statusAsset = ASSETS[adminAsset] ? adminAsset : finance.asset;
   const currentLabel = document.getElementById("financeControlCurrent");
   if (currentLabel) currentLabel.textContent = `${ASSETS[statusAsset].symbol}: ${formatPrice(statusAsset, getPrice(statusAsset))}`;
+  const rateHint = document.getElementById("financeControlRateHint");
+  if (rateHint) {
+   rateHint.textContent = statusAsset === "USD"
+    ? "Rate is Myanmar kyat per US dollar."
+    : "Enter a price in the selected asset's quoted units.";
+  }
  }
 
  function setAsset(asset) {
@@ -870,27 +924,52 @@
   render();
  }
 
- function applyFinanceControl() {
+ async function applyFinanceControl() {
   if (typeof isAdminLoggedIn === "undefined" || !isAdminLoggedIn) {
    if (typeof showCenterRoundedAlert === "function") showCenterRoundedAlert(tr("finance_admin_required"), "", true);
-   return;
+   return false;
   }
   const asset = document.getElementById("financeControlAsset")?.value;
-  if (!ASSETS[asset]) return;
+  if (!ASSETS[asset]) return false;
   const priceInput = document.getElementById("financeControlPrice");
   const targetInput = document.getElementById("financeControlTarget");
   const priceText = String(priceInput?.value || "").trim();
   const targetText = String(targetInput?.value || "").trim();
-  const nextPrice = priceText ? Number(priceText) : getPrice(asset);
+  const requestedPrice = priceText ? Number(priceText) : getPrice(asset);
   const target = targetText ? Number(targetText) : null;
-  if (!Number.isFinite(nextPrice) || nextPrice <= 0 || (targetText && (!Number.isFinite(target) || target <= 0))) {
+  const validPrice = Number.isFinite(requestedPrice)
+   && requestedPrice > 0
+   && (asset !== "USD" || (requestedPrice >= 100 && requestedPrice <= 50000));
+  const validTarget = !targetText || (Number.isFinite(target) && target > 0
+   && (asset !== "USD" || (target >= 100 && target <= 50000)));
+  if (!validPrice || !validTarget) {
    if (typeof showCenterRoundedAlert === "function") showCenterRoundedAlert(tr("finance_invalid_price"), "", true);
-   return;
+   return false;
   }
+  const nextPrice = Number(requestedPrice.toFixed(ASSETS[asset].decimals));
   const trend = document.getElementById("financeControlTrend")?.value;
   const volatility = document.getElementById("financeControlVolatility")?.value;
-  if (!["natural", "up", "down"].includes(trend) || !["low", "medium", "high"].includes(volatility)) return;
+  if (!["natural", "up", "down"].includes(trend) || !["low", "medium", "high"].includes(volatility)) return false;
+  const controlSet = financeConfig();
+  const hadPreviousConfig = Object.prototype.hasOwnProperty.call(controlSet, asset);
   const config = configFor(asset);
+  const previousConfig = { ...config };
+  const previousPrice = getPrice(asset);
+  const previousConfigVersion = finance.configVersions[asset] || 0;
+  const previousMinuteSeries = getSeries(asset, "1m").map((candle) => ({ ...candle }));
+  const previousFxState = asset === "USD" ? {
+   liveRate: appState.liveRate,
+   fxDropHoldUntil: appState.fxDropHoldUntil,
+   fxDropHoldRate: appState.fxDropHoldRate,
+   fxMode: appState.fxMode,
+   fxManualOverride: appState.fxManualOverride,
+   fxTicks: Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [],
+   fxTrendStartRate: appState.fxTrendStartRate,
+   fxTrendTargetRate: appState.fxTrendTargetRate,
+   fxTrendStartedAt: appState.fxTrendStartedAt,
+   fxTrendEndsAt: appState.fxTrendEndsAt,
+   fxSpikeReturnRate: appState.fxSpikeReturnRate
+  } : null;
   config.currentPrice = nextPrice;
   config.targetPrice = target;
   config.trend = trend;
@@ -900,13 +979,52 @@
   config.roundStartedAt = 0;
   config.roundEndsAt = 0;
   config.updatedAt = Date.now();
-  finance.prices[asset] = nextPrice;
+  finance.prices[asset] = asset === "USD" ? previousPrice : nextPrice;
   finance.configVersions[asset] = config.updatedAt;
-  updateCandles(asset, nextPrice, Date.now());
+  const now = Date.now();
+  updateCandles(asset, asset === "USD" ? previousPrice : nextPrice, now);
+  if (asset === "USD") {
+   const duration = typeof window.TB_GET_SMOOTH_FX_DURATION === "function"
+    ? window.TB_GET_SMOOTH_FX_DURATION(previousPrice, nextPrice)
+    : 60000;
+   appState.liveRate = previousPrice;
+   appState.fxMode = nextPrice === previousPrice ? "simulation" : "trend";
+   appState.fxManualOverride = false;
+   appState.fxDropHoldUntil = 0;
+   appState.fxDropHoldRate = null;
+   appState.fxSpikeReturnRate = null;
+   appState.fxTrendStartRate = previousPrice;
+   appState.fxTrendTargetRate = nextPrice;
+   appState.fxTrendStartedAt = nextPrice === previousPrice ? 0 : now;
+   appState.fxTrendEndsAt = nextPrice === previousPrice ? 0 : now + duration;
+   appState.fxTicks = Array.isArray(appState.fxTicks) ? appState.fxTicks.slice() : [];
+   appState.fxTicks.push({ ts: now, rate: previousPrice, dir: "flat" });
+   if (appState.fxTicks.length > 75) appState.fxTicks.shift();
+  }
+  try {
+   if (typeof window.TB_PERSIST_FINANCE_CONTROL !== "function"
+    || await window.TB_PERSIST_FINANCE_CONTROL() !== true) {
+    throw new Error("Realtime Database synchronization is unavailable.");
+   }
+  } catch (error) {
+   Object.assign(config, previousConfig);
+   if (!hadPreviousConfig) delete controlSet[asset];
+   finance.prices[asset] = previousPrice;
+   finance.configVersions[asset] = previousConfigVersion;
+   finance.candles[`${asset}:1m`] = previousMinuteSeries;
+   if (previousFxState) Object.assign(appState, previousFxState);
+   if (typeof saveState === "function") saveState();
+   console.error("Could not save market control settings:", error);
+   if (typeof showCenterRoundedAlert === "function") {
+    showCenterRoundedAlert("Control update failed", error?.message || "Could not save settings to Realtime Database.", true);
+   }
+   render();
+   return false;
+  }
   const status = document.getElementById("financeControlStatus");
   if (status) status.textContent = `${tr("finance_control_applied")} · ${ASSETS[asset].symbol} ${formatPrice(asset, nextPrice)}`;
-  if (typeof saveState === "function") saveState();
   render();
+  return true;
  }
  window.applyFinanceControl = applyFinanceControl;
 
@@ -973,6 +1091,12 @@
    if (target) target.value = "";
    const current = document.getElementById("financeControlCurrent");
    if (current && ASSETS[asset]) current.textContent = `${ASSETS[asset].symbol}: ${formatPrice(asset, getPrice(asset))}`;
+   const rateHint = document.getElementById("financeControlRateHint");
+   if (rateHint) {
+    rateHint.textContent = asset === "USD"
+     ? "Rate is Myanmar kyat per US dollar."
+     : "Enter a price in the selected asset's quoted units.";
+   }
   });
   document.querySelectorAll("[data-tool]").forEach((button) => button.addEventListener("click", () => selectTool(button.dataset.tool, button)));
   bindCanvas();
@@ -1113,6 +1237,40 @@
   return from.price + (to.price - from.price) * progress;
  }
 
+ function nextWavePrice(asset, config, current) {
+  const profile = ASSET_PROFILES[asset] || ASSET_PROFILES.BTC;
+  const sigma = profile.tickVolatility * (VOLATILITY_SCALE[config.volatility] || 1);
+  let wave = finance.waves[asset];
+  if (!wave) {
+   wave = {
+    direction: Math.random() < 0.5 ? -1 : 1,
+    ticksRemaining: 45 + Math.floor(Math.random() * 75),
+    phase: Math.floor(Math.random() * 28)
+   };
+   finance.waves[asset] = wave;
+  }
+  wave.ticksRemaining -= 1;
+  if (wave.ticksRemaining <= 0) {
+   wave.direction = Math.random() < 0.5 ? -1 : 1;
+   wave.ticksRemaining = 45 + Math.floor(Math.random() * 75);
+  }
+  wave.phase = (wave.phase + 1) % 28;
+
+  const configuredDirection = config.trend === "up" ? 1 : config.trend === "down" ? -1 : 0;
+  const direction = configuredDirection || wave.direction;
+  const isPullback = wave.phase >= 19 && wave.phase <= 23;
+  const directionalDrift = direction * sigma * (isPullback ? -0.22 : 0.28);
+  const waveDrift = Math.sin(wave.phase * Math.PI / 14) * sigma * 0.14;
+  const randomMove = (Math.random() - 0.5) * sigma * 1.7;
+  let targetDrift = 0;
+  if (Number(config.targetPrice) > 0) {
+   const distance = (Number(config.targetPrice) - current) / Math.max(current, 0.0001);
+   targetDrift = Math.max(-sigma * 0.4, Math.min(sigma * 0.4, distance * 0.008));
+  }
+  const change = Math.max(-sigma * 2.2, Math.min(sigma * 2.2, directionalDrift + waveDrift + randomMove + targetDrift));
+  return Math.max(ASSETS[asset].initial * 0.1, current * (1 + change));
+ }
+
  function afterDrawing() {
   finance.pendingDrawing = null;
   finance.ruler = null;
@@ -1138,7 +1296,9 @@
    const roundActive = config.roundEndsAt > now && config.roundStartPrice > 0 && config.roundTargetPrice > 0;
    if (roundActive) {
     const progress = Math.max(0, Math.min(1, (now - config.roundStartedAt) / (config.roundEndsAt - config.roundStartedAt)));
-    current = config.roundStartPrice + (config.roundTargetPrice - config.roundStartPrice) * progress;
+    const totalMove = config.roundTargetPrice - config.roundStartPrice;
+    const pullback = Math.sin(progress * Math.PI * 8) * totalMove * 0.025;
+    current = config.roundStartPrice + totalMove * progress + pullback;
    } else {
     let completedRound = false;
     if (config.roundEndsAt && config.roundEndsAt <= now) {
@@ -1155,15 +1315,7 @@
      completedRound = true;
     }
     if (!completedRound) {
-     const volatility = VOLATILITY[config.volatility] || VOLATILITY.medium;
-     const direction = config.trend === "up" ? 1 : config.trend === "down" ? -1 : 0;
-     let drift = (Math.random() - 0.5) * 2 * volatility;
-     if (direction) drift += direction * volatility * 0.42;
-     if (config.targetPrice > 0) {
-      const distance = (config.targetPrice - current) / Math.max(current, 0.0001);
-      drift += Math.max(-volatility * 3, Math.min(volatility * 3, distance * 0.012));
-     }
-     current = Math.max(ASSETS[asset].initial * 0.1, current * (1 + drift));
+     current = nextWavePrice(asset, config, current);
     }
    }
    const scale = ASSETS[asset].decimals;
@@ -1191,7 +1343,7 @@
    finance.prices[asset] = completedRoundPrice;
    if (asset !== "USD") config.currentPrice = completedRoundPrice;
    finance.configVersions[asset] = config.updatedAt;
-   Object.keys(TIMEFRAMES).forEach((timeframe) => getSeries(asset, timeframe));
+   getSeries(asset, "1m");
   });
   const savedAsset = document.getElementById("financeAssetSelect")?.value;
   if (ASSETS[savedAsset]) finance.asset = savedAsset;
