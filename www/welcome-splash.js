@@ -61,17 +61,33 @@
   splash.classList.add("is-loading");
   loading?.setAttribute("aria-hidden", "false");
   const startedAt = performance.now();
+  const slowdowns = Array.from({ length: 2 + Math.floor(Math.random() * 2) }, () => ({
+   center: 0.08 + Math.random() * 0.84,
+   width: 0.035 + Math.random() * 0.035,
+   strength: 0.002 + Math.random() * 0.003
+  }));
+  const organicCurve = (position) => slowdowns.reduce((value, slowdown) => {
+   const distance = (position - slowdown.center) / slowdown.width;
+   return value - slowdown.strength * Math.exp(-distance * distance);
+  }, position);
+  const curveStart = organicCurve(0);
+  const curveEnd = organicCurve(1);
+  let lastProgress = 0;
   const updateProgress = (timestamp) => {
-   const progress = Math.min(100, ((timestamp - startedAt) / 1500) * 100);
-   const displayedProgress = Math.floor(progress);
-   if (progressFill) progressFill.style.width = `${progress}%`;
+   const elapsed = Math.min(1, (timestamp - startedAt) / 1500);
+   const progress = Math.max(lastProgress, Math.min(1, (organicCurve(elapsed) - curveStart) / (curveEnd - curveStart)));
+   lastProgress = progress;
+   const displayedProgress = Math.floor(progress * 100);
+   if (progressFill) progressFill.style.width = `${progress * 100}%`;
    if (progressValue) progressValue.textContent = `${displayedProgress}%`;
    progressTrack?.setAttribute("aria-valuenow", String(displayedProgress));
-   if (progress < 100) {
+   if (progress < 1) {
     window.requestAnimationFrame(updateProgress);
     return;
    }
 
+   if (progressValue) progressValue.textContent = "100%";
+   progressTrack?.setAttribute("aria-valuenow", "100");
    splash.classList.add("is-leaving");
    window.setTimeout(() => {
     splash.remove();

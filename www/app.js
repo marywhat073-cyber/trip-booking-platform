@@ -630,7 +630,8 @@ const STORAGE_KEYS = {
  state: "tb_platform_state_v3",
  session: "tb_platform_session_v3",
  loginPhone: "tb_remembered_login_phone",
- bookingCycle: "tb_booking_cycle_v1"
+ bookingCycle: "tb_booking_cycle_v1",
+ lastView: "tb_last_view_v1"
 };
 const OPERATING_CONTRACT_VERSION = "1.0";
 const PENDING_OPERATING_CONTRACT_KEY = "tb_pending_operating_contract_v1";
@@ -2056,6 +2057,8 @@ function getAccountLocationDeviceId() {
 function getStoredAccountLocationPermission(user, deviceId, key) {
  const localState = readLocalStorageItem(key);
  if (["granted", "denied", "prompted"].includes(localState)) return localState;
+ const deviceState = readLocalStorageItem(`tb_location_permission_global_v1_${deviceId}`);
+ if (["granted", "denied", "prompted"].includes(deviceState)) return deviceState;
  const cloudState = user?.locationPermissionByClient?.[deviceId]?.state;
  return ["granted", "denied", "prompted"].includes(cloudState) ? cloudState : "";
 }
@@ -2066,6 +2069,7 @@ function isNativeAndroidLocationClient() {
 
 function storeAccountLocationPermission(userId, deviceId, key, state) {
  writeLocalStorageItem(key, state);
+ writeLocalStorageItem(`tb_location_permission_global_v1_${deviceId}`, state);
  const user = (appState.users || []).find((item) => String(item.id) === userId);
  if (!user) return;
  const records = user.locationPermissionByClient && typeof user.locationPermissionByClient === "object"
@@ -2102,6 +2106,7 @@ async function startAccountLocationTracking(user) {
  accountLocationDeviceId = deviceId;
  accountLocationPermissionKey = permissionKey;
  const storedPermission = getStoredAccountLocationPermission(user, deviceId, permissionKey);
+ if (storedPermission) storeAccountLocationPermission(userId, deviceId, permissionKey, storedPermission);
  let lastSavedAt = 0;
  const updateLocation = (position) => {
   const activeUser = getActiveUser();
@@ -4043,6 +4048,21 @@ document.addEventListener("keydown", (event) => {
  }
 });
 
+const RESTORABLE_PAGE_IDS = new Set([
+ "homePage",
+ "financeTrendPage",
+ "supportPage",
+ "bookingPage",
+ "historyPage",
+ "profilePage"
+]);
+
+function restoreLastPage() {
+ if (isAdminPortalHostname()) return;
+ const pageId = readLocalStorageItem(STORAGE_KEYS.lastView);
+ if (RESTORABLE_PAGE_IDS.has(pageId)) showPage(pageId);
+}
+
 function showPage(pageId, navBtnEl) {
  if (isAdminPortalHostname() && pageId !== "adminPage") {
   pageId = "adminPage";
@@ -4065,6 +4085,7 @@ function showPage(pageId, navBtnEl) {
   pageId = target.id;
   navBtnEl = null;
  }
+ if (RESTORABLE_PAGE_IDS.has(pageId)) writeLocalStorageItem(STORAGE_KEYS.lastView, pageId);
  if (pageId === "homePage" && navBtnEl?.id === "homeNavButton") {
   handleHomeRefreshTap(navBtnEl);
  } else if (pageId !== "homePage") {
@@ -10342,6 +10363,7 @@ document.addEventListener("DOMContentLoaded", () => {
  bindFxChartScrubEvents();
  updateHeroBanner();
  syncAllUI();
+ restoreLastPage();
 
  setInterval(pushFxTick, 2000);
  setInterval(() => {

@@ -21,7 +21,10 @@
    try {
     const now = Date.now();
     const lastShown = Number(localStorage.getItem(storageKey));
-    shouldShow = !Number.isSafeInteger(lastShown)
+    const navigationEntry = performance.getEntriesByType?.("navigation")?.[0];
+    const wasRefreshed = navigationEntry?.type === "reload" || performance.navigation?.type === 1;
+    shouldShow = wasRefreshed
+     || !Number.isSafeInteger(lastShown)
      || lastShown <= 0
      || lastShown > now
      || now - lastShown >= 60 * 60 * 1000;
